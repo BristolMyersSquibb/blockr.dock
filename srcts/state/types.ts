@@ -12,9 +12,7 @@
 // state is JSON, so a panel names a plugin's class by such a record, an
 // IdRecord, rather than by the Id that core makes of the pair.
 // The dock makes an Id of the record with core.id() as it reads the state.
-// The schema allows only the records that core.id() takes: a package named as
-// R names one, and an id that is not empty.
-// So the store refuses a state with a record that core.id() would throw for.
+// The schema requires the id of a record to be non-empty, as core.id() does.
 
 /* eslint-disable @typescript-eslint/consistent-type-definitions -- an interface would not be assignable to Json */
 
@@ -123,10 +121,7 @@ export type Panel = { readonly block: BlockId } | { readonly plugin: IdRecord };
 
 /** The id of what a package defines, such as a plugin's class, by the package and the id within it, as { "package": "blockr.core", "id": "edit_board_plugin" }. */
 export type IdRecord = {
-  /**
-   * The package that defines it, named as R names a package.
-   * @pattern ^[A-Za-z][A-Za-z0-9.]*[A-Za-z0-9]$
-   */
+  /** The package that defines it. */
   readonly package: string;
   /**
    * Its id within the package.

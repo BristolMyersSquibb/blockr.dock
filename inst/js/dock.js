@@ -238,8 +238,7 @@ var dock_schema_default = {
       properties: {
         package: {
           type: "string",
-          description: "The package that defines it, named as R names a package.",
-          pattern: "^[A-Za-z][A-Za-z0-9.]*[A-Za-z0-9]$"
+          description: "The package that defines it."
         },
         id: {
           type: "string",
