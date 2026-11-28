@@ -66,7 +66,7 @@ import { activeView } from "../../commands/index.ts";
 import { PANEL_COMPONENT, panelFromId } from "../../layout/index.ts";
 import type { PanelParams } from "../../layout/index.ts";
 import { gridPanels, idText } from "../../state/index.ts";
-import type { IdRecord } from "../../state/index.ts";
+import type { Panel } from "../../state/index.ts";
 import { bindTip, BlockCard, createTooltips, useTooltip } from "./card/index.ts";
 import { DockContext, giveFocus, panelClass, useDock } from "./context.ts";
 import { drawDock } from "./drawing.ts";
@@ -96,7 +96,7 @@ function PanelFrame({ params }: IDockviewPanelProps<PanelParams>): ReactElement 
 // draws the panel (./mounted.tsx).
 // It names the plugin's class in `data-plugin`, as core's messages name an id.
 // Core makes one Id for each pair, so the frame mounts the plugin once.
-function PluginFrame({ panel }: { readonly panel: { readonly plugin: IdRecord } }): ReactElement {
+function PluginFrame({ panel }: { readonly panel: Extract<Panel, { readonly plugin: unknown }> }): ReactElement {
   const { core } = useDock();
   const plugin = panelClass(core, panel);
   const mount = useCallback((el: HTMLElement) => core.mountPlugin(el, plugin), [core, plugin]);

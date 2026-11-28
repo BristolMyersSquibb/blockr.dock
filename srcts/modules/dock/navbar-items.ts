@@ -25,8 +25,7 @@
 // default_navbar() gives it.
 
 import type { Json } from "@blockr/core";
-import { isIdRecord, isObject } from "../../state/index.ts";
-import type { IdRecord } from "../../state/index.ts";
+import { isId, isObject } from "../../state/index.ts";
 
 // The dock's own parts of the bar, by id, in the order of the default bar.
 export const PARTS = ["logo", "name", "storage", "undo_redo", "spacer", "views", "read_only", "options"] as const;
@@ -62,7 +61,7 @@ export interface ModuleItem {
   readonly id: string;
   // The module as JSON holds its id, which the bar makes an Id of with
   // core.id() as it loads the module (./navbar.tsx).
-  readonly module: IdRecord;
+  readonly module: { readonly package: string; readonly id: string };
 }
 
 export type NavbarItem = PartItem | StorageItem | LinkItem | MenuItem | ModuleItem;
@@ -152,9 +151,9 @@ function text(sent: Json, id: string, name: string): string {
 
 // The module of a module item, the package that offers it and its id within
 // the package, each a non-empty string.
-function moduleOf(sent: Json, id: string): IdRecord {
+function moduleOf(sent: Json, id: string): ModuleItem["module"] {
   const value = isObject(sent) ? sent.module : undefined;
-  if (!isIdRecord(value) || value.package === "" || value.id === "") {
+  if (!isId(value) || value.package === "" || value.id === "") {
     throw new TypeError(
       `The module of the navbar item ${JSON.stringify(id)} is ${JSON.stringify(value)}, where the dock takes the package and the id of a module, as { "package": "blockr.test", "id": "deck_button" }.`,
     );

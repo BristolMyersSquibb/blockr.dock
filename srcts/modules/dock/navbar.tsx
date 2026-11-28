@@ -41,7 +41,7 @@
 // - A link opens in a new tab, and a menu holds links and further menus
 //   (./menu.tsx).
 // - A module item loads the module that a package offers by its id, which it
-//   makes of the item's record of a package and an id with core.id(), with
+//   makes with core.id() of the package and the id that the item holds, with
 //   core's module(). The module meets the contract of a UI module, with
 //   CoreApi in place of a host: it declares the major of core's JS API that it
 //   was built against, as `export const api = 1`, and its default export has a

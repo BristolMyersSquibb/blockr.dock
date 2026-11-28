@@ -47,8 +47,8 @@ export function startingPatches(board: Board, drawn: readonly PluginClassId[], v
     views = { [PAGE_ID]: page };
   }
 
-  // The state names a plugin's class by a record of its package and its id,
-  // which is no object of core's, so the step compares the two.
+  // The state names a plugin's class by a plain object of its package and its
+  // id, not by core's Id, so the step compares the two fields.
   const draws = (panel: Panel) => "block" in panel || drawn.some((plugin) => sameId(plugin, panel.plugin));
   for (const [id, held] of Object.entries(state.views)) {
     if (gridPanels(held.grid).every(draws)) continue;
@@ -62,8 +62,8 @@ export function startingPatches(board: Board, drawn: readonly PluginClassId[], v
 }
 
 // The grid of the view that the dock adds to a state that holds none.
-// It names each plugin by the Id of its class, which the state holds as the
-// record that the Id serializes as.
+// It names each plugin by the Id of its class, which the state holds as JSON
+// holds an id: a plain object of the package and the id.
 function startingGrid(board: Board, drawn: readonly PluginClassId[]): Grid {
   const blocks: Panel[] = Object.keys(board.blocks).map((block) => ({ block }));
   const plugins: Panel[] = drawn.map((plugin) => ({ plugin }));

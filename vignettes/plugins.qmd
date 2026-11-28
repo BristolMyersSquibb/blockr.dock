@@ -237,8 +237,8 @@ The views menu orders the views and folders of each folder by their `index`, whi
 A grid holds its top split, with its `orientation`, its `children` and their `sizes`, and its rails by edge in `rails`.
 Each child is a split, with its own `children` and `sizes`, or a tab group, with its `panels` and the `active` one, which it shows.
 A panel names a block by its id, as `{ "block": "a" }`, or a plugin by the package and the id of its class, as `{ "plugin": { "package": "blockr.notes", "id": "notes_plugin" } }`.
-The state is JSON, so it holds that record rather than the object that `core.id()` gives.
-A plugin makes the object of the record with `core.id(panel.plugin.package, panel.plugin.id)` before it compares the class with one that core gives, or hands it to core.
+The state is JSON, so it holds a plain object of the two strings, not the object that `core.id()` gives.
+A plugin makes that object with `core.id(panel.plugin.package, panel.plugin.id)` before it compares the class with one that core gives, or hands it to core.
 A rail holds its `panels` and its `active` one too, whether it is `collapsed`, and its `size`, its width in pixels while it is open.
 The schema of the state ships with the dock, as `js/dock.schema.json` in the installed package, and describes each field.
 

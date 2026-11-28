@@ -39,7 +39,7 @@ describe("gestureRuns()", () => {
     expect(gestureRuns("v", stored, stored, stored, click)).toEqual([]);
   });
 
-  test("runs nothing where the grid that dockview showed names a plugin by the Id of its class and the grid read back by its record", () => {
+  test("runs nothing where the grid that dockview showed names a plugin by the Id of its class and the grid read back by a plain object", () => {
     const shown: Grid = { ...stored, rails: { left: rail({ plugin: id("blockr.core", "edit_board_plugin") }) } };
     expect(gestureRuns("v", shown, stored, shown, click)).toEqual([]);
   });

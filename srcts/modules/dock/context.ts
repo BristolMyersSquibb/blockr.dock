@@ -11,7 +11,7 @@
 
 import type { BlockId, CommandCall, CommandId, CoreApi, Json, PluginClassId } from "@blockr/core";
 import { createContext, useContext } from "react";
-import type { IdRecord } from "../../state/index.ts";
+import type { Panel } from "../../state/index.ts";
 
 export interface DockContextValue {
   readonly core: CoreApi;
@@ -66,10 +66,10 @@ function isBatch(edit: CommandId | Batch): edit is Batch {
 }
 
 // The id of the class of the plugin whose panel the dock's state names, as
-// core makes it of the record that the state holds.
+// core makes it of the package and the id that the state holds.
 // So === finds it among the ids that core gives, as `drawn` holds them, and
 // core finds the plugin by it.
-export function panelClass(core: Pick<CoreApi, "id">, panel: { readonly plugin: IdRecord }): PluginClassId {
+export function panelClass(core: Pick<CoreApi, "id">, panel: Extract<Panel, { readonly plugin: unknown }>): PluginClassId {
   return core.id(panel.plugin.package, panel.plugin.id);
 }
 

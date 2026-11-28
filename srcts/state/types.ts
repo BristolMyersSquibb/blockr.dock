@@ -8,11 +8,12 @@
 // The comment on each type and property becomes its description in the
 // schema, which a model reads too.
 // Each is a `type` rather than an `interface`, so that a state is a Json.
-// Only JSON holds an id as a plain record of its package and its id, and the
-// state is JSON, so a panel names a plugin's class by such a record, an
-// IdRecord, rather than by the Id that core makes of the pair.
-// The dock makes an Id of the record with core.id() as it reads the state.
-// The schema requires the id of a record to be non-empty, as core.id() does.
+// The state is JSON, so a panel names a plugin's class as JSON holds an id, by
+// a plain object of its package and its id, rather than by the Id that core
+// makes of the pair.
+// The dock makes that Id with core.id() as it reads the state.
+// The schema requires the id within the package to be non-empty, as core.id()
+// does.
 
 /* eslint-disable @typescript-eslint/consistent-type-definitions -- an interface would not be assignable to Json */
 
@@ -117,15 +118,17 @@ export type Rail = {
 };
 
 /** A panel: the card of one of the board's blocks, by the block's id, or the UI of one of the app's plugins, by the id of the plugin's class. */
-export type Panel = { readonly block: BlockId } | { readonly plugin: IdRecord };
-
-/** The id of what a package defines, such as a plugin's class, by the package and the id within it, as { "package": "blockr.core", "id": "edit_board_plugin" }. */
-export type IdRecord = {
-  /** The package that defines it. */
-  readonly package: string;
-  /**
-   * Its id within the package.
-   * @minLength 1
-   */
-  readonly id: string;
-};
+export type Panel =
+  | { readonly block: BlockId }
+  | {
+      /** The id of the plugin's class, by the package that defines the class and the id within the package, as { "package": "blockr.core", "id": "edit_board_plugin" }. */
+      readonly plugin: {
+        /** The package that defines the class. */
+        readonly package: string;
+        /**
+         * The class's id within the package.
+         * @minLength 1
+         */
+        readonly id: string;
+      };
+    };

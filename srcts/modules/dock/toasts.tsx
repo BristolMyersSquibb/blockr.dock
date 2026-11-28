@@ -272,7 +272,8 @@ export function panelShowing(
 ): Batch | undefined {
   const state = dockState(board);
   if (state === undefined) return undefined;
-  // The args hold the plugin's Id as the record that it serializes as.
+  // The args hold the plugin's Id as JSON holds an id: a plain object of the
+  // package and the id.
   const panel: Panel = { plugin };
   const showPanel = core.id("blockr.dock", "show_panel");
   const show = { id: showPanel, args: { panel } };

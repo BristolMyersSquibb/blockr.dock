@@ -77,7 +77,7 @@ describe("panelId()", () => {
     expect(panelFromId(panelId(edit))).toEqual(edit);
   });
 
-  test("gives one id for a plugin's panel, whether the Id of its class or a record names it, with its fields in either order", () => {
+  test("gives one id for a plugin's panel, whether the Id of its class or a plain object names it, with its fields in either order", () => {
     expect(panelId({ plugin: id("blockr.core", "edit_board_plugin") })).toBe(panelId(edit));
     expect(panelId({ plugin: { id: "edit_board_plugin", package: "blockr.core" } })).toBe(panelId(edit));
     expect(panelId({ plugin: { package: "blockr.test", id: "edit_board_plugin" } })).not.toBe(panelId(edit));

@@ -26,8 +26,8 @@ import type { Grid, Panel, Rail, Split, TabGroup } from "./types.ts";
 const a = { block: "a" };
 const b = { block: "b" };
 const c = { block: "c" };
-// Core's Edit board plugin, by the record of its class that the dock's state
-// holds, as JSON gives it.
+// Core's Edit board plugin, by the plain object of the package and the id of
+// its class that the dock's state holds, as JSON gives it.
 const edit = { plugin: { package: "blockr.core", id: "edit_board_plugin" } };
 // The same panel, by the Id that core makes of the class, as the dock's code
 // writes one into a grid.
@@ -65,7 +65,7 @@ describe("gridPanels()", () => {
 });
 
 describe("samePanel()", () => {
-  test("names a plugin's panel the same by the record and by the Id of its class", () => {
+  test("names a plugin's panel the same by a plain object and by the Id of its class", () => {
     expect(samePanel(edit, editById)).toBe(true);
     expect(samePanel(editById, edit)).toBe(true);
     expect(samePanel(edit, { plugin: { package: "blockr.core", id: "edit_board_plugin" } })).toBe(true);
@@ -204,7 +204,7 @@ describe("gridFailures()", () => {
     ]);
   });
 
-  test("names a plugin's panel placed twice by its class, as core's messages name an id, whether a record or an Id names it", () => {
+  test("names a plugin's panel placed twice by its class, as core's messages name an id, whether a plain object or an Id names it", () => {
     const grid: Grid = { ...overview, rails: { left: rail(edit), right: rail(editById) } };
     expect(gridFailures(grid)).toEqual(['The grid places the panel of the plugin "edit_board_plugin of blockr.core" more than once.']);
   });

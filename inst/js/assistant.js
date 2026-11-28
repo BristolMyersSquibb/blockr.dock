@@ -7,7 +7,7 @@ function isObject(value) {
 }
 
 // srcts/state/ids.ts
-function isIdRecord(value) {
+function isId(value) {
   return isObject(value) && typeof value.package === "string" && typeof value.id === "string";
 }
 function sameId(a, b) {
@@ -47,7 +47,7 @@ function isRail(value) {
 }
 function isPanel(value) {
   if (!isObject(value)) return false;
-  return typeof value.block === "string" !== isIdRecord(value.plugin);
+  return typeof value.block === "string" !== isId(value.plugin);
 }
 function isRecordOf(value, item) {
   return isObject(value) && Object.values(value).every(item);

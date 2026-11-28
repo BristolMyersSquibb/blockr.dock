@@ -15,8 +15,8 @@ const EDIT = id("blockr.core", "edit_board_plugin");
 const STORAGE = id("blockr.core", "file_storage_plugin");
 const drawn: ReadonlyMap<PluginClassId, string> = new Map([[EDIT, "Edit board"]]);
 
-// The Edit board plugin's panel as the dock's state names it, by a record of
-// the package and the id of its class, which is no object of core's.
+// The Edit board plugin's panel as the dock's state names it, by a plain
+// object of the package and the id of its class, which is not core's Id.
 const EDIT_PANEL: Panel = { plugin: { package: "blockr.core", id: "edit_board_plugin" } };
 
 // A notification from the source given, about the board object given, or

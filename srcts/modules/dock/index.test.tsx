@@ -13,7 +13,7 @@ import { themeLightSpaced } from "dockview-react";
 import { act } from "react";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { defaultState, idText } from "../../state/index.ts";
-import type { DockState, Grid, IdRecord, Panel } from "../../state/index.ts";
+import type { DockState, Grid, Panel } from "../../state/index.ts";
 import * as dock from "./index.tsx";
 import { DOCK, click, drawn, hello, modules, offered, pressFocused, startDock, typeSearch, waitFor } from "./testing.ts";
 import { FADES_FOR, SHOWN_FOR } from "./toasts.tsx";
@@ -480,9 +480,8 @@ describe("the demand", () => {
 const EDIT = id("blockr.core", "edit_board_plugin");
 const NOTES = id("blockr.test", "notes_plugin");
 
-// Their panels, as the dock's state names them: by a plain record of the
-// package and the id of each one's class, as JSON holds it, which is no object
-// of core's.
+// Their panels, as the dock's state names them: by a plain object of the
+// package and the id of each one's class, as JSON holds it, not by core's Id.
 const EDIT_PANEL: Panel = { plugin: { package: "blockr.core", id: "edit_board_plugin" } };
 const NOTES_PANEL: Panel = { plugin: { package: "blockr.test", id: "notes_plugin" } };
 
@@ -568,7 +567,7 @@ function attached(): HTMLElement {
 
 // The frame of a plugin's panel, which the dock draws in the element, and
 // whose `data-plugin` names the plugin's class as core's messages name an id.
-function panelFrame(el: HTMLElement, plugin: IdRecord): HTMLElement | null {
+function panelFrame(el: HTMLElement, plugin: { readonly package: string; readonly id: string }): HTMLElement | null {
   return el.querySelector<HTMLElement>(`.blockr-dock-panel[data-plugin="${idText(plugin)}"]`);
 }
 

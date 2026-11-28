@@ -20,8 +20,8 @@ const DOCK = id("blockr.dock", "dock_plugin");
 const a = { block: "a" };
 const b = { block: "b" };
 const c = { block: "c" };
-// Core's Edit board plugin, by the record of its class, as the dock's state
-// holds it and as JSON gives the args of a command.
+// Core's Edit board plugin, by a plain object of the package and the id of
+// its class, as the dock's state holds it and as JSON gives a command's args.
 const edit = { plugin: { package: "blockr.core", id: "edit_board_plugin" } };
 // The notes plugin, of blockr.test, a package that only the tests know.
 const notes = { plugin: { package: "blockr.test", id: "notes_plugin" } };
@@ -209,7 +209,7 @@ describe("the dock's commands", () => {
   test("carry the definitions of the state's schema that a panel and a grid refer to", async () => {
     const { core } = await start();
     const args = core.commands.registered().get(id("blockr.dock", "set_grid"))?.args;
-    expect(Object.keys((args?.$defs ?? {}) as object)).toEqual(["BlockId", "Grid", "IdRecord", "Node", "Panel", "Rail", "Split", "TabGroup"]);
+    expect(Object.keys((args?.$defs ?? {}) as object)).toEqual(["BlockId", "Grid", "Node", "Panel", "Rail", "Split", "TabGroup"]);
     expect(core.commands.registered().get(id("blockr.dock", "remove_view"))?.args).not.toHaveProperty("$defs");
   });
 });
@@ -475,7 +475,7 @@ describe("add_panel", () => {
     expect(dock()).toEqual(state);
   });
 
-  test("refuses a panel that names a plugin by one string, as a joined id did, which its args' schema takes as no record of a package and an id", async () => {
+  test("refuses by its args' schema a panel that names a plugin by one string, as a joined id did, or by a package alone", async () => {
     const { dock, run } = await start();
     await expect(run("add_panel", { view: "side", panel: { plugin: "blockr.core-edit_board_plugin" } })).rejects.toThrow("/panel");
     await expect(run("add_panel", { view: "side", panel: { plugin: { package: "blockr.core" } } })).rejects.toThrow("/panel");
@@ -590,7 +590,7 @@ describe("show_panel", () => {
     expect(dock().views.main?.grid.children[1]).toEqual({ panels: [c, notes], active: notes });
   });
 
-  test("takes a plugin by the Id of its class, as the frontend's show() passes it, which the state holds as its record", async () => {
+  test("takes a plugin by the Id of its class, as the frontend's show() passes it, which the state holds as a plain object", async () => {
     const { dock, run } = await start();
     const notesById: Panel = { plugin: id("blockr.test", "notes_plugin") };
     const editById: Panel = { plugin: id("blockr.core", "edit_board_plugin") };

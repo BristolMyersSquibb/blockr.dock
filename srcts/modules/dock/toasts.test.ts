@@ -56,8 +56,8 @@ function storing(initial: Board) {
 }
 
 // The id of the class of core's Edit board plugin, whose panel the dock draws,
-// as core gives it, and the panel as the dock's state names it, by a record of
-// the same package and id, which is no object of core's.
+// as core gives it, and the panel as the dock's state names it, by a plain
+// object of the same package and id, which is not core's Id.
 const EDIT_PLUGIN = id("blockr.core", "edit_board_plugin");
 const EDIT_PANEL: Panel = { plugin: { package: "blockr.core", id: "edit_board_plugin" } };
 const drawn: ReadonlyMap<PluginClassId, string> = new Map([[EDIT_PLUGIN, "Edit board"]]);

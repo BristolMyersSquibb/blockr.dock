@@ -74,7 +74,7 @@ function expectShows(shown: Grid, grid: Grid): void {
 const DOCK = id("blockr.dock", "dock_plugin");
 
 // The panels of the blocks a, b and c, and that of core's Edit board plugin,
-// which the dock's state names by a plain record of the package and the id of
+// which the dock's state names by a plain object of the package and the id of
 // the plugin's class, as JSON holds it.
 const a: Panel = { block: "a" };
 const b: Panel = { block: "b" };

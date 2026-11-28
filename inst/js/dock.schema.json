@@ -214,7 +214,24 @@
           "type": "object",
           "properties": {
             "plugin": {
-              "$ref": "#/definitions/IdRecord"
+              "type": "object",
+              "properties": {
+                "package": {
+                  "type": "string",
+                  "description": "The package that defines the class."
+                },
+                "id": {
+                  "type": "string",
+                  "description": "The class's id within the package.",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "package",
+                "id"
+              ],
+              "additionalProperties": false,
+              "description": "The id of the plugin's class, by the package that defines the class and the id within the package, as { \"package\": \"blockr.core\", \"id\": \"edit_board_plugin\" }."
             }
           },
           "required": [
@@ -227,26 +244,6 @@
     },
     "BlockId": {
       "type": "string"
-    },
-    "IdRecord": {
-      "type": "object",
-      "properties": {
-        "package": {
-          "type": "string",
-          "description": "The package that defines it."
-        },
-        "id": {
-          "type": "string",
-          "description": "Its id within the package.",
-          "minLength": 1
-        }
-      },
-      "required": [
-        "package",
-        "id"
-      ],
-      "additionalProperties": false,
-      "description": "The id of what a package defines, such as a plugin's class, by the package and the id within it, as { \"package\": \"blockr.core\", \"id\": \"edit_board_plugin\" }."
     },
     "Rail": {
       "type": "object",

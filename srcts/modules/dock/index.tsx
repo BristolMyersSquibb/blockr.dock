@@ -55,7 +55,7 @@
 // which names the panel as a grid names it
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.2.4#showing-a-panel).
 // The board object names a plugin by the Id of its class, which the command's
-// args hold as the record that the Id serializes as.
+// args hold as JSON holds an id: a plain object of the package and the id.
 // The command has the active view show the panel, and takes no undo step.
 // Where the command fails its preflight, as on a locked board whose active
 // view lacks the panel, show() shows nothing, while core has given the block

@@ -61,7 +61,7 @@ describe("describe()", () => {
     expect(assistant.describe(dock, BOARD)).toEqual(["The active view is Analysis (id: v1).", ANALYSIS, OVERVIEW]);
   });
 
-  test("names a plugin's panel by the same JSON whether the state holds the record or the Id of its class", () => {
+  test("names a plugin's panel by the same JSON whether the state holds a plain object or the Id of its class", () => {
     const rails = { right: rail({ plugin: id("blockr.core", "edit_board_plugin") }), left: rail(ASSISTANT) };
     const v1 = BOARD.views.v1;
     if (v1 === undefined) throw new Error("BOARD holds the view v1.");

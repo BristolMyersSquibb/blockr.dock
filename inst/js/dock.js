@@ -219,7 +219,24 @@ var dock_schema_default = {
           type: "object",
           properties: {
             plugin: {
-              $ref: "#/definitions/IdRecord"
+              type: "object",
+              properties: {
+                package: {
+                  type: "string",
+                  description: "The package that defines the class."
+                },
+                id: {
+                  type: "string",
+                  description: "The class's id within the package.",
+                  minLength: 1
+                }
+              },
+              required: [
+                "package",
+                "id"
+              ],
+              additionalProperties: false,
+              description: `The id of the plugin's class, by the package that defines the class and the id within the package, as { "package": "blockr.core", "id": "edit_board_plugin" }.`
             }
           },
           required: [
@@ -232,26 +249,6 @@ var dock_schema_default = {
     },
     BlockId: {
       type: "string"
-    },
-    IdRecord: {
-      type: "object",
-      properties: {
-        package: {
-          type: "string",
-          description: "The package that defines it."
-        },
-        id: {
-          type: "string",
-          description: "Its id within the package.",
-          minLength: 1
-        }
-      },
-      required: [
-        "package",
-        "id"
-      ],
-      additionalProperties: false,
-      description: `The id of what a package defines, such as a plugin's class, by the package and the id within it, as { "package": "blockr.core", "id": "edit_board_plugin" }.`
     },
     Rail: {
       type: "object",
@@ -350,7 +347,7 @@ function sameJson(a, b) {
 }
 
 // srcts/state/ids.ts
-function isIdRecord(value) {
+function isId(value) {
   return isObject(value) && typeof value.package === "string" && typeof value.id === "string";
 }
 function sameId(a, b) {
@@ -394,7 +391,7 @@ function isRail(value) {
 }
 function isPanel(value) {
   if (!isObject(value)) return false;
-  return typeof value.block === "string" !== isIdRecord(value.plugin);
+  return typeof value.block === "string" !== isId(value.plugin);
 }
 function isRecordOf(value, item) {
   return isObject(value) && Object.values(value).every(item);
@@ -4869,7 +4866,7 @@ function text(sent, id, name2) {
 }
 function moduleOf(sent, id) {
   const value = isObject(sent) ? sent.module : void 0;
-  if (!isIdRecord(value) || value.package === "" || value.id === "") {
+  if (!isId(value) || value.package === "" || value.id === "") {
     throw new TypeError(
       `The module of the navbar item ${JSON.stringify(id)} is ${JSON.stringify(value)}, where the dock takes the package and the id of a module, as { "package": "blockr.test", "id": "deck_button" }.`
     );

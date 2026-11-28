@@ -12,7 +12,7 @@ import { PAGE_ID, startingPatches, urlView } from "./start.ts";
 const DOCK = id("blockr.dock", "dock_plugin");
 
 // The class of core's Edit board plugin, by the Id that core makes of it, and
-// as the dock's state holds it, a plain record, which is no object of core's.
+// as the dock's state holds it, a plain object, which is not core's Id.
 const EDIT = id("blockr.core", "edit_board_plugin");
 const EDIT_PANEL: Panel = { plugin: { package: "blockr.core", id: "edit_board_plugin" } };
 

@@ -2,7 +2,7 @@
 // The `update` checks with it what a delta's patches leave of the state.
 
 import type { Json } from "@blockr/core";
-import { isIdRecord } from "./ids.ts";
+import { isId } from "./ids.ts";
 import { isList, isObject } from "./json.ts";
 import type { DockState, Folder, Grid, Node, Panel, Rail, Split, TabGroup, View } from "./types.ts";
 
@@ -70,7 +70,7 @@ function isRail(value: Json | undefined): value is Rail {
 // package and its id, never both.
 function isPanel(value: Json | undefined): value is Panel {
   if (!isObject(value)) return false;
-  return (typeof value.block === "string") !== isIdRecord(value.plugin);
+  return (typeof value.block === "string") !== isId(value.plugin);
 }
 
 function isRecordOf(value: Json | undefined, item: (value: Json) => boolean): boolean {
