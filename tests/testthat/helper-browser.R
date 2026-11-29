@@ -134,7 +134,7 @@ tab_groups <- function(node) {
 group_panels <- function(group) {
   chr_ply(
     group[["panels"]],
-    function(panel) coal(panel[["block"]], id_label(panel[["plugin"]]))
+    function(panel) coal(panel[["block"]], pkg_id_label(panel[["plugin"]]))
   )
 }
 

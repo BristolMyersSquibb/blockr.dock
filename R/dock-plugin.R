@@ -257,7 +257,7 @@ format.dock_plugin <- function(x, ...) {
 
   c(
     paste0(
-      "<", class(x)[1L], "> ", id_label(plugin_class_id(x)),
+      "<", class(x)[1L], "> ", pkg_id_label(plugin_class_id(x)),
       if (length(visible)) {
         " (sections: i inputs, o outputs, n neither, unmarked both)"
       }

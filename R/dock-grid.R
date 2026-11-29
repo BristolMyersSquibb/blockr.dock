@@ -445,7 +445,7 @@ panels_placed_twice <- function(grid) {
 #' @export
 str_value.dock_grid <- function(x, ...) {
 
-  ids <- chr_ply(grid_panels(x), id_label)
+  ids <- chr_ply(grid_panels(x), pkg_id_label)
 
   if (!length(ids)) {
     return("<dock_grid> (empty)")
@@ -580,7 +580,7 @@ format_tabs <- function(node, visible) {
       kind <- ref_kind(ref)
 
       paste0(
-        id_label(ref),
+        pkg_id_label(ref),
         grid_attrs(
           kind,
           if (several && identical(ref, node[["active"]])) "active",

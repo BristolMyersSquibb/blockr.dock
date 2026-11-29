@@ -176,7 +176,7 @@ state_panel <- function(ref) {
     return(list(plugin = ref[["id"]]))
   }
 
-  list(plugin = list(package = ref[["package"]], id = ref[["id"]]))
+  list(plugin = pkg_id(ref[["package"]], ref[["id"]]))
 }
 
 # A reference to the panel that the dock's state holds, as `blk()` or `plg()`
@@ -206,19 +206,5 @@ panel_label <- function(panel) {
 
   plugin <- panel[["plugin"]]
 
-  paste("the plugin", if (is.list(plugin)) id_label(plugin) else plugin)
-}
-
-# How a message names what `x` names by its `package` and its `id`, as core's
-# messages name an id: `dock_plugin of blockr.dock`, or the id alone where `x`
-# holds no package, as a panel reference to a block or to a plugin by its
-# name does.
-# Core's `pkg_id_label()` writes the same text, but core does not export it.
-id_label <- function(x) {
-
-  if (is.null(x[["package"]])) {
-    return(x[["id"]])
-  }
-
-  paste(x[["id"]], "of", x[["package"]])
+  paste("the plugin", if (is.list(plugin)) pkg_id_label(plugin) else plugin)
 }

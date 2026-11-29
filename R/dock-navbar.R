@@ -122,7 +122,7 @@ navbar_storage <- function(id) {
 #' @rdname navbar
 #' @export
 navbar_item <- function(id, module, package) {
-  new_navbar_item("module", id, module = list(package = package, id = module))
+  new_navbar_item("module", id, module = pkg_id(package, module))
 }
 
 # One of the dock's own parts of the bar, by its id, as `default_navbar()`
@@ -278,17 +278,17 @@ validate_navbar_label <- function(x) {
 }
 
 # A module item names its module by the package that offers it and the
-# module's id within the package, each a non-empty string.
+# module's id within the package, as an id that `is_pkg_id()` takes and that
+# names a package.
 validate_navbar_module <- function(x) {
 
   module <- x[["module"]]
 
-  if (!is.list(module) || !is_nonempty_string(module[["package"]]) ||
-        !is_nonempty_string(module[["id"]])) {
+  if (!is_pkg_id(module) || is.null(module[["package"]])) {
     blockr_abort(
       "Expecting the module of the navbar item \"{x$id}\" to be named by the ",
-      "package that offers it and by its id within the package, each a ",
-      "non-empty string.",
+      "name of the package that offers it and by its id within the package, ",
+      "a non-empty string.",
       class = "navbar_item_module_invalid"
     )
   }
@@ -463,8 +463,8 @@ frontend_args.dock_plugin <- function(x, ..., navbar = default_navbar()) {
     nms <- ifelse(nzchar(nms), paste0("`", nms, "`"), "an unnamed argument")
 
     blockr_abort(
-      "The app's frontend, {id_label(plugin_class_id(x))}, takes no argument ",
-      "of `serve()` but `navbar`, and was given {nms}.",
+      "The app's frontend, {pkg_id_label(plugin_class_id(x))}, takes no ",
+      "argument of `serve()` but `navbar`, and was given {nms}.",
       class = "frontend_args_invalid"
     )
   }
