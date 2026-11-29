@@ -1,3 +1,6 @@
+// srcts/state/state.ts
+import { isIdRecord } from "@blockr/core/ids";
+
 // srcts/state/json.ts
 function isList(value) {
   return Array.isArray(value);
@@ -39,13 +42,21 @@ function isRail(value) {
 }
 function isPanel(value) {
   if (!isObject(value)) return false;
-  return typeof value.block === "string" !== (typeof value.plugin === "string");
+  return typeof value.block === "string" !== isIdRecord(value.plugin);
 }
 function isRecordOf(value, item) {
   return isObject(value) && Object.values(value).every(item);
 }
 function isListOf(value, item) {
   return isList(value) && value.every(item);
+}
+
+// srcts/state/grid.ts
+import { idText } from "@blockr/core/ids";
+
+// srcts/state/ids.ts
+function sameId(a, b) {
+  return a.package === b.package && a.id === b.id;
 }
 
 // srcts/state/grid.ts
@@ -118,9 +129,9 @@ function insideItself(state, id) {
 }
 
 // srcts/modules/assistant/index.ts
-var DOCK = "blockr.dock-dock_plugin";
+var DOCK = { package: "blockr.dock", id: "dock_plugin" };
 function describe(plugin, state) {
-  if (plugin !== DOCK || state === null) return [];
+  if (!sameId(plugin, DOCK) || state === null) return [];
   if (!isDockState(state)) throw new Error("The dock's state does not have the shape that its schema gives.");
   const views = orderedViews(state);
   const active = views.find(([id]) => id === state.active);
@@ -136,7 +147,7 @@ function orderedViews(state) {
   });
 }
 function placed(view) {
-  const panels = gridPanels(view.grid).map((panel) => "block" in panel ? panel.block : panel.plugin);
+  const panels = gridPanels(view.grid).map((panel) => "block" in panel ? panel.block : `${panel.plugin.package}::${panel.plugin.id}`);
   return panels.length === 0 ? "empty" : panels.join(", ");
 }
 var assistant_default = { describe };

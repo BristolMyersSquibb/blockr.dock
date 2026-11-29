@@ -1,5 +1,6 @@
 {
   "assistant.js": [
+    "@blockr/core/ids",
     "./vendor-a3ad4872.js"
   ],
   "compact-option.js": [
@@ -13,6 +14,7 @@
   "dock.js": [
     "react-dom",
     "react-dom/client",
+    "@blockr/core/ids",
     "./vendor-a3ad4872.js",
     "@blockr/core/react",
     "@blockr/ui",
