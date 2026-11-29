@@ -57,6 +57,7 @@ function isListOf(value, item) {
 }
 
 // srcts/state/grid.ts
+import { idText } from "@blockr/core/ids";
 var EDGES = ["left", "right"];
 function isTabGroup2(node) {
   return "panels" in node;

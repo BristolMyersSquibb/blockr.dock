@@ -6,13 +6,14 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { CoreApi, JsonBoard, PluginModule } from "@blockr/core";
+import { idText } from "@blockr/core/ids";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
 import { themeVariables } from "@blockr/ui/build";
 import { expectedErrors } from "@blockr/ui/stubs";
 import { themeLightSpaced } from "dockview-react";
 import { act } from "react";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
-import { defaultState, idText } from "../../state/index.ts";
+import { defaultState } from "../../state/index.ts";
 import type { DockState, Grid, Panel } from "../../state/index.ts";
 import * as dock from "./index.tsx";
 import { DOCK, click, drawn, hello, modules, offered, pressFocused, startDock, typeSearch, waitFor } from "./testing.ts";

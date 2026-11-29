@@ -50,6 +50,7 @@
 // the view out again, as for any change of the root's size.
 
 import type { Board, CoreApi, PluginClassId } from "@blockr/core";
+import { idText } from "@blockr/core/ids";
 import { useBoard, useNotified } from "@blockr/core/react";
 import { Button } from "@blockr/ui";
 import { DockviewDefaultTab, DockviewReact, themeLightSpaced } from "dockview-react";
@@ -65,7 +66,7 @@ import type { ReactElement } from "react";
 import { activeView } from "../../commands/index.ts";
 import { PANEL_COMPONENT, panelFromId } from "../../layout/index.ts";
 import type { PanelParams } from "../../layout/index.ts";
-import { gridPanels, idText } from "../../state/index.ts";
+import { gridPanels } from "../../state/index.ts";
 import type { Panel } from "../../state/index.ts";
 import { bindTip, BlockCard, createTooltips, useTooltip } from "./card/index.ts";
 import { DockContext, giveFocus, panelClass, useDock } from "./context.ts";

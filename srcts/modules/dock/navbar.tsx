@@ -57,11 +57,12 @@
 // the tooltip, where the control has no tooltip of its own.
 
 import type { CoreApi, StorageControl } from "@blockr/core";
+import { idText } from "@blockr/core/ids";
 import { useBoard } from "@blockr/core/react";
 import { Button } from "@blockr/ui";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties, ReactElement } from "react";
-import { idText, isObject } from "../../state/index.ts";
+import { isObject } from "../../state/index.ts";
 import { API } from "./api.ts";
 import { withAttributes } from "./attributes.tsx";
 import type { Busy } from "./busy.ts";

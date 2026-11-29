@@ -37,11 +37,12 @@
 //   neutral.
 
 import type { Board, BoardObject, CoreApi, Notification, PluginClassId } from "@blockr/core";
+import { idText } from "@blockr/core/ids";
 import { useBoard } from "@blockr/core/react";
 import { useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
 import { dockState } from "../../commands/index.ts";
-import { idText, places, viewOrder } from "../../state/index.ts";
+import { places, viewOrder } from "../../state/index.ts";
 import type { Panel } from "../../state/index.ts";
 import { runEdit } from "./context.ts";
 import type { Batch } from "./context.ts";

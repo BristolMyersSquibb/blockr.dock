@@ -16,7 +16,7 @@
 // has no block browser for it to open.
 
 import type { RegistryEntry } from "@blockr/core";
-import { idText } from "../../../state/index.ts";
+import { idText } from "@blockr/core/ids";
 import type { PickerGroup } from "../picker.tsx";
 import { categoryOf, Mark } from "./mark.tsx";
 

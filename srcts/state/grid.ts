@@ -18,7 +18,8 @@
 // The top split may be empty: that is the grid of a view that shows nothing.
 
 import type { Json } from "@blockr/core";
-import { idText, sameId } from "./ids.ts";
+import { idText } from "@blockr/core/ids";
+import { sameId } from "./ids.ts";
 import type { Grid, Node, Panel, Rail, Split, TabGroup } from "./types.ts";
 
 // The edges that a view has a rail on, in reading order.

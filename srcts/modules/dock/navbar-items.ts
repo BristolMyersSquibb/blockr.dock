@@ -25,7 +25,8 @@
 // default_navbar() gives it.
 
 import type { Json } from "@blockr/core";
-import { isId, isObject } from "../../state/index.ts";
+import { isIdRecord } from "@blockr/core/ids";
+import { isObject } from "../../state/index.ts";
 
 // The dock's own parts of the bar, by id, in the order of the default bar.
 export const PARTS = ["logo", "name", "storage", "undo_redo", "spacer", "views", "read_only", "options"] as const;
@@ -150,15 +151,16 @@ function text(sent: Json, id: string, name: string): string {
 }
 
 // The module of a module item, the package that offers it and its id within
-// the package, each a non-empty string.
+// the package, as core's isIdRecord() takes an id: a package named as R names
+// one and a non-empty id, as R's is_pkg_id() checks the module too.
 function moduleOf(sent: Json, id: string): ModuleItem["module"] {
   const value = isObject(sent) ? sent.module : undefined;
-  if (!isId(value) || value.package === "" || value.id === "") {
+  if (!isIdRecord(value)) {
     throw new TypeError(
       `The module of the navbar item ${JSON.stringify(id)} is ${JSON.stringify(value)}, where the dock takes the package and the id of a module, as { "package": "blockr.test", "id": "deck_button" }.`,
     );
   }
-  return { package: value.package, id: value.id };
+  return value;
 }
 
 function isPart(id: string): id is PartId {

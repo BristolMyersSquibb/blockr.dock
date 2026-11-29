@@ -353,9 +353,6 @@ function isId(value) {
 function sameId(a, b) {
   return a.package === b.package && a.id === b.id;
 }
-function idText(x) {
-  return x.package === null ? x.id : `${x.id} of ${x.package}`;
-}
 
 // srcts/state/state.ts
 var defaultState = { views: {}, folders: {}, active: null, visible: {} };
@@ -401,6 +398,7 @@ function isListOf(value, item) {
 }
 
 // srcts/state/grid.ts
+import { idText } from "@blockr/core/ids";
 var EDGES = ["left", "right"];
 var SIDES = ["within", "left", "right", "above", "below"];
 var RAIL_SIZE = 500;
@@ -2131,6 +2129,9 @@ function Row({ row }) {
   ] });
 }
 
+// srcts/modules/dock/card/classes.tsx
+import { idText as idText2 } from "@blockr/core/ids";
+
 // srcts/modules/dock/card/mark.tsx
 import { jsx as jsx4 } from "react/jsx-runtime";
 var UNCATEGORIZED = "uncategorized";
@@ -2170,11 +2171,11 @@ function classGroups(entries, pick) {
     rows: list.sort((a, b) => a.name.localeCompare(b.name)).map((entry) => {
       const pkg = entry.package;
       return {
-        key: idText(entry),
+        key: idText2(entry),
         label: entry.name,
         lead: /* @__PURE__ */ jsx5(Mark, { entry, size: 24 }),
         ...pkg === null ? {} : { badge: pkg },
-        search: [idText(entry), entry.category, ...entry.keywords].join(" "),
+        search: [idText2(entry), entry.category, ...entry.keywords].join(" "),
         onPick: () => {
           pick(entry);
         }
@@ -3063,6 +3064,7 @@ function BlockCard({ id }) {
 }
 
 // srcts/modules/dock/dock.tsx
+import { idText as idText5 } from "@blockr/core/ids";
 import { useBoard as useBoard4, useNotified as useNotified2 } from "@blockr/core/react";
 import { Button as Button2 } from "@blockr/ui";
 import { DockviewDefaultTab, DockviewReact, themeLightSpaced } from "./vendor-a3ad4872.js";
@@ -3378,6 +3380,7 @@ function tabNotifications(about) {
 }
 
 // srcts/modules/dock/panel-picker.tsx
+import { idText as idText3 } from "@blockr/core/ids";
 import { useBoard as useBoard2 } from "@blockr/core/react";
 import { createContext as createContext2, useContext as useContext2, useId as useId3, useMemo as useMemo2, useState as useState4 } from "react";
 import { jsx as jsx13, jsxs as jsxs8 } from "react/jsx-runtime";
@@ -3438,9 +3441,9 @@ function pickerGroups(board, registry, drawn, pick) {
   const plugins = [...drawn].flatMap(
     ([plugin, name2]) => places(view2.grid, { plugin }) ? [] : [
       {
-        key: `plugin:${idText(plugin)}`,
+        key: `plugin:${idText3(plugin)}`,
         label: name2,
-        search: idText(plugin),
+        search: idText3(plugin),
         onPick: () => {
           pick({ plugin });
         }
@@ -3491,6 +3494,9 @@ import { useCallback as useCallback4, useLayoutEffect as useLayoutEffect6, useRe
 // srcts/modules/dock/menu.tsx
 import { Fragment as Fragment3, useCallback as useCallback3, useEffect as useEffect3, useId as useId4, useLayoutEffect as useLayoutEffect4, useMemo as useMemo3, useRef as useRef5, useState as useState5 } from "react";
 
+// srcts/modules/dock/storage.ts
+import { idText as idText4 } from "@blockr/core/ids";
+
 // srcts/modules/dock/errors.ts
 function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
@@ -3512,7 +3518,7 @@ function drawnControls(core) {
     controls = distinct(storage.controls({ core, plugin }), twice);
   } catch (error) {
     const failed = errorMessage(error);
-    return { failed, package: plugin.package, problem: `The storage controls of ${idText(plugin)} failed: ${failed}` };
+    return { failed, package: plugin.package, problem: `The storage controls of ${idText4(plugin)} failed: ${failed}` };
   }
   if (twice.size === 0) return { controls };
   const ids = [...twice].map((id) => JSON.stringify(id)).join(", ");
@@ -4665,7 +4671,7 @@ function PluginFrame({ panel: panel2 }) {
   const { core } = useDock();
   const plugin = panelClass(core, panel2);
   const mount = useCallback5((el) => core.mountPlugin(el, plugin), [core, plugin]);
-  return /* @__PURE__ */ jsx17(Mounted, { mount, className: "blockr-dock-panel", data: { "data-plugin": idText(plugin) } });
+  return /* @__PURE__ */ jsx17(Mounted, { mount, className: "blockr-dock-panel", data: { "data-plugin": idText5(plugin) } });
 }
 var components = { [PANEL_COMPONENT]: PanelFrame };
 function Tab(props) {
@@ -4786,6 +4792,7 @@ function Dock({ core, plugin, settings, narrow, drawn, viewsMenu, sidebar }) {
 }
 
 // srcts/modules/dock/navbar.tsx
+import { idText as idText6 } from "@blockr/core/ids";
 import { useBoard as useBoard5 } from "@blockr/core/react";
 import { Button as Button3 } from "@blockr/ui";
 import { useCallback as useCallback6, useEffect as useEffect5, useReducer, useRef as useRef9, useState as useState9, useSyncExternalStore as useSyncExternalStore3 } from "react";
@@ -4797,6 +4804,7 @@ function withAttributes(attributes) {
 }
 
 // srcts/modules/dock/navbar-items.ts
+import { isIdRecord } from "@blockr/core/ids";
 var PARTS = ["logo", "name", "storage", "undo_redo", "spacer", "views", "read_only", "options"];
 var DEFAULT_NAVBAR = PARTS.map((id) => ({ kind: "part", id }));
 function holdsPart(items, id) {
@@ -4866,12 +4874,12 @@ function text(sent, id, name2) {
 }
 function moduleOf(sent, id) {
   const value = isObject(sent) ? sent.module : void 0;
-  if (!isId(value) || value.package === "" || value.id === "") {
+  if (!isIdRecord(value)) {
     throw new TypeError(
       `The module of the navbar item ${JSON.stringify(id)} is ${JSON.stringify(value)}, where the dock takes the package and the id of a module, as { "package": "blockr.test", "id": "deck_button" }.`
     );
   }
-  return { package: value.package, id: value.id };
+  return value;
 }
 function isPart(id) {
   return PARTS.includes(id);
@@ -5156,7 +5164,7 @@ function ModuleSlot({ item }) {
     };
     draw().catch((error) => {
       if (gone()) return;
-      const message = `The navbar item "${item.id}" cannot draw its module ${idText(item.module)}: ${errorMessage(error)}`;
+      const message = `The navbar item "${item.id}" cannot draw its module ${idText6(item.module)}: ${errorMessage(error)}`;
       core.log("blockr.dock").error(new Error(message, { cause: error }));
       setFailure(message);
     });
@@ -5170,7 +5178,7 @@ function ModuleSlot({ item }) {
     };
   }, [core, item.id, item.module]);
   if (failure !== void 0) return /* @__PURE__ */ jsx19(Warning, { message: failure });
-  return /* @__PURE__ */ jsx19("span", { ref: ref2, className: "blockr-dock-bar-module", "data-module": idText(item.module) });
+  return /* @__PURE__ */ jsx19("span", { ref: ref2, className: "blockr-dock-bar-module", "data-module": idText6(item.module) });
 }
 function navbarModule(exports) {
   if (!isObject(exports) || typeof exports.api !== "number") {
@@ -5709,6 +5717,7 @@ function startOnBoard(core, plugin, drawn, view2) {
 }
 
 // srcts/modules/dock/toasts.tsx
+import { idText as idText7 } from "@blockr/core/ids";
 import { useBoard as useBoard7 } from "@blockr/core/react";
 import { useSyncExternalStore as useSyncExternalStore5 } from "react";
 import { jsx as jsx21, jsxs as jsxs14 } from "react/jsx-runtime";
@@ -5821,7 +5830,7 @@ function createToasts(core, drawn) {
 function concerned(about, core, board) {
   if (about === void 0) return "Board";
   if ("option" in about) return `Board option "${own(core.options.registered(), about.option)?.label ?? about.option}"`;
-  if ("plugin" in about) return `Plugin "${core.plugins.appPlugins().get(about.plugin)?.name ?? idText(about.plugin)}"`;
+  if ("plugin" in about) return `Plugin "${core.plugins.appPlugins().get(about.plugin)?.name ?? idText7(about.plugin)}"`;
   if ("stack" in about) return `Stack "${own(board.stacks, about.stack)?.name ?? about.stack}"`;
   const block = (id) => `"${own(board.blocks, id)?.name ?? id}"`;
   if ("block" in about) return `Block ${block(about.block)}`;

@@ -17,7 +17,7 @@
 // rejects, and tells the user nothing more.
 
 import type { CoreApi, StorageControl } from "@blockr/core";
-import { idText } from "../../state/index.ts";
+import { idText } from "@blockr/core/ids";
 import { asError, errorMessage } from "./errors.ts";
 import type { NavbarItem } from "./navbar-items.ts";
 

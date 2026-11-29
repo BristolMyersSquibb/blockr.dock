@@ -3,11 +3,12 @@
 // Some tests draw the layout with dockview itself, on happy-dom, which lays
 // it out at the size that the test gives.
 
+import { idText } from "@blockr/core/ids";
 import { id } from "@blockr/core/stubs";
 import { createDockview, Orientation } from "dockview-react";
 import type { DockviewApi, IContentRenderer } from "dockview-react";
 import { describe, expect, test } from "vitest";
-import { idText, RAIL_SIZE } from "../state/index.ts";
+import { RAIL_SIZE } from "../state/index.ts";
 import type { Grid, Panel, Rail, TabGroup } from "../state/index.ts";
 import { gridToLayout, layoutToGrid, PANEL_COMPONENT, panelFromId, panelId, railId } from "./index.ts";
 

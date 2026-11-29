@@ -25,12 +25,13 @@
 // the code board_edit_failed.
 
 import type { BlockRegistry, Board, Json, PluginClassId } from "@blockr/core";
+import { idText } from "@blockr/core/ids";
 import { useBoard } from "@blockr/core/react";
 import type { ButtonProps } from "@blockr/ui";
 import { createContext, useContext, useId, useMemo, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { activeView, dockState } from "../../commands/index.ts";
-import { idText, places } from "../../state/index.ts";
+import { places } from "../../state/index.ts";
 import type { Panel } from "../../state/index.ts";
 import { Mark } from "./card/index.ts";
 import { useDock } from "./context.ts";
