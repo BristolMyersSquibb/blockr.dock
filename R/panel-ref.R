@@ -60,10 +60,11 @@ new_panel_ref <- function(id, type, package = NULL) {
     )
   }
 
-  if (not_null(package) && !(is_string(package) && !is.na(package))) {
+  if (not_null(package) && !is_nonempty_string(package)) {
     blockr_abort(
-      "A panel reference names the package of a plugin's class by a string, ",
-      "or names none for a plugin by its name.",
+      "A panel reference names the package of a plugin's class by a string ",
+      "that is not empty, as core takes a package, or names none for a ",
+      "plugin by its name.",
       class = "dock_panel_ref_invalid"
     )
   }

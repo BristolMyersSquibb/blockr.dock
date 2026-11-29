@@ -16,13 +16,17 @@ test_that("blk() and plg() name the panel of a block and that of a plugin", {
   expect_error(plg(c("a", "b")), class = "dock_panel_ref_invalid")
   expect_error(blk(NA_character_), class = "dock_panel_ref_invalid")
 
-  # A plugin's class names its package by a string, any string, as the dock's
-  # state takes one.
-  expect_true(is_panel_ref(plg("edit_board_plugin", package = "")))
+  # A plugin's class names its package by any string that is not empty, as
+  # core takes a package.
+  expect_true(is_panel_ref(plg("edit_board_plugin", package = "not a name")))
+  expect_error(
+    plg("edit_board_plugin", package = ""),
+    "names the package of a plugin's class by a string that is not empty",
+    fixed = TRUE,
+    class = "dock_panel_ref_invalid"
+  )
   expect_error(
     plg("edit_board_plugin", package = NA_character_),
-    "names the package of a plugin's class by a string",
-    fixed = TRUE,
     class = "dock_panel_ref_invalid"
   )
   expect_error(

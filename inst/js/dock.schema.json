@@ -218,7 +218,8 @@
               "properties": {
                 "package": {
                   "type": "string",
-                  "description": "The package that defines the class."
+                  "description": "The package that defines the class.",
+                  "minLength": 1
                 },
                 "id": {
                   "type": "string",

@@ -12,8 +12,8 @@
 // a plain object of its package and its id, rather than by the Id that core
 // makes of the pair.
 // The dock makes that Id with core.id() as it reads the state.
-// The schema requires the id within the package to be non-empty, as core.id()
-// does.
+// The schema requires the package and the id within it to be non-empty
+// strings, as core.id() does, and takes any such string.
 
 /* eslint-disable @typescript-eslint/consistent-type-definitions -- an interface would not be assignable to Json */
 
@@ -123,7 +123,10 @@ export type Panel =
   | {
       /** The id of the plugin's class, by the package that defines the class and the id within the package, as { "package": "blockr.core", "id": "edit_board_plugin" }. */
       readonly plugin: {
-        /** The package that defines the class. */
+        /**
+         * The package that defines the class.
+         * @minLength 1
+         */
         readonly package: string;
         /**
          * The class's id within the package.

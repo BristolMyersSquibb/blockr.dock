@@ -475,11 +475,22 @@ describe("add_panel", () => {
     expect(dock()).toEqual(state);
   });
 
-  test("refuses by its args' schema a panel that names a plugin by one string, as a joined id did, or by a package alone", async () => {
+  test("refuses by its args' schema a panel that names a plugin by one string, as a joined id did, by a package alone, or by an empty package or id", async () => {
     const { dock, run } = await start();
     await expect(run("add_panel", { view: "side", panel: { plugin: "blockr.core-edit_board_plugin" } })).rejects.toThrow("/panel");
     await expect(run("add_panel", { view: "side", panel: { plugin: { package: "blockr.core" } } })).rejects.toThrow("/panel");
+    await expect(run("add_panel", { view: "side", panel: { plugin: { package: "", id: "edit_board_plugin" } } })).rejects.toThrow("/panel");
+    await expect(run("add_panel", { view: "side", panel: { plugin: { package: "blockr.core", id: "" } } })).rejects.toThrow("/panel");
     expect(dock()).toEqual(state);
+  });
+
+  test("takes any non-empty string as the package of a plugin's class, as core does", async () => {
+    const { dock, run } = await start();
+    const panel: Panel = { plugin: { package: "not a name", id: "notes_plugin" } };
+    await run("add_panel", { view: "side", panel });
+    const side = dock().views.side;
+    if (side === undefined) throw new Error("The state holds the view side.");
+    expect(gridPanels(side.grid)).toContainEqual(panel);
   });
 });
 

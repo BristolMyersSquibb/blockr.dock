@@ -151,8 +151,8 @@ function text(sent: Json, id: string, name: string): string {
 }
 
 // The module of a module item, the package that offers it and its id within
-// the package, as core's isIdRecord() takes an id: a package named as R names
-// one and a non-empty id, as R's is_pkg_id() checks the module too.
+// the package, as core's isIdRecord() takes an id: a non-empty package and a
+// non-empty id, as R's is_pkg_id() checks the module too.
 function moduleOf(sent: Json, id: string): ModuleItem["module"] {
   const value = isObject(sent) ? sent.module : undefined;
   if (!isIdRecord(value)) {

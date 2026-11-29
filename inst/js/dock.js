@@ -223,7 +223,8 @@ var dock_schema_default = {
               properties: {
                 package: {
                   type: "string",
-                  description: "The package that defines the class."
+                  description: "The package that defines the class.",
+                  minLength: 1
                 },
                 id: {
                   type: "string",
@@ -329,6 +330,9 @@ var dock_schema_default = {
   }
 };
 
+// srcts/state/state.ts
+import { isIdRecord } from "@blockr/core/ids";
+
 // srcts/state/json.ts
 function isList(value) {
   return Array.isArray(value);
@@ -344,14 +348,6 @@ function sameJson(a, b) {
   if (!isObject(a) || !isObject(b)) return false;
   const names = Object.keys(a);
   return names.length === Object.keys(b).length && names.every((name2) => Object.hasOwn(b, name2) && sameJson(a[name2] ?? null, b[name2] ?? null));
-}
-
-// srcts/state/ids.ts
-function isId(value) {
-  return isObject(value) && typeof value.package === "string" && typeof value.id === "string";
-}
-function sameId(a, b) {
-  return a.package === b.package && a.id === b.id;
 }
 
 // srcts/state/state.ts
@@ -388,7 +384,7 @@ function isRail(value) {
 }
 function isPanel(value) {
   if (!isObject(value)) return false;
-  return typeof value.block === "string" !== isId(value.plugin);
+  return typeof value.block === "string" !== isIdRecord(value.plugin);
 }
 function isRecordOf(value, item) {
   return isObject(value) && Object.values(value).every(item);
@@ -399,6 +395,13 @@ function isListOf(value, item) {
 
 // srcts/state/grid.ts
 import { idText } from "@blockr/core/ids";
+
+// srcts/state/ids.ts
+function sameId(a, b) {
+  return a.package === b.package && a.id === b.id;
+}
+
+// srcts/state/grid.ts
 var EDGES = ["left", "right"];
 var SIDES = ["within", "left", "right", "above", "below"];
 var RAIL_SIZE = 500;
@@ -4804,7 +4807,7 @@ function withAttributes(attributes) {
 }
 
 // srcts/modules/dock/navbar-items.ts
-import { isIdRecord } from "@blockr/core/ids";
+import { isIdRecord as isIdRecord2 } from "@blockr/core/ids";
 var PARTS = ["logo", "name", "storage", "undo_redo", "spacer", "views", "read_only", "options"];
 var DEFAULT_NAVBAR = PARTS.map((id) => ({ kind: "part", id }));
 function holdsPart(items, id) {
@@ -4874,7 +4877,7 @@ function text(sent, id, name2) {
 }
 function moduleOf(sent, id) {
   const value = isObject(sent) ? sent.module : void 0;
-  if (!isIdRecord(value)) {
+  if (!isIdRecord2(value)) {
     throw new TypeError(
       `The module of the navbar item ${JSON.stringify(id)} is ${JSON.stringify(value)}, where the dock takes the package and the id of a module, as { "package": "blockr.test", "id": "deck_button" }.`
     );

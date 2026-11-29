@@ -1,17 +1,12 @@
+// srcts/state/state.ts
+import { isIdRecord } from "@blockr/core/ids";
+
 // srcts/state/json.ts
 function isList(value) {
   return Array.isArray(value);
 }
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-// srcts/state/ids.ts
-function isId(value) {
-  return isObject(value) && typeof value.package === "string" && typeof value.id === "string";
-}
-function sameId(a, b) {
-  return a.package === b.package && a.id === b.id;
 }
 
 // srcts/state/state.ts
@@ -47,7 +42,7 @@ function isRail(value) {
 }
 function isPanel(value) {
   if (!isObject(value)) return false;
-  return typeof value.block === "string" !== isId(value.plugin);
+  return typeof value.block === "string" !== isIdRecord(value.plugin);
 }
 function isRecordOf(value, item) {
   return isObject(value) && Object.values(value).every(item);
@@ -58,6 +53,13 @@ function isListOf(value, item) {
 
 // srcts/state/grid.ts
 import { idText } from "@blockr/core/ids";
+
+// srcts/state/ids.ts
+function sameId(a, b) {
+  return a.package === b.package && a.id === b.id;
+}
+
+// srcts/state/grid.ts
 var EDGES = ["left", "right"];
 function isTabGroup2(node) {
   return "panels" in node;

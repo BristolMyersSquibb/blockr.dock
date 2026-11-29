@@ -36,4 +36,4 @@ export { compare, firstView, foldersHolding, inFolder, mintKey, sameEntry, sitsA
 export type { Entry } from "./navigation.ts";
 export { patched, pointer } from "./patch.ts";
 export { isObject, sameJson } from "./json.ts";
-export { isId, sameId } from "./ids.ts";
+export { sameId } from "./ids.ts";

@@ -278,8 +278,8 @@ validate_navbar_label <- function(x) {
 }
 
 # A module item names its module by the package that offers it and the
-# module's id within the package, as an id that `is_pkg_id()` takes and that
-# names a package.
+# module's id within the package, each a non-empty string, as an id that
+# `is_pkg_id()` takes and that names a package.
 validate_navbar_module <- function(x) {
 
   module <- x[["module"]]
@@ -287,8 +287,8 @@ validate_navbar_module <- function(x) {
   if (!is_pkg_id(module) || is.null(module[["package"]])) {
     blockr_abort(
       "Expecting the module of the navbar item \"{x$id}\" to be named by the ",
-      "name of the package that offers it and by its id within the package, ",
-      "a non-empty string.",
+      "package that offers it and by its id within the package, each a ",
+      "non-empty string.",
       class = "navbar_item_module_invalid"
     )
   }
