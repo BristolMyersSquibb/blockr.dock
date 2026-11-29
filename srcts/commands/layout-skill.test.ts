@@ -59,16 +59,19 @@ test("the catalogue shows the skill's description in full", () => {
   expect(description.length).toBeLessThanOrEqual(DESCRIPTION_MAX_CHARS);
 });
 
-// The ids that the skill names, each by its package and its id, as the model
-// passes an id to the assistant's tools, as
-// { "package": "blockr.dock", "id": "add_view" }, as core makes them.
+// The ids that the skill names in its text, each by its package and its id, as
+// the system prompt of blockr.assistant has a text write an id, as
+// `blockr.dock::add_view`, as core makes them.
 function namedIds(text: string) {
-  return new Set([...text.matchAll(/\{ "package": "([\w.]+)", "id": "(\w+)" \}/g)].map(([, pkg = "", within = ""]) => id(pkg, within)));
+  return new Set([...text.matchAll(/`([\w.]+)::(\w+)`/g)].map(([, pkg = "", within = ""]) => id(pkg, within)));
 }
 
-test("the skill names each command and class by its package and its id, and none by one string, as a joined id did", () => {
+test("the skill names each command and class by package::id, none by one string, as a joined id did, and none by a JSON object but in a panel", () => {
   expect(namedIds(SKILL).size).toBeGreaterThan(0);
   expect(SKILL.match(/\bblockr\.(?:core|dock)-\w+/g)).toBeNull();
+  // A JSON object gives an id only where the skill shows a panel, as a
+  // command's args and the dock's state hold one.
+  expect(SKILL.match(/(?<!"plugin": )\{ "package"/g)).toBeNull();
 });
 
 test("the skill names only commands that the dock and core register", async () => {

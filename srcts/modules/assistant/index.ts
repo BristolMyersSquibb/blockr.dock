@@ -14,8 +14,8 @@
 //    active.
 // 2. A line for each view, in the order of the navigation, with its name, its
 //    id and the panels that its grid places: blocks by their ids, and plugins
-//    by the ids of their classes, each as the JSON of its package and its id,
-//    as the model reads and writes an id.
+//    by the ids of their classes, each as package::id, as the system prompt of
+//    blockr.assistant has a text write an id.
 //    A view that places no panel reads as empty.
 // It returns no lines for another class.
 // It returns none where the board holds no state for the dock either, since
@@ -61,12 +61,10 @@ function orderedViews(state: DockState): [ViewId, View][] {
 }
 
 // The panels that the view's grid places, in reading order, each by the id of
-// its block or by the JSON of its plugin's class, or "empty" where it places
-// none.
+// its block or by the id of its plugin's class, as
+// blockr.core::edit_board_plugin, or "empty" where it places none.
 function placed(view: View): string {
-  const panels = gridPanels(view.grid).map((panel) =>
-    "block" in panel ? panel.block : JSON.stringify({ package: panel.plugin.package, id: panel.plugin.id }),
-  );
+  const panels = gridPanels(view.grid).map((panel) => ("block" in panel ? panel.block : `${panel.plugin.package}::${panel.plugin.id}`));
   return panels.length === 0 ? "empty" : panels.join(", ");
 }
 

@@ -144,9 +144,7 @@ function orderedViews(state) {
   });
 }
 function placed(view) {
-  const panels = gridPanels(view.grid).map(
-    (panel) => "block" in panel ? panel.block : JSON.stringify({ package: panel.plugin.package, id: panel.plugin.id })
-  );
+  const panels = gridPanels(view.grid).map((panel) => "block" in panel ? panel.block : `${panel.plugin.package}::${panel.plugin.id}`);
   return panels.length === 0 ? "empty" : panels.join(", ");
 }
 var assistant_default = { describe };
