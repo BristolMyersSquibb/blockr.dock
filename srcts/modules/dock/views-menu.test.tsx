@@ -55,7 +55,6 @@ async function startViews(options: StartOptions = {}) {
       links: {},
       stacks: {},
       options: {
-        dark_mode: { value: "light", version: 1, package: "blockr.core" },
         compact: { value: false, version: 1, package: "blockr.dock" },
         view_tabs: { value: options.tabs ?? false, version: 1, package: "blockr.dock" },
         sync_rails: { value: true, version: 1, package: "blockr.dock" },
