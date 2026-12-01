@@ -49,6 +49,8 @@
 //   dock.schema.json, where R finds it. The dock's module imports the file as
 //   the schema of its class's state, so the build writes it before it
 //   bundles.
+//   The build takes the schema from typeSchemas() of `@blockr/core/build`, as
+//   core's build takes those of its block states.
 //   The comment on each of the dock's own types becomes the type's
 //   description in the schema.
 //   The schema leaves out the comments on core's types, such as BlockId,
@@ -70,11 +72,9 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { preset } from "@blockr/core/build";
+import { preset, typeSchemas } from "@blockr/core/build";
 import { staticImports, themeCheck, vendorCheck } from "@blockr/ui/build";
 import * as esbuild from "esbuild";
-import { createGenerator, createProgram, DEFAULT_CONFIG } from "ts-json-schema-generator";
-import type { Config } from "ts-json-schema-generator";
 
 interface Entry {
   readonly name: string;
@@ -332,54 +332,13 @@ async function vendorStylesheets(
 // relative to `root`.
 // The schema allows no property that the types do not declare, and each type
 // that the file exports is a definition of its own, as in core's schemas.
-// The generator writes the comment on each type into the type's definition,
-// as its description, and would copy the comments on core's types too.
-// So the schema keeps the descriptions of the types that the dock's own files
-// export, and drops the others.
-// Core's reference documents core's types.
-// A copy would also tie the dock's CI to core's comments: CI fails where a
-// rebuild changes inst/js, and each edit of such a comment would change it.
-export async function stateSchema(root: string, out: string): Promise<string[]> {
+// Its descriptions come from the dock's own comments alone, so an edit of a
+// comment in core leaves inst/js as it is.
+async function stateSchema(root: string, out: string): Promise<string[]> {
   const source = join(root, "srcts", "state", "types.ts");
   if (!existsSync(source)) return [];
 
-  const config = {
-    path: source,
-    tsconfig: join(root, "tsconfig.client.json"),
-    expose: "export",
-    topRef: false,
-    additionalProperties: false,
-    skipTypeCheck: true,
-  } satisfies Config;
-  const program = createProgram({ ...DEFAULT_CONFIG, ...config });
-  const schema = createGenerator({ ...config, tsProgram: program }).createSchema("DockState");
-
-  // The names of the types that the dock's own files export.
-  // The program holds the declarations in node_modules as well, such as
-  // core's, and those of TypeScript's library.
-  // The generator brings a TypeScript of its own, which can differ from the
-  // dock's.
-  // So the code below asks the program and its checker alone, and not the
-  // dock's TypeScript.
-  const checker = program.getTypeChecker();
-  const own = new Set(
-    program
-      .getSourceFiles()
-      .filter((file) => !program.isSourceFileFromExternalLibrary(file) && !program.isSourceFileDefaultLibrary(file))
-      .flatMap((file) => {
-        const module = checker.getSymbolAtLocation(file);
-        return module === undefined ? [] : checker.getExportsOfModule(module).map((symbol) => symbol.name);
-      }),
-  );
-
-  // The name of a generic type's definition holds the type's arguments, in
-  // angle brackets after the type's own name.
-  // The check compares the name before them.
-  for (const [name, definition] of Object.entries(schema.definitions ?? {})) {
-    if (typeof definition === "object" && !own.has(name.replace(/<.*$/, ""))) {
-      delete definition.description;
-    }
-  }
+  const schema = typeSchemas(source, { tsconfig: join(root, "tsconfig.client.json") })("DockState");
 
   const file = join(out, "dock.schema.json");
   await writeFile(file, `${JSON.stringify(schema, null, 2)}\n`);
