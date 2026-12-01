@@ -195,7 +195,6 @@ function boardWith(dockState: DockState): JsonBoard {
       links: { ab: { from: "a", to: "b", input: "data" } },
       stacks: { s1: { name: "Input", blocks: ["a", "b"], color: "#ffcc88" } },
       options: {
-        dark_mode: { value: "light", version: 1, package: "blockr.core" },
         compact: { value: false, version: 1, package: "blockr.dock" },
         view_tabs: { value: false, version: 1, package: "blockr.dock" },
         sync_rails: { value: true, version: 1, package: "blockr.dock" },
