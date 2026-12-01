@@ -9,7 +9,7 @@ import type { StubCoreOptions } from "@blockr/core/stubs";
 import { act } from "react";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import type { DockState } from "../../../state/index.ts";
-import { DOCK, hello, modules, offered, pressOn, typeInto, typeSearch, waitFor } from "../testing.ts";
+import { DOCK, hello, modules, offered, pressOn, typeInto, waitFor } from "../testing.ts";
 import { matches } from "../picker.tsx";
 import { menuSpot, tooltipSpot } from "../place.ts";
 import { classGroups } from "./classes.tsx";
@@ -774,7 +774,7 @@ describe("a block's menu", () => {
     // The search takes the focus as the + menu opens, with no wait for the
     // block's menu.
     const search = await focusedSearch(picker);
-    typeSearch(search, "scatter");
+    typeInto(search, "scatter");
     await settled();
     expect(rows(picker)).toEqual(["scatter plot block"]);
     pressOn(search, "Enter");
@@ -833,7 +833,7 @@ describe("a block's menu", () => {
     if (picker === null) throw new Error("No + menu opened.");
     const search = await focusedSearch(picker);
 
-    typeSearch(search, "merge");
+    typeInto(search, "merge");
     await settled();
     expect(rows(picker)).toEqual(["merge block"]);
     pressOn(search, "Escape");

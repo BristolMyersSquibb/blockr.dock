@@ -16,7 +16,7 @@ import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { defaultState } from "../../state/index.ts";
 import type { DockState, Grid, Panel } from "../../state/index.ts";
 import * as dock from "./index.tsx";
-import { DOCK, click, drawn, hello, modules, offered, pressFocused, startDock, typeSearch, waitFor } from "./testing.ts";
+import { DOCK, click, drawn, hello, modules, offered, pressFocused, startDock, typeInto, waitFor } from "./testing.ts";
 import { FADES_FOR, SHOWN_FOR } from "./toasts.tsx";
 // The fixture of a board that R writes for a dock app script is a file of the
 // R package, which R's suite checks too.
@@ -985,25 +985,25 @@ describe("the panel picker", () => {
     // The search finds an entry by its name, its block class or its id, a
     // plugin's by the id of its class and the package, and by every word
     // typed.
-    typeSearch(search, "set");
+    typeInto(search, "set");
     await drawn();
     expect(entries()).toEqual([["Dataset", "dataset block"]]);
-    typeSearch(search, "tail");
+    typeInto(search, "tail");
     await drawn();
     expect(entries()).toEqual([["Head", "head/tail block"]]);
-    typeSearch(search, "notes_plugin blockr.test");
+    typeInto(search, "notes_plugin blockr.test");
     await drawn();
     expect(entries()).toEqual([["Notes"]]);
-    typeSearch(search, "BLOCK head");
+    typeInto(search, "BLOCK head");
     await drawn();
     expect(entries()).toEqual([["Head", "head/tail block"]]);
 
-    typeSearch(search, "zzz");
+    typeInto(search, "zzz");
     await drawn();
     expect(entries()).toEqual([]);
     expect(picker()?.querySelector(".blockr-dock-picker-note")?.textContent).toBe("No panel matches.");
 
-    typeSearch(search, "hea");
+    typeInto(search, "hea");
     await drawn();
     pressFocused("Enter");
     await s.settled();
@@ -1047,7 +1047,7 @@ describe("the panel picker", () => {
 
     const button = el.querySelector<HTMLElement>(".blockr-dock-add");
     const search = await openByKeyboard(button);
-    typeSearch(search, "notes");
+    typeInto(search, "notes");
     await drawn();
     expect(entries()).toEqual([["Notes"]]);
 
