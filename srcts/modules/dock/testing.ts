@@ -4,8 +4,8 @@
 // browser (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.1.8#testing).
 // The tests of the dock's frontend and of its cards start core through it.
 // It also gives the tests what a user does, the keys that a user presses, the
-// clicks and what the user types into a picker's search, through blockr.ui's
-// press() and type().
+// clicks and what the user types into a field, through blockr.ui's press()
+// and type().
 // Each runs inside React's act(), as the act environment asks that blockr.ui's
 // stubs turn on, so that React draws what it set off before the test reads
 // the page, and warns of no update outside act().
@@ -22,8 +22,8 @@ import * as dock from "./index.tsx";
 // The Id of the dock plugin's class, as core gives it to the dock.
 export const DOCK = id("blockr.dock", "dock_plugin");
 
-// Presses a key on the element, as blockr.ui's press() does, in an event that
-// a handler can take, as a browser's is, and says whether one took it.
+// Presses a key on the element, as blockr.ui's press() does, and says whether
+// a handler took the key.
 // A handler of the dock takes a key that it acts on, so that nothing else acts
 // on it.
 export function pressOn(el: Element | null, key: string, init: KeyboardEventInit = {}): boolean {
@@ -31,7 +31,7 @@ export function pressOn(el: Element | null, key: string, init: KeyboardEventInit
   const heard: Event[] = [];
   el.addEventListener("keydown", (event) => heard.push(event), { once: true });
   act(() => {
-    press(el, key, { cancelable: true, ...init });
+    press(el, key, init);
   });
   return heard[0]?.defaultPrevented ?? false;
 }
@@ -45,19 +45,6 @@ export function pressFocused(key: string, init: KeyboardEventInit = {}): boolean
 export function typeInto(field: HTMLInputElement | HTMLTextAreaElement, text: string): void {
   act(() => {
     type(field, text);
-  });
-}
-
-// Types the text into the search of one of the dock's pickers, as blockr.ui's
-// type() does, after the event beforeinput, which a browser fires as the user
-// types, and on which React Aria's Autocomplete has the first row that the
-// search keeps take the virtual focus.
-// The type() of blockr.ui fires no beforeinput.
-export function typeSearch(search: HTMLInputElement, text: string): void {
-  act(() => {
-    search.focus();
-    search.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: text, bubbles: true, cancelable: true }));
-    type(search, text);
   });
 }
 

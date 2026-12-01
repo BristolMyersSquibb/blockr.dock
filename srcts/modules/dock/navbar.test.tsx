@@ -326,37 +326,32 @@ describe("the storage plugin's controls on the bar", () => {
     if (storage === null) throw new Error("No storage controls.");
     // The row that a menu names as its active descendant.
     const active = (menu: Element | null) => document.getElementById(menu?.getAttribute("aria-activedescendant") ?? "")?.textContent;
-    const keyOn = (target: Element | null, key: string) => {
-      act(() => {
-        target?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
-      });
-    };
 
     const opener = button(storage, "Workflow one");
     act(() => {
       opener.focus();
     });
-    keyOn(opener, "ArrowDown");
+    pressOn(opener, "ArrowDown");
     await drawn();
     const menu = el.querySelector('[role="menu"][aria-label="Workflow one"]');
     expect(document.activeElement).toBe(menu);
     expect(active(menu)).toBe("New");
 
     // The arrows pass over the status "Owned by you".
-    keyOn(menu, "ArrowDown");
+    pressOn(menu, "ArrowDown");
     await drawn();
     expect(active(menu)).toBe("Recent");
-    keyOn(menu, "ArrowRight");
+    pressOn(menu, "ArrowRight");
     await drawn();
     const recent = el.querySelector('[role="menu"][aria-label="Recent"]');
     expect(document.activeElement).toBe(recent);
     expect(active(recent)).toBe("Open A");
 
-    keyOn(recent, "ArrowLeft");
+    pressOn(recent, "ArrowLeft");
     await drawn();
     expect(el.querySelector('[role="menu"][aria-label="Recent"]')).toBeNull();
     expect(document.activeElement).toBe(menu);
-    keyOn(menu, "Escape");
+    pressOn(menu, "Escape");
     await drawn();
     expect(el.querySelector('[role="menu"][aria-label="Workflow one"]')).toBeNull();
     expect(document.activeElement).toBe(opener);
