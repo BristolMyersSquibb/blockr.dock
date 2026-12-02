@@ -49,6 +49,12 @@
 //   dock.schema.json, where R finds it. The dock's module imports the file as
 //   the schema of its class's state, so the build writes it before it
 //   bundles.
+//   The build takes the schema from typeSchemas() of `@blockr/core/build`, as
+//   core's build takes those of its block states.
+//   The comment on each of the dock's own types becomes the type's
+//   description in the schema.
+//   The schema leaves out the comments on core's types, such as BlockId,
+//   which core's reference documents.
 // - What each file that the build writes imports up front goes into
 //   preload.json, by staticImports() from `@blockr/ui/build`, as core's
 //   build writes its own.
@@ -66,10 +72,9 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { preset } from "@blockr/core/build";
+import { preset, typeSchemas } from "@blockr/core/build";
 import { staticImports, themeCheck, vendorCheck } from "@blockr/ui/build";
 import * as esbuild from "esbuild";
-import { createGenerator } from "ts-json-schema-generator";
 
 interface Entry {
   readonly name: string;
@@ -327,18 +332,13 @@ async function vendorStylesheets(
 // relative to `root`.
 // The schema allows no property that the types do not declare, and each type
 // that the file exports is a definition of its own, as in core's schemas.
+// Its descriptions come from the dock's own comments alone, so an edit of a
+// comment in core leaves inst/js as it is.
 async function stateSchema(root: string, out: string): Promise<string[]> {
   const source = join(root, "srcts", "state", "types.ts");
   if (!existsSync(source)) return [];
 
-  const schema = createGenerator({
-    path: source,
-    tsconfig: join(root, "tsconfig.client.json"),
-    expose: "export",
-    topRef: false,
-    additionalProperties: false,
-    skipTypeCheck: true,
-  }).createSchema("DockState");
+  const schema = typeSchemas(source, { tsconfig: join(root, "tsconfig.client.json") })("DockState");
 
   const file = join(out, "dock.schema.json");
   await writeFile(file, `${JSON.stringify(schema, null, 2)}\n`);
