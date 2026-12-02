@@ -42,4 +42,3 @@ export {
   TriangleExclamationPoint,
   X,
 } from "@blockr/ui/icons";
-export type { IconNode } from "@blockr/ui/icons";

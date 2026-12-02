@@ -5,7 +5,7 @@
 import type { CoreApi, Json, JsonBoard } from "@blockr/core";
 import { stubCore } from "@blockr/core/stubs";
 import { Check, ChevronDown, GripVertical, Plus, SlidersHorizontal, X } from "@blockr/ui/icons";
-import { openDialog, openMenu } from "@blockr/ui/stubs";
+import { openDialog, openMenu, shownIcon } from "@blockr/ui/stubs";
 import { act } from "react";
 import { describe, expect, onTestFinished, test } from "vitest";
 import type { DockState, Folder, FolderId, View } from "../../state/index.ts";
@@ -18,7 +18,6 @@ import {
   offered,
   pressFocused,
   pressOn,
-  shownIcon,
   typeInto,
 } from "./testing.ts";
 
