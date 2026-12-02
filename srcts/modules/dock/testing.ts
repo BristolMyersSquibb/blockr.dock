@@ -100,12 +100,12 @@ for (const method of ["showPopover", "hidePopover"]) {
 // R's reply to hello in an app that runs the dock in place of core's basic
 // frontend, beside core's other plugins.
 // The entry of the dock plugin's class gives the class's package and id, its
-// version, 1, the board options that the dock reads and where R serves the
-// class's module.
+// version, 1, the board options that the dock reads, each by its package and
+// its id, and where R serves the class's module.
 // It names the board options as the method of R's plugin_options() for the
 // class does.
 // The reply also says where R serves the modules of the dock's board options,
-// beside core's.
+// under blockr.dock, beside core's.
 export const hello = {
   ...HELLO,
   packages: { ...HELLO.packages, "blockr.dock": "0.2.1" },
@@ -116,15 +116,22 @@ export const hello = {
       id: DOCK.id,
       name: "Dock",
       version: 1,
-      options: ["compact", "view_tabs", "sync_rails", "dark_mode"],
+      options: [
+        { package: "blockr.dock", id: "compact" },
+        { package: "blockr.dock", id: "view_tabs" },
+        { package: "blockr.dock", id: "sync_rails" },
+        { package: "blockr.core", id: "dark_mode" },
+      ],
       module: "blockr.dock/js/dock.js",
     },
   ],
   options: {
     ...HELLO.options,
-    compact: { package: "blockr.dock", module: "blockr.dock/compact-option.js", version: 1 },
-    view_tabs: { package: "blockr.dock", module: "blockr.dock/view-tabs-option.js", version: 1 },
-    sync_rails: { package: "blockr.dock", module: "blockr.dock/sync-rails-option.js", version: 1 },
+    "blockr.dock": {
+      compact: { module: "blockr.dock/compact-option.js", version: 1 },
+      view_tabs: { module: "blockr.dock/view-tabs-option.js", version: 1 },
+      sync_rails: { module: "blockr.dock/sync-rails-option.js", version: 1 },
+    },
   },
 };
 
@@ -148,26 +155,24 @@ const drawsNothing = { api: 1, default: { render: () => undefined } };
 // The UI of the rbind block draws nothing, as core's does, and that of every
 // other class draws a line, and each renderer of a class's outputs draws
 // nothing.
-export const blockModules: Readonly<Record<string, unknown>> = Object.fromEntries(
+export const modules: Readonly<Record<string, unknown>> = Object.fromEntries(
   HELLO.block_registry.flatMap((entry): [string, unknown][] => [
     [entry.module, entry.package === "blockr.core" && entry.id === "rbind_block" ? drawsNothing : drawsLine],
     ...(entry.renderers ?? []).map((renderer): [string, unknown] => [renderer.module, drawsNothing]),
   ]),
 );
 
-// What each module of the dock's board options exports, by the id of the
-// board option that R's reply names it under, and the stand-ins for core's
-// block classes, by the URLs that R serves them at.
-export const modules = {
-  ...blockModules,
-  compact: compactOption,
-  view_tabs: viewTabsOption,
-  sync_rails: syncRailsOption,
+// The module of the dock plugin's class and what each module of the dock's
+// board options exports, by the package and then by the id of the class or
+// of the board option, as R's reply names them.
+export const offered = {
+  [DOCK.package]: {
+    [DOCK.id]: dock,
+    compact: compactOption,
+    view_tabs: viewTabsOption,
+    sync_rails: syncRailsOption,
+  },
 };
-
-// The module of the dock plugin's class, by the package and the id of the
-// class, as R's reply names it.
-export const offered = { [DOCK.package]: { [DOCK.id]: dock } };
 
 // Starts core with the dock's modules, with the values of blockr options that
 // R holds, none unless given, where the frontend of the dock plugin's class

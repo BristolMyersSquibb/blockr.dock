@@ -112,7 +112,7 @@ export function BlockCard({ id }: { id: BlockId }): ReactElement | null {
   const block = board.blocks[id];
   if (block === undefined) return null;
   const sections = dockState(board)?.visible[id] ?? SECTIONS;
-  const compact = core.options.value("compact") === true;
+  const compact = core.options.value(core.id("blockr.dock", "compact")) === true;
   const inputs = !core.store.locked(id);
   const hidden = status !== undefined && WITHOUT_OUTPUT.has(status.status);
   const note = status !== undefined && WITH_NOTE.has(status.status) ? status.reason : null;

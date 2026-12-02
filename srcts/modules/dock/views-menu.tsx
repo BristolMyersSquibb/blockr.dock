@@ -80,7 +80,7 @@ export function useViewTabs(core: CoreApi): boolean {
       }),
     [core],
   );
-  return useSyncExternalStore(subscribe, () => core.store.board().options.view_tabs === true);
+  return useSyncExternalStore(subscribe, () => core.store.board().options["blockr.dock"]?.view_tabs === true);
 }
 
 export function Views({ openFolders }: { readonly openFolders: OpenFolders }): ReactElement | null {
@@ -88,7 +88,7 @@ export function Views({ openFolders }: { readonly openFolders: OpenFolders }): R
   const board = useBoard(core);
   const state = dockState(board);
   if (state === undefined) return null;
-  const tabs = board.options.view_tabs === true;
+  const tabs = board.options["blockr.dock"]?.view_tabs === true;
   // The menu keeps its place among the children as the line of tabs comes and
   // goes, so that its button keeps the focus.
   return (
@@ -156,7 +156,7 @@ function ViewsMenu({ state, openFolders, tabs }: ViewsMenuProps): ReactElement {
             label: "Show views as tabs",
             checked: tabs,
             onSelect: () => {
-              runEdit(core, core.id("blockr.core", "set_option"), { id: "view_tabs", value: !tabs });
+              runEdit(core, core.id("blockr.core", "set_option"), { id: core.id("blockr.dock", "view_tabs"), value: !tabs });
             },
           },
         ];

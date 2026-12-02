@@ -115,23 +115,31 @@ function helloWith(dockState: DockState, locked: boolean) {
         id: DOCK.id,
         name: "Dock",
         version: 1,
-        options: ["compact", "view_tabs", "sync_rails", "dark_mode"],
+        options: [
+          { package: "blockr.dock", id: "compact" },
+          { package: "blockr.dock", id: "view_tabs" },
+          { package: "blockr.dock", id: "sync_rails" },
+          { package: "blockr.core", id: "dark_mode" },
+        ],
         module: "blockr.dock/js/dock.js",
       },
     ],
     options: {
       ...HELLO.options,
-      compact: { package: "blockr.dock", module: "blockr.dock/compact-option.js", version: 1 },
-      view_tabs: { package: "blockr.dock", module: "blockr.dock/view-tabs-option.js", version: 1 },
-      sync_rails: { package: "blockr.dock", module: "blockr.dock/sync-rails-option.js", version: 1 },
+      "blockr.dock": {
+        compact: { module: "blockr.dock/compact-option.js", version: 1 },
+        view_tabs: { module: "blockr.dock/view-tabs-option.js", version: 1 },
+        sync_rails: { module: "blockr.dock/sync-rails-option.js", version: 1 },
+      },
     },
   };
 }
 
-// The modules of the dock's board options, by their ids, and the module of the
-// dock plugin's class, by the package and the id of the class.
-const modules = { compact: compactOption, view_tabs: viewTabsOption, sync_rails: syncRailsOption };
-const offered = { [DOCK.package]: { [DOCK.id]: dock } };
+// The module of the dock plugin's class and those of the dock's board options,
+// by the package and then by the id of the class or of the board option.
+const offered = {
+  [DOCK.package]: { [DOCK.id]: dock, compact: compactOption, view_tabs: viewTabsOption, sync_rails: syncRailsOption },
+};
 
 // Starts core on a board that holds the dock's state given, the one above
 // unless given, with the values of blockr options that R holds, none unless
@@ -141,7 +149,6 @@ async function start(
 ) {
   const { core, logged, settled, stop } = await stubCore({
     hello: helloWith(options.dockState ?? state, options.locked ?? false),
-    modules,
     offered,
     blockrOptions: options.blockrOptions ?? {},
   });
@@ -660,7 +667,7 @@ describe("show_panel", () => {
 
   test("opens the rail of the active view alone while sync_rails is off", async () => {
     const { core, dock, run } = await start({ dockState: collapsed });
-    await core.commands.run(id("blockr.core", "set_option"), { id: "sync_rails", value: false });
+    await core.commands.run(id("blockr.core", "set_option"), { id: id("blockr.dock", "sync_rails"), value: false });
 
     await run("show_panel", { panel: edit });
     expect(dock().views.main?.grid.rails?.left).toEqual({ ...rail(notes, edit), active: edit });
@@ -758,7 +765,7 @@ describe("collapse_rail", () => {
 
   test("collapses the rail of the view alone while sync_rails is off", async () => {
     const { core, dock, run } = await start();
-    await core.commands.run(id("blockr.core", "set_option"), { id: "sync_rails", value: false });
+    await core.commands.run(id("blockr.core", "set_option"), { id: id("blockr.dock", "sync_rails"), value: false });
 
     await run("collapse_rail", { view: "main", edge: "left", collapsed: true });
     expect(dock().views.main?.grid.rails?.left?.collapsed).toBe(true);

@@ -9,7 +9,8 @@
 // Where a test asks, the class requires two more, layout and shade, whose UIs
 // are a menu and a select of blockr.ui.
 
-import type { CoreApi, Json, JsonBoard, Option, OptionHost, OptionModule, PluginClass } from "@blockr/core";
+import type { CoreApi, JsonBoard, Option, OptionHost, OptionId, OptionModule, PluginClass } from "@blockr/core";
+import { idText } from "@blockr/core/ids";
 import { reactModule, useValue } from "@blockr/core/react";
 import type { ModuleProps } from "@blockr/core/react";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
@@ -22,13 +23,21 @@ import * as compactOption from "../compact-option/index.ts";
 import * as syncRailsOption from "../sync-rails-option/index.ts";
 import * as viewTabsOption from "../view-tabs-option/index.ts";
 import * as dock from "./index.tsx";
-import { blockModules, click, drawn, pressFocused, typeInto, waitFor } from "./testing.ts";
+import { click, drawn, modules, pressFocused, typeInto, waitFor } from "./testing.ts";
 
 // The classes of the dock, of core's basic frontend, which the dock takes the
 // place of, and of the plugin of blockr.test, by their Ids.
 const DOCK = id("blockr.dock", "dock_plugin");
 const BASIC = id("blockr.core", "basic_frontend_plugin");
 const VIEWER = id("blockr.test", "viewer_plugin");
+
+// The board options that the tests name, by their Ids.
+const COMPACT = id("blockr.dock", "compact");
+const VIEW_TABS = id("blockr.dock", "view_tabs");
+const ZOOM = id("blockr.test", "zoom");
+const GRAIN = id("blockr.test", "grain");
+const TEXTURE = id("blockr.test", "texture");
+const SHADE = id("blockr.test", "shade");
 
 // The categories of the board options of the dock and of blockr.test.
 // Core puts board options of its own on the board too, for reasons of its own.
@@ -168,42 +177,16 @@ interface Start {
   // Whether the plugin class of blockr.test requires layout and shade too.
   readonly overlays?: boolean;
   // The board options that the board holds as it opens, each as its value with
-  // the version of its shape, those of the board of core's reply to hello
-  // unless given.
-  readonly options?: Readonly<Record<string, { readonly value: Json; readonly version: number }>>;
+  // the version of its shape, by the package of each and then by its id,
+  // those of the board of core's reply to hello unless given.
+  readonly options?: JsonBoard["board"]["options"];
 }
 
 // Starts core with the dock as the app's frontend, which draws the page in an
 // element of the document, and stops it as the test finishes.
 async function startSidebar(start: Start = {}) {
-  const options: typeof HELLO.options = {
-    ...HELLO.options,
-    compact: { package: "blockr.dock", module: "blockr.dock/compact-option.js", version: 1 },
-    view_tabs: { package: "blockr.dock", module: "blockr.dock/view-tabs-option.js", version: 1 },
-    sync_rails: { package: "blockr.dock", module: "blockr.dock/sync-rails-option.js", version: 1 },
-    zoom: { package: "blockr.test", module: "blockr.test/zoom-option.js", version: 1 },
-    grain: { package: "blockr.test", module: "blockr.test/grain-option.js", version: 1 },
-    texture: { package: "blockr.test", module: "blockr.test/texture-option.js", version: 1 },
-    layout: { package: "blockr.test", module: "blockr.test/layout-option.js", version: 1 },
-    shade: { package: "blockr.test", module: "blockr.test/shade-option.js", version: 1 },
-  };
-  // A JSON board records the package that lists each board option beside the
-  // board option's value.
-  // The helper takes it from the board option's entry in the reply's
-  // `options`, as the store does when it saves a board.
   const given: JsonBoard = HELLO.board;
-  const board =
-    start.options === undefined
-      ? given
-      : {
-          ...given,
-          board: {
-            ...given.board,
-            options: Object.fromEntries(
-              Object.entries(start.options).map(([id, option]) => [id, { ...option, package: options[id]?.package ?? null }]),
-            ),
-          },
-        };
+  const board = start.options === undefined ? given : { ...given, board: { ...given.board, options: start.options } };
   const hello = {
     ...HELLO,
     packages: { ...HELLO.packages, "blockr.dock": "0.2.1", "blockr.test": "1.0.0" },
@@ -214,7 +197,12 @@ async function startSidebar(start: Start = {}) {
         id: DOCK.id,
         name: "Dock",
         version: 1,
-        options: ["compact", "view_tabs", "sync_rails", "dark_mode"],
+        options: [
+          { package: "blockr.dock", id: "compact" },
+          { package: "blockr.dock", id: "view_tabs" },
+          { package: "blockr.dock", id: "sync_rails" },
+          { package: "blockr.core", id: "dark_mode" },
+        ],
         module: "blockr.dock/js/dock.js",
       },
       {
@@ -222,29 +210,40 @@ async function startSidebar(start: Start = {}) {
         id: VIEWER.id,
         name: "Viewer",
         version: 1,
-        options: start.overlays === true ? ["zoom", "layout", "shade"] : ["zoom"],
+        options: (start.overlays === true ? ["zoom", "layout", "shade"] : ["zoom"]).map((option) => ({ package: "blockr.test", id: option })),
         module: "blockr.test/viewer.js",
       },
     ],
-    options,
+    options: {
+      ...HELLO.options,
+      "blockr.dock": {
+        compact: { module: "blockr.dock/compact-option.js", version: 1 },
+        view_tabs: { module: "blockr.dock/view-tabs-option.js", version: 1 },
+        sync_rails: { module: "blockr.dock/sync-rails-option.js", version: 1 },
+      },
+      "blockr.test": {
+        zoom: { module: "blockr.test/zoom-option.js", version: 1 },
+        grain: { module: "blockr.test/grain-option.js", version: 1 },
+        texture: { module: "blockr.test/texture-option.js", version: 1 },
+        layout: { module: "blockr.test/layout-option.js", version: 1 },
+        shade: { module: "blockr.test/shade-option.js", version: 1 },
+      },
+    },
     lock: { board: start.locked ?? false, load: false },
     board,
   };
-  const modules = {
-    compact: compactOption,
-    view_tabs: viewTabsOption,
-    sync_rails: syncRailsOption,
-    ...blockModules,
-    zoom: { api: 1, default: zoom },
-    grain: { api: 1, default: grain },
-    texture: { api: 1, default: texture },
-    layout: { api: 1, default: layout },
-    shade: { api: 1, default: shade },
-  };
-  // The modules of the plugin classes, by the package and the id of each class.
+  // The modules of the plugin classes and of the board options, by the
+  // package and then by the id of each.
   const offered = {
-    [DOCK.package]: { [DOCK.id]: dock },
-    [VIEWER.package]: { [VIEWER.id]: { api: 1, default: viewer } },
+    [DOCK.package]: { [DOCK.id]: dock, compact: compactOption, view_tabs: viewTabsOption, sync_rails: syncRailsOption },
+    [VIEWER.package]: {
+      [VIEWER.id]: { api: 1, default: viewer },
+      zoom: { api: 1, default: zoom },
+      grain: { api: 1, default: grain },
+      texture: { api: 1, default: texture },
+      layout: { api: 1, default: layout },
+      shade: { api: 1, default: shade },
+    },
   };
   const el = document.createElement("div");
   document.body.append(el);
@@ -278,25 +277,26 @@ function category(el: HTMLElement, name: string): HTMLDetailsElement {
 const summary = (el: HTMLElement, name: string): HTMLElement => find(category(el, name), "summary");
 const summaries = (el: HTMLElement): HTMLElement[] => categoriesIn(el).map((details) => find(details, "summary"));
 
-// The ids of the board options whose UIs the category holds, in order.
+// The board options whose UIs the category holds, in order, each by its id as
+// the sidebar writes it in `data-option`, as "zoom of blockr.test".
 const optionsIn = (el: HTMLElement, name: string): (string | undefined)[] =>
   [...category(el, name).querySelectorAll<HTMLElement>(".blockr-dock-sidebar-option")].map((frame) => frame.dataset.option);
 
 // The row of the board option given, which holds the option's UI and its
 // Reset button, or null where no expanded category shows the option.
-const rowOf = (el: HTMLElement, option: string): HTMLElement | null =>
-  sidebarIn(el).querySelector<HTMLElement>(`.blockr-dock-sidebar-option[data-option="${option}"]`);
+const rowOf = (el: HTMLElement, option: OptionId): HTMLElement | null =>
+  sidebarIn(el).querySelector<HTMLElement>(`.blockr-dock-sidebar-option[data-option="${idText(option)}"]`);
 
 // The field that the UI of the board option given drew, or null for none.
-const fieldOf = (el: HTMLElement, option: string): HTMLElement | null =>
+const fieldOf = (el: HTMLElement, option: OptionId): HTMLElement | null =>
   rowOf(el, option)?.querySelector<HTMLElement>(":is(input, select)") ?? null;
 
 // The input that the UI of the board option given drew.
-const inputOf = (el: HTMLElement, option: string): HTMLInputElement =>
-  find(sidebarIn(el), `.blockr-dock-sidebar-option[data-option="${option}"] input`, HTMLInputElement);
+const inputOf = (el: HTMLElement, option: OptionId): HTMLInputElement =>
+  find(sidebarIn(el), `.blockr-dock-sidebar-option[data-option="${idText(option)}"] input`, HTMLInputElement);
 
 // The Reset button of the board option given, or null for none.
-const resetOf = (el: HTMLElement, option: string): HTMLElement | null =>
+const resetOf = (el: HTMLElement, option: OptionId): HTMLElement | null =>
   rowOf(el, option)?.querySelector<HTMLElement>(".blockr-dock-sidebar-reset") ?? null;
 
 // The button whose accessible name, or else whose text, is the one given.
@@ -310,7 +310,7 @@ function button(root: ParentNode, name: string): HTMLElement {
 
 // The field of shade's select, its combobox.
 function shadeField(el: HTMLElement): HTMLInputElement {
-  const field = fieldOf(el, "shade");
+  const field = fieldOf(el, SHADE);
   if (!(field instanceof HTMLInputElement)) throw new Error("No field of shade.");
   return field;
 }
@@ -328,23 +328,24 @@ async function open(el: HTMLElement): Promise<void> {
 
 // Expands the category by a click on its summary, and waits for core to draw
 // the UIs of the board options given, of that category.
-async function expand(el: HTMLElement, name: string, ...options: readonly string[]): Promise<void> {
+async function expand(el: HTMLElement, name: string, ...options: readonly OptionId[]): Promise<void> {
   click(summary(el, name));
   await waitFor(() => {
     for (const option of options) expect(fieldOf(el, option)).not.toBeNull();
   });
 }
 
-// Counts the mounts of board options' UIs that started and ended.
+// Counts the mounts of board options' UIs that started and ended, each by the
+// board option's id as the sidebar writes it.
 function countMounts(core: CoreApi): { readonly started: string[]; readonly ended: string[] } {
   const started: string[] = [];
   const ended: string[] = [];
   const mount = core.mountOption.bind(core);
   vi.spyOn(core, "mountOption").mockImplementation((el, option) => {
-    started.push(option);
+    started.push(idText(option));
     const end = mount(el, option);
     return () => {
-      ended.push(option);
+      ended.push(idText(option));
       end();
     };
   });
@@ -372,31 +373,31 @@ describe("the options sidebar", () => {
   });
 
   test("lists the categories of the board options that the board holds in alphabetical order, those that a plugin class of another package requires among them", async () => {
-    const { el } = await startSidebar({ options: { grain: { value: 5, version: 1 } } });
+    const { el } = await startSidebar({ options: { "blockr.test": { grain: { value: 5, version: 1 } } } });
     await open(el);
     expect(ownNames(el)).toEqual(["Board options", "Extra options", "Theme options", "View options"]);
   });
 
   test("shows how many board options each category holds, which a screen reader hears as a phrase", async () => {
     // The category of grain and texture holds no other board option.
-    const { el, core } = await startSidebar({ options: { grain: { value: 5, version: 1 } } });
+    const { el, core } = await startSidebar({ options: { "blockr.test": { grain: { value: 5, version: 1 } } } });
     await open(el);
     expect(summary(el, "Extra options").textContent).toBe("Extra options1, 1 board option");
 
-    await act(() => core.commands.run(id("blockr.core", "set_option"), { id: "texture", value: 2 }));
+    await act(() => core.commands.run(id("blockr.core", "set_option"), { id: TEXTURE, value: 2 }));
     await drawn();
     expect(summary(el, "Extra options").textContent).toBe("Extra options2, 2 board options");
   });
 
   test("resets a board option to its default with the Reset button by its UI, which hands the focus to the UI", async () => {
-    const { el, core } = await startSidebar({ options: { compact: { value: true, version: 1 } } });
+    const { el, core } = await startSidebar({ options: { "blockr.dock": { compact: { value: true, version: 1 } } } });
     await open(el);
-    await expand(el, "Theme options", "compact", "view_tabs");
+    await expand(el, "Theme options", COMPACT, VIEW_TABS);
     await waitFor(() => {
-      expect(resetOf(el, "compact")).not.toBeNull();
+      expect(resetOf(el, COMPACT)).not.toBeNull();
     });
     // The board holds the default of view_tabs.
-    expect(resetOf(el, "view_tabs")).toBeNull();
+    expect(resetOf(el, VIEW_TABS)).toBeNull();
 
     const reset = button(category(el, "Theme options"), "Reset Compact to its default");
     expect(reset.hasAttribute("data-rac")).toBe(true);
@@ -406,11 +407,11 @@ describe("the options sidebar", () => {
     });
     click(reset);
     await waitFor(() => {
-      expect(core.store.board().options.compact).toBe(false);
+      expect(core.store.board().options["blockr.dock"]?.compact).toBe(false);
     });
     await drawn();
-    expect(resetOf(el, "compact")).toBeNull();
-    expect(document.activeElement).toBe(fieldOf(el, "compact"));
+    expect(resetOf(el, COMPACT)).toBeNull();
+    expect(document.activeElement).toBe(fieldOf(el, COMPACT));
   });
 
   test("expands every category from its header, and collapses them all once every one is expanded", async () => {
@@ -421,7 +422,7 @@ describe("the options sidebar", () => {
     expect(toggle.textContent).toBe("Expand all");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
 
-    await expand(el, "Theme options", "compact");
+    await expand(el, "Theme options", COMPACT);
     expect(toggle.textContent).toBe("Expand all");
     click(toggle);
     await waitFor(() => {
@@ -438,41 +439,41 @@ describe("the options sidebar", () => {
   });
 
   test("expands a category in place, where core mounts the UI of each of its board options, in the alphabetical order of their labels", async () => {
-    const { el, core } = await startSidebar({ options: { grain: { value: 5, version: 1 }, texture: { value: 2, version: 1 } } });
+    const { el, core } = await startSidebar({ options: { "blockr.test": { grain: { value: 5, version: 1 }, texture: { value: 2, version: 1 } } } });
     const mounts = countMounts(core);
     await open(el);
 
-    await expand(el, "Extra options", "grain", "texture");
+    await expand(el, "Extra options", GRAIN, TEXTURE);
     expect(expanded(el)).toEqual(["Extra options"]);
-    expect(optionsIn(el, "Extra options")).toEqual(["grain", "texture"]);
-    expect(mounts.started).toEqual(["grain", "texture"]);
+    expect(optionsIn(el, "Extra options")).toEqual(["grain of blockr.test", "texture of blockr.test"]);
+    expect(mounts.started).toEqual(["grain of blockr.test", "texture of blockr.test"]);
 
-    typeInto(inputOf(el, "texture"), "3");
+    typeInto(inputOf(el, TEXTURE), "3");
     await waitFor(() => {
-      expect(core.store.board().options.texture).toBe(3);
+      expect(core.store.board().options["blockr.test"]?.texture).toBe(3);
     });
   });
 
   test("expands several categories at once, and ends the mounts of a category as it collapses", async () => {
-    const { el, core } = await startSidebar({ options: { grain: { value: 5, version: 1 }, texture: { value: 2, version: 1 } } });
+    const { el, core } = await startSidebar({ options: { "blockr.test": { grain: { value: 5, version: 1 }, texture: { value: 2, version: 1 } } } });
     const mounts = countMounts(core);
     await open(el);
 
-    await expand(el, "Extra options", "grain", "texture");
-    await expand(el, "View options", "zoom");
+    await expand(el, "Extra options", GRAIN, TEXTURE);
+    await expand(el, "View options", ZOOM);
     expect(expanded(el)).toEqual(["Extra options", "View options"]);
 
     click(summary(el, "Extra options"));
     await waitFor(() => {
-      expect(mounts.ended).toEqual(["grain", "texture"]);
+      expect(mounts.ended).toEqual(["grain of blockr.test", "texture of blockr.test"]);
     });
     expect(expanded(el)).toEqual(["View options"]);
     expect(optionsIn(el, "Extra options")).toEqual([]);
-    expect(fieldOf(el, "zoom")).not.toBeNull();
+    expect(fieldOf(el, ZOOM)).not.toBeNull();
   });
 
   test("keeps the UIs of a category until it has folded shut, as long as the longest transition of its content", async () => {
-    const { el, core } = await startSidebar({ options: { texture: { value: 2, version: 1 } } });
+    const { el, core } = await startSidebar({ options: { "blockr.test": { texture: { value: 2, version: 1 } } } });
     const mounts = countMounts(core);
     const computed = window.getComputedStyle.bind(window);
     vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) =>
@@ -481,15 +482,15 @@ describe("the options sidebar", () => {
         : computed(element, pseudo),
     );
     await open(el);
-    await expand(el, "Extra options", "texture");
+    await expand(el, "Extra options", TEXTURE);
 
     click(summary(el, "Extra options"));
     await act(() => new Promise((resolve) => setTimeout(resolve, 40)));
     expect(expanded(el)).toEqual([]);
-    expect(optionsIn(el, "Extra options")).toEqual(["texture"]);
+    expect(optionsIn(el, "Extra options")).toEqual(["texture of blockr.test"]);
     expect(mounts.ended).toEqual([]);
     await waitFor(() => {
-      expect(mounts.ended).toEqual(["texture"]);
+      expect(mounts.ended).toEqual(["texture of blockr.test"]);
     });
     expect(optionsIn(el, "Extra options")).toEqual([]);
   });
@@ -498,13 +499,13 @@ describe("the options sidebar", () => {
     const { el } = await startSidebar();
     await open(el);
     click(button(sidebarIn(el), "Pin sidebar"));
-    await expand(el, "View options", "zoom");
+    await expand(el, "View options", ZOOM);
     click(button(sidebarIn(el), "Close sidebar"));
     await drawn();
 
     await open(el);
     expect(expanded(el)).toEqual(["View options"]);
-    expect(fieldOf(el, "zoom")).not.toBeNull();
+    expect(fieldOf(el, ZOOM)).not.toBeNull();
     expect(button(sidebarIn(el), "Pin sidebar").getAttribute("aria-pressed")).toBe("false");
   });
 
@@ -539,8 +540,8 @@ describe("the options sidebar", () => {
   test("leaves Escape to a UI in it that takes the key, as a field that reverts what the user typed", async () => {
     const { el, core } = await startSidebar();
     await open(el);
-    await expand(el, "View options", "zoom");
-    const field = fieldOf(el, "zoom");
+    await expand(el, "View options", ZOOM);
+    const field = fieldOf(el, ZOOM);
     if (!(field instanceof HTMLInputElement)) throw new Error("No field.");
 
     act(() => {
@@ -554,7 +555,7 @@ describe("the options sidebar", () => {
 
     typeInto(field, "3");
     await waitFor(() => {
-      expect(core.store.board().options.zoom).toBe(3);
+      expect(core.store.board().options["blockr.test"]?.zoom).toBe(3);
     });
     pressFocused("Escape");
     await drawn();
@@ -564,7 +565,7 @@ describe("the options sidebar", () => {
   test("stays open as the user picks from the list of a select in a board option's UI, which React Aria draws outside it, and closes on a press on the dock", async () => {
     const { el, core } = await startSidebar({ overlays: true });
     await open(el);
-    await expand(el, "Overlay options", "shade");
+    await expand(el, "Overlay options", SHADE);
     const field = shadeField(el);
 
     act(() => {
@@ -582,7 +583,7 @@ describe("the options sidebar", () => {
       deep.click();
     });
     await waitFor(() => {
-      expect(core.store.board().options.shade).toBe("deep");
+      expect(core.store.board().options["blockr.test"]?.shade).toBe("deep");
     });
     expect(isOpen(el)).toBe(true);
 
@@ -604,7 +605,7 @@ describe("the options sidebar", () => {
   test("leaves Escape to the list of a select in a board option's UI, which closes before the sidebar", async () => {
     const { el } = await startSidebar({ overlays: true });
     await open(el);
-    await expand(el, "Overlay options", "shade");
+    await expand(el, "Overlay options", SHADE);
     const field = shadeField(el);
 
     act(() => {
@@ -669,7 +670,7 @@ describe("the options sidebar", () => {
       item.click();
     });
     await waitFor(() => {
-      expect(core.store.board().options.layout).toBe("list");
+      expect(core.store.board().options["blockr.test"]?.layout).toBe("list");
     });
     expect(isOpen(el)).toBe(true);
   });
@@ -765,7 +766,7 @@ describe("the options sidebar", () => {
     // Nothing puts grain on the board.
     expect(ownNames(el)).toEqual(["Board options", "Theme options", "View options"]);
 
-    await act(() => core.commands.run(id("blockr.core", "set_option"), { id: "grain", value: 5 }));
+    await act(() => core.commands.run(id("blockr.core", "set_option"), { id: GRAIN, value: 5 }));
     await drawn();
     expect(ownNames(el)).toEqual(["Board options", "Extra options", "Theme options", "View options"]);
   });
@@ -773,18 +774,18 @@ describe("the options sidebar", () => {
   test("drops a category whose board options leave the board, though the user expanded it", async () => {
     // The UI of grain asks for its default once grain leaves the board, and
     // the default fails, which core logs, so that grain stays off the board.
-    const taken = expectedErrors(/The default of the board option "grain"/);
-    const { el, core } = await startSidebar({ options: { grain: { value: 5, version: 1 } } });
+    const taken = expectedErrors(/The default of the board option "grain of blockr.test"/);
+    const { el, core } = await startSidebar({ options: { "blockr.test": { grain: { value: 5, version: 1 } } } });
     await open(el);
-    await expand(el, "Extra options", "grain");
+    await expand(el, "Extra options", GRAIN);
 
     act(() => {
-      core.store.apply({ options: { unset: ["grain"] } });
+      core.store.apply({ options: { unset: [GRAIN] } });
     });
     await waitFor(() => {
       expect(names(el)).not.toContain("Extra options");
     });
-    expect(core.store.board().options.grain).toBeUndefined();
+    expect(core.store.board().options["blockr.test"]?.grain).toBeUndefined();
     expect(taken).toHaveLength(1);
   });
 
@@ -793,10 +794,10 @@ describe("the options sidebar", () => {
     await open(el);
     expect(ownNames(el)).toEqual(["Board options", "Theme options", "View options"]);
 
-    await expand(el, "View options", "zoom");
-    typeInto(inputOf(el, "zoom"), "4");
+    await expand(el, "View options", ZOOM);
+    typeInto(inputOf(el, ZOOM), "4");
     await waitFor(() => {
-      expect(core.store.board().options.zoom).toBe(4);
+      expect(core.store.board().options["blockr.test"]?.zoom).toBe(4);
     });
   });
 });

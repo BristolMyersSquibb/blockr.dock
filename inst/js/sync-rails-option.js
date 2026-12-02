@@ -47,8 +47,8 @@ var syncRails = {
   default: logicalDefault("sync_rails", true),
   ui: checkboxUi("Sync rails across views")
 };
-function logicalDefault(id, fallback) {
-  return (core) => logicalOption(core, id, fallback, `which the board option ${id} does not take`);
+function logicalDefault(name, fallback) {
+  return (core) => logicalOption(core, name, fallback, `which the board option ${name} of blockr.dock does not take`);
 }
 async function logicalOption(core, name, fallback, refused) {
   return await readOption(core, name, fallback, refused, (sent) => {

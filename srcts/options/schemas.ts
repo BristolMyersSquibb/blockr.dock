@@ -1,13 +1,13 @@
 // The JSON Schemas of the values of the dock's board options, by the board
-// option's id, which say what values each takes, with a description for a
-// model, as the assistant reads it.
+// option's id within the dock, which say what values each takes, with a
+// description for a model, as the assistant reads it.
 // The store checks every value of a board option against its schema.
 // The build writes each beside the board option's module, in a file named by
 // the module, as inst/js/compact-option.schema.json, as core's build does for
 // its own, by which R writes the value of a board option that an app script
 // gives.
 
-import type { JsonSchema, OptionId } from "@blockr/core";
+import type { JsonSchema } from "@blockr/core";
 
 export const optionSchemas = {
   compact: {
@@ -22,4 +22,4 @@ export const optionSchemas = {
     type: "boolean",
     description: "Whether collapsing or opening a view's rail does so on every view at once",
   },
-} satisfies Record<OptionId, JsonSchema>;
+} satisfies Record<string, JsonSchema>;
