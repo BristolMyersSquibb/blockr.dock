@@ -1,11 +1,16 @@
 // The header of a block's card, in one row, as the design system's "Dock
 // header" has it
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.2.7#the-header):
-// 1. The block's mark, whose tooltip is the name of the block's class, with
-//    the package of its registry id as a badge, or the class's id where the
-//    block registry lacks the class.
-//    The status dot sits on the mark's upper right corner, filled or a ring as
-//    ./status-dot.ts gives it, with the status that it reads as its tooltip.
+// 1. Core's block icon of the block's class, 32px, or 20px in a compact
+//    header
+//    (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.1.8#the-block-icon-and-the-status-dot).
+//    Core's status dot of the block sits on the block icon's lower right
+//    corner, as on the DAG's nodes.
+//    Core draws both with their tooltips.
+//    The block icon's tooltip names the class, with the package of its
+//    registry id as a badge, and the dot's says what the block's status means.
+//    The tooltips are blockr.ui's, so the block icon and the dot take the
+//    focus, and the keyboard reaches their tooltips too.
 // 2. The block's name, which wraps to a second line and is cut after it.
 //    A double-click on it, or Rename in the menu, turns it into a field that
 //    holds the name, selected.
@@ -54,6 +59,7 @@
 // changes the rest there.
 
 import type { Block, BlockId, RegistryEntry } from "@blockr/core";
+import { BlockIcon, StatusDot } from "@blockr/core/components";
 import { Button, Menu, MenuItem, MenuSection, MenuTrigger, Text } from "@blockr/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
@@ -64,8 +70,6 @@ import { Picker } from "../picker.tsx";
 import { classGroups } from "./classes.tsx";
 import { copyText } from "./clipboard.ts";
 import { BinIcon, DotsIcon, EyeIcon, LockIcon, SlidersIcon } from "./icons.tsx";
-import { Mark } from "./mark.tsx";
-import type { StatusDot } from "./status-dot.ts";
 import { useTooltip } from "./tooltip.tsx";
 
 const GESTURE = "Double-click to edit";
@@ -73,21 +77,18 @@ const GESTURE = "Double-click to edit";
 export function Header({
   id,
   block,
-  entry,
   sections,
   drawn,
-  dot,
+  compact,
 }: {
   id: BlockId;
   block: Block;
-  entry: RegistryEntry | undefined;
   // The sections that the card shows.
   sections: readonly Section[];
   // Whether the block's UI has drawn anything.
   drawn: boolean;
-  // The block's status dot, or none while the scheduler holds no status of
-  // the block.
-  dot: StatusDot | null;
+  // Whether the header is compact, as the board option compact says.
+  compact: boolean;
 }): ReactElement {
   const { core } = useDock();
   const locked = core.lock.board;
@@ -109,7 +110,10 @@ export function Header({
 
   return (
     <header className="blockr-card-header">
-      <HeaderMark entry={entry} block={block} dot={dot} />
+      <span className="blockr-card-block-icon-frame">
+        <BlockIcon core={core} registryId={block.registry_id} size={compact ? 20 : 32} tooltip />
+        <StatusDot core={core} block={id} className="blockr-card-dot" />
+      </span>
       <div className="blockr-card-title">
         {renaming ? (
           <NameField
@@ -163,46 +167,6 @@ export function Header({
         <MenuButton button={menuButton} onButton={setMenuButton} id={id} block={block} onRename={rename} />
       </div>
     </header>
-  );
-}
-
-function HeaderMark({
-  entry,
-  block,
-  dot,
-}: {
-  entry: RegistryEntry | undefined;
-  block: Block;
-  dot: StatusDot | null;
-}): ReactElement {
-  const pkg = block.registry_id.package;
-  const name = entry?.name ?? block.registry_id.id;
-  const { props, tooltip } = useTooltip([pkg === null ? { text: name } : { text: name, badge: pkg }]);
-  return (
-    <span className="blockr-card-mark-frame">
-      <Mark entry={entry} size={32} role="img" aria-label={pkg === null ? name : `${name}, ${pkg}`} {...props} />
-      {tooltip}
-      {dot === null ? null : <Dot dot={dot} />}
-    </span>
-  );
-}
-
-// The status dot, whose tooltip names the status that it reads, which a
-// screen reader reads as the dot's name.
-function Dot({ dot }: { dot: StatusDot }): ReactElement {
-  const { props, tooltip } = useTooltip(dot.tooltip);
-  return (
-    <>
-      <span
-        className="blockr-card-dot"
-        role="img"
-        aria-label={dot.tooltip}
-        data-status={dot.status}
-        data-ring={dot.ring ? "" : undefined}
-        {...props}
-      />
-      {tooltip}
-    </>
   );
 }
 
@@ -457,7 +421,8 @@ function MenuButton({
           caption={`Append to ${block.name}`}
           search={{ label: "Search blocks", empty: "No matches" }}
           groups={classGroups(
-            [...core.blockRegistry().values()].filter((entry) => entry.inputs.length > 0),
+            core,
+            [...core.blockRegistry()].filter(([, entry]) => entry.inputs.length > 0),
             append,
           )}
           onClose={() => {

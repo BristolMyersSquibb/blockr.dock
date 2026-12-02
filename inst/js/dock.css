@@ -21,89 +21,15 @@
   gap: calc(var(--bk-spacing) * 2.5);
   min-height: calc(var(--bk-spacing) * 8);
 }
-.blockr-card-mark {
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: calc(var(--bk-radius) * 0.8);
-  font-size: 14px;
-  color: var(--bc-color-category-uncategorized);
-  background: color-mix(in oklab, currentColor 18%, transparent);
-}
-.blockr-card-mark[data-size="32"] {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--bk-radius);
-  font-size: 18px;
-}
-.blockr-card-mark svg {
-  width: 1em;
-  height: 1em;
-}
-.blockr-card-mark[data-category=input] {
-  color: var(--bc-color-category-input);
-}
-.blockr-card-mark[data-category=transform] {
-  color: var(--bc-color-category-transform);
-}
-.blockr-card-mark[data-category=structured] {
-  color: var(--bc-color-category-structured);
-}
-.blockr-card-mark[data-category=plot] {
-  color: var(--bc-color-category-plot);
-}
-.blockr-card-mark[data-category=table] {
-  color: var(--bc-color-category-table);
-}
-.blockr-card-mark[data-category=model] {
-  color: var(--bc-color-category-model);
-}
-.blockr-card-mark[data-category=output] {
-  color: var(--bc-color-category-output);
-}
-.blockr-card-mark[data-category=utility] {
-  color: var(--bc-color-category-utility);
-}
-.blockr-card-mark-frame {
+.blockr-card-block-icon-frame {
   position: relative;
   display: inline-flex;
   flex-shrink: 0;
 }
 .blockr-card-dot {
   position: absolute;
-  top: -2px;
   right: -2px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: currentColor;
-  box-shadow: 0 0 0 2px var(--bk-color-card);
-}
-.blockr-card-dot[data-ring] {
-  background-color: var(--bk-color-card);
-  box-shadow: inset 0 0 0 1.5px currentColor, 0 0 0 2px var(--bk-color-card);
-}
-.blockr-card-dot[data-status=stale] {
-  color: var(--bc-color-status-stale);
-}
-.blockr-card-dot[data-status=waiting] {
-  color: var(--bc-color-status-waiting);
-}
-.blockr-card-dot[data-status=invalid] {
-  color: var(--bc-color-status-invalid);
-}
-.blockr-card-dot[data-status=failed] {
-  color: var(--bc-color-status-failed);
-}
-.blockr-card-dot[data-status=ready] {
-  color: var(--bc-color-status-ready);
-}
-.blockr-card-dot[data-status=unevaluated] {
-  color: var(--bc-color-status-unevaluated);
+  bottom: -2px;
 }
 .blockr-card-title {
   position: relative;
@@ -322,12 +248,6 @@
   gap: calc(var(--bk-spacing) * 2);
   min-height: calc(var(--bk-spacing) * 6);
 }
-.blockr-card[data-compact] .blockr-card-header .blockr-card-mark {
-  width: 20px;
-  height: 20px;
-  border-radius: calc(var(--bk-radius) * 0.6);
-  font-size: 12px;
-}
 .blockr-card[data-compact] .blockr-card-name {
   display: block;
   margin: calc(var(--bk-spacing) * -0.5) calc(var(--bk-spacing) * -1.5);
@@ -404,21 +324,6 @@
 }
 .blockr-card-tooltip-line[data-muted] {
   color: var(--bk-color-muted-foreground);
-}
-.blockr-card-tooltip-badge {
-  display: inline-flex;
-  box-sizing: border-box;
-  align-items: center;
-  height: calc(var(--bk-spacing) * 5);
-  margin-left: calc(var(--bk-spacing) * 0.5);
-  padding: 0 calc(var(--bk-spacing) * 1.5);
-  border: 1px solid var(--bk-color-border);
-  border-radius: 999px;
-  background: var(--bk-color-muted);
-  color: var(--bk-color-muted-foreground);
-  font-size: var(--bk-text-xs);
-  font-weight: 500;
-  vertical-align: middle;
 }
 
 /* srcts/modules/dock/index.css */

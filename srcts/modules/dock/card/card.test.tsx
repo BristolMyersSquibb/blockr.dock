@@ -3,9 +3,10 @@
 // classes that ../testing.ts gives: the UI of the rbind block draws nothing,
 // as core's does, and that of every other class draws a line.
 
-import type { BlockId, JsonBoard } from "@blockr/core";
+import type { BlockId, JsonBoard, RegistryEntry } from "@blockr/core";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
 import type { StubCoreOptions } from "@blockr/core/stubs";
+import { tipOnFocus } from "@blockr/ui/stubs";
 import { act } from "react";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import type { DockState } from "../../../state/index.ts";
@@ -114,6 +115,14 @@ function toolOf(card: HTMLElement, label: string): HTMLButtonElement {
   return tool;
 }
 
+// Core's block icon in the card's header, in the frame that places the status
+// dot on it.
+function blockIconOf(card: HTMLElement): HTMLElement {
+  const icon = card.querySelector<HTMLElement>(".blockr-card-block-icon-frame > [data-category]");
+  if (icon === null) throw new Error("The card has no block icon.");
+  return icon;
+}
+
 function sectionOf(card: HTMLElement, name: string): HTMLElement | null {
   return card.querySelector<HTMLElement>(`.blockr-card-section[data-section="${name}"]`);
 }
@@ -212,14 +221,15 @@ const visibleOf = (core: { store: { board(): { plugins: Readonly<Record<string, 
   (core.store.board().plugins[DOCK.package]?.[DOCK.id] as DockState).visible;
 
 describe("a block's card", () => {
-  test("draws the block's mark, with its class and package, its name and its tools", async () => {
+  test("draws core's block icon of the block's class at 32px, which names the class and its package, its name and its tools", async () => {
     const { el, stop } = await startCards();
 
     const card = cardOf(el, "Head");
-    const mark = card.querySelector(".blockr-card-mark");
-    expect(mark?.getAttribute("aria-label")).toBe("head/tail block, blockr.core");
-    expect(mark?.getAttribute("data-category")).toBe("transform");
-    expect(mark?.querySelector("svg")).not.toBeNull();
+    const icon = blockIconOf(card);
+    expect(icon.getAttribute("aria-label")).toBe("head/tail block, blockr.core");
+    expect(icon.getAttribute("data-category")).toBe("transform");
+    expect(icon.getAttribute("data-size")).toBe("32");
+    expect(icon.querySelector("svg")).not.toBeNull();
     expect(card.querySelector(".blockr-card-name")?.textContent).toBe("Head");
     expect(tools(card)).toEqual(["Controls", "Preview", "Locked for readers", "More actions"]);
     stop();
@@ -426,19 +436,21 @@ describe("a block's card", () => {
     expect(core.store.canUndo()).toBe(false);
   });
 
-  test("turns the board option compact into a compact header", async () => {
+  test("turns the board option compact into a compact header, whose block icon is 20px", async () => {
     const { core, el, settled } = await startCards();
 
     expect(cardOf(el, "Head").hasAttribute("data-compact")).toBe(false);
     await act(() => core.commands.run(id("blockr.core", "set_option"), { id: "compact", value: true }));
     await settled();
     expect(cardOf(el, "Head").hasAttribute("data-compact")).toBe(true);
+    expect(blockIconOf(cardOf(el, "Head")).getAttribute("data-size")).toBe("20");
   });
 });
 
 // The parts of a card that show the block's status and the notifications
-// about it.
-const dotOf = (card: HTMLElement) => card.querySelector<HTMLElement>(".blockr-card-dot");
+// about it: core's status dot, in the frame of the block icon, which places
+// the dot on the block icon's lower right corner, and the card's own parts.
+const dotOf = (card: HTMLElement) => card.querySelector<HTMLElement>(".blockr-card-block-icon-frame > .blockr-card-dot");
 const outputOf = (card: HTMLElement) => card.querySelector<HTMLElement>(".blockr-card-output-frame");
 const noteOf = (card: HTMLElement) => card.querySelector(".blockr-card-status-note")?.textContent ?? null;
 const listed = (list: Element | null): [string | null, string][] =>
@@ -458,7 +470,7 @@ const condition = (severity: "error" | "warning" | "message", message: string) =
 });
 
 describe("a block's status on its card", () => {
-  test("shows in the status dot on the block's mark, filled for a ready block and a ring for one not yet evaluated", async () => {
+  test("shows in core's status dot on the block icon, filled for a ready block and a ring for one not yet evaluated", async () => {
     const { el } = await startCards();
 
     // Merge sits behind Head, so nothing demands it.
@@ -984,15 +996,16 @@ describe("the card's tooltips", () => {
     expect(tooltip(el)).toBeNull();
   });
 
-  test("give the mark the name of the block's class, with its package as a badge", async () => {
+  test("of the block icon and the status dot are core's, which show as the keyboard's focus reaches them", async () => {
     const { el } = await startCards();
 
-    const mark = cardOf(el, "Head").querySelector(".blockr-card-mark");
-    if (mark === null) throw new Error("The card has no mark.");
-    pointer(mark, "pointerover");
-    await wait(350);
-    expect(tooltip(el)?.querySelector(".blockr-card-tooltip-badge")?.textContent).toBe("blockr.core");
-    expect(tooltip(el)?.textContent).toBe("head/tail block blockr.core");
+    const card = cardOf(el, "Head");
+    // The block icon's names the block's class, with its package as a badge.
+    expect(await tipOnFocus(blockIconOf(card))).toBe("head/tail block blockr.core");
+    expect(document.querySelector('[role="tooltip"] span')?.textContent).toBe("blockr.core");
+    const dot = dotOf(card);
+    if (dot === null) throw new Error("The card has no status dot.");
+    expect(await tipOnFocus(dot)).toBe("Up to date");
   });
 });
 
@@ -1030,10 +1043,16 @@ describe("the placement of a menu and of a tooltip", () => {
 describe("the + menu's classes", () => {
   const entries = HELLO.block_registry;
   const pick = () => undefined;
+  // The rows of the classes given, from a block registry that holds them, as
+  // core.blockRegistry() gives it.
+  const groupsOf = (list: readonly RegistryEntry[]) => {
+    const registry = new Map(list.map((entry) => [id(entry.package, entry.id), entry] as const));
+    return classGroups({ blockRegistry: () => registry }, [...registry], pick);
+  };
 
   test("come by category, then by name, with the classes of no category last", () => {
     const thing = { ...entries[0], package: "blockr.test", id: "thing_block", name: "a thing", category: "" } as (typeof entries)[0];
-    const groups = classGroups([...entries, thing], pick);
+    const groups = groupsOf([...entries, thing]);
     expect(groups.map((group) => group.title)).toEqual(["input", "plot", "transform", "uncategorized"]);
     expect(groups.find((group) => group.title === "transform")?.rows.map((row) => row.label)).toEqual([
       "head/tail block",
@@ -1046,7 +1065,7 @@ describe("the + menu's classes", () => {
 
   test("are those whose name, id and package, category or keywords hold every word searched, each keyed by its id and package", () => {
     const found = (searched: string) =>
-      classGroups(entries, pick).flatMap((group) => group.rows.filter((row) => matches(row, searched)).map((row) => row.key));
+      groupsOf(entries).flatMap((group) => group.rows.filter((row) => matches(row, searched)).map((row) => row.key));
     expect(found("Block MERGE")).toEqual(["merge_block of blockr.core"]);
     expect(found("plot")).toEqual(["scatter_block of blockr.core"]);
     expect(found("nothing like it")).toEqual([]);

@@ -27,7 +27,7 @@
 //
 // The card follows the block's status in the scheduler, and the notifications
 // about the block in CoreApi.
-// The status dot on the block's mark draws from both (./status-dot.ts).
+// Core's status dot in the header follows both on its own (./header.tsx).
 // Core keeps drawing the block's last output whatever the block's status, and
 // the card sets how that output looks from the block's status alone
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.2.7#the-output):
@@ -51,7 +51,8 @@
 // of them.
 //
 // The board option compact turns the header into an eyebrow over the block's
-// content (./card.css), which the card reads through core.options.
+// content (./header.tsx, ./card.css), which the card reads through
+// core.options.
 //
 // The card gives its block focus in CoreApi.focus as the user clicks into it
 // or moves the keyboard's focus into it, which reaches the card from its menus
@@ -73,7 +74,6 @@ import { Mounted } from "../mounted.tsx";
 import { Header } from "./header.tsx";
 import { Errors, WarningsAndMessages } from "./notifications.tsx";
 import { Section } from "./section.tsx";
-import { statusDot } from "./status-dot.ts";
 
 // The statuses under which the output takes no room, and those of them under
 // which the status note takes its place.
@@ -113,7 +113,6 @@ export function BlockCard({ id }: { id: BlockId }): ReactElement | null {
   if (block === undefined) return null;
   const sections = dockState(board)?.visible[id] ?? SECTIONS;
   const compact = core.options.value("compact") === true;
-  const entry = core.blockRegistry().get(block.registry_id);
   const inputs = !core.store.locked(id);
   const hidden = status !== undefined && WITHOUT_OUTPUT.has(status.status);
   const note = status !== undefined && WITH_NOTE.has(status.status) ? status.reason : null;
@@ -127,14 +126,7 @@ export function BlockCard({ id }: { id: BlockId }): ReactElement | null {
       onPointerDown={focus}
       onFocus={focus}
     >
-      <Header
-        id={id}
-        block={block}
-        entry={entry}
-        sections={sections}
-        drawn={inputs && drawn}
-        dot={statusDot(status, notified)}
-      />
+      <Header id={id} block={block} sections={sections} drawn={inputs && drawn} compact={compact} />
       <Errors notifications={notified.filter((notification) => notification.severity === "error")} />
       <div className="blockr-card-sections">
         {inputs ? (
