@@ -1243,9 +1243,9 @@ const OWN = [read("./index.css"), read("./card/card.css")]
     [...declarations(body)].map(([property, value]) => ({ selector: selector.trim().replace(/\s+/g, " "), property, value })),
   );
 
-// The variables that the stylesheet reads beside the theme variables and
-// core's colours of categories and statuses: the card's own, and those that
-// the dock sets on an element as it draws it, as a row's depth.
+// The variables that the stylesheet reads beside the theme variables: the
+// card's own, and those that the dock sets on an element as it draws it, as a
+// row's depth.
 const OWN_VARIABLES = ["--blockr-card-inset", "--blockr-card-focus-ring", "--depth", "--drop-depth", "--i"];
 
 // The properties whose values are colours, or hold one, as a border does.
@@ -1256,13 +1256,26 @@ const COLOURED =
 // keeps every default of them
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.7.2#the-frontends-own-parts).
 describe("the dock's stylesheet", () => {
-  test("reads the theme variables of blockr.ui's list, and of core's theme only the colours of categories and statuses", () => {
+  test("reads the theme variables of blockr.ui's list, and no variable of core's, whose block icon and status dot draw in their own colours", () => {
     const listed = new Set<string>(themeVariables.variables);
     const reads = new Set(OWN.flatMap(({ value }) => [...value.matchAll(/var\(\s*(--[\w-]+)/g)].map(([, name = ""]) => name)));
     expect(reads).toContain("--bk-color-card");
-    expect(
-      [...reads].filter((name) => !listed.has(name) && !/^--bc-color-(?:category|status)-/.test(name) && !OWN_VARIABLES.includes(name)),
-    ).toEqual([]);
+    expect([...reads].filter((name) => !listed.has(name) && !OWN_VARIABLES.includes(name))).toEqual([]);
+  });
+
+  test("places core's status dot on the lower right corner of core's block icon, and leaves drawing both to core", () => {
+    const rules = (name: string) =>
+      OWN.filter(({ selector }) => selector.includes(name)).map(({ selector, property, value }) => `${selector} { ${property}: ${value} }`);
+    expect(rules(".blockr-card-block-icon-frame")).toEqual([
+      ".blockr-card-block-icon-frame { position: relative }",
+      ".blockr-card-block-icon-frame { display: inline-flex }",
+      ".blockr-card-block-icon-frame { flex-shrink: 0 }",
+    ]);
+    expect(rules(".blockr-card-dot")).toEqual([
+      ".blockr-card-dot { position: absolute }",
+      ".blockr-card-dot { right: -2px }",
+      ".blockr-card-dot { bottom: -2px }",
+    ]);
   });
 
   test("sets no theme variable, and of the others only dockview's and the card's own", () => {
@@ -1270,7 +1283,7 @@ describe("the dock's stylesheet", () => {
     expect([...sets].filter((name) => !name.startsWith("--dv-") && !OWN_VARIABLES.includes(name))).toEqual([]);
   });
 
-  test("holds no colour of its own, so that each colour is a theme variable, core's colour of a category or a status, or a mix of them", () => {
+  test("holds no colour of its own, so that each colour is a theme variable or a mix of them", () => {
     // What a value may hold besides those colours: their mixes, lengths,
     // percentages and the keywords of the properties.
     const allowed =
@@ -1297,11 +1310,7 @@ describe("the dock's stylesheet", () => {
       const at = `${selector} { ${property}: ${value} }`;
       if (property === "font-family") expect(value, at).toMatch(/^var\(--bk-font-(?:sans|mono)\)$/);
       if (property === "font") expect(value, at).toBe("inherit");
-      // The mark sizes its icon, SVG markup sized in em, by its font size,
-      // which stays in pixels, as the mark's own sizes do.
-      if (property === "font-size" && !selector.includes(".blockr-card-mark")) {
-        expect(value, at).toMatch(/^var\(--bk-text-(?:xs|sm|base|lg)\)$/);
-      }
+      if (property === "font-size") expect(value, at).toMatch(/^var\(--bk-text-(?:xs|sm|base|lg)\)$/);
       // A pill and a dot keep their round ends under any radius.
       if (property.endsWith("radius") && !["50%", "999px"].includes(value)) expect(value, at).toMatch(/var\(--bk-radius\)/);
     }
@@ -1345,10 +1354,10 @@ describe("the dock's stylesheet", () => {
       '.blockr-dock[data-layout="narrow"][data-pushed]',
       ".blockr-dock .dv-tabs-container-vertical .dv-default-tab-content",
     ];
-    // The drawings, whose heights stay in pixels: the marks, the dots, the
-    // line where a drag would land, a rule, and the output, at whose height
-    // a plot is drawn.
-    const drawings = /\.blockr-card-mark|\.blockr-card-dot|::before|::after|\.blockr-dock-visually-hidden|\.blockr-dock-menu-divider|^\.blockr-card-output$/;
+    // The drawings, whose heights stay in pixels: the dots, the line where a
+    // drag would land, a rule, and the output, at whose height a plot is
+    // drawn.
+    const drawings = /::before|::after|\.blockr-dock-visually-hidden|\.blockr-dock-menu-divider|^\.blockr-card-output$/;
     for (const { selector, property, value } of OWN) {
       const at = `${selector} { ${property}: ${value} }`;
       // A hairline: the 1px edge of a field, which the margin of its frame

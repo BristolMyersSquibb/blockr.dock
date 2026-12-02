@@ -123,13 +123,15 @@
  *   it, 10, and what makes room for them.
  *   The sizes in pixels that the comments give are those of the default unit.
  * - The drawings keep their sizes in pixels, as the icons of blockr.ui do:
- *   the icons, the marks, the dots and the line where a drag would land.
+ *   the icons, the dots and the line where a drag would land.
  *   So do the widths of the menus, the pickers, the sidebar and the toasts,
  *   and the offsets of a menu from its button, as blockr.ui's popovers take
  *   theirs in pixels.
  * - Each size of text is one of the four steps of the theme variables,
- *   --bk-text-xs to --bk-text-lg, but that of a mark, which sizes its icon
- *   (./card/card.css).
+ *   --bk-text-xs to --bk-text-lg.
+ * - Core draws the block icon of a block class and the status dot of a block,
+ *   in core's colours of the categories and in the theme variables that core
+ *   maps the statuses onto, so the dock reads no variable of core's.
  * - What the dock draws beyond the jobs, such as the stronger focus ring of a
  *   card in dark mode, keys on the attribute data-bk-mode of the page's root,
  *   which core's board option dark_mode sets.
@@ -432,11 +434,11 @@
  * A picker is 180 to 320 pixels wide and up to 320 pixels tall, which React
  * Aria gives it as its most, inside 6px of padding.
  * Its menu alone scrolls, under the caption and the search.
- * What the dock draws besides blockr.ui's components:
+ * Core draws the block icon of a row's block class, before the row's label.
+ * What the dock draws besides blockr.ui's components and core's block icon:
  * - The caption, one muted line in the extra small size of text, which says
  *   what the picker is for.
- * - The mark of a row's block class before its label, and the name of the
- *   class as muted text after it.
+ * - The name of a row's block class as muted text after its label.
  *   The muted text turns the row's colour on the row that the pointer or the
  *   keyboard is on.
  * - The package of a block class as a neutral badge at the row's end: a

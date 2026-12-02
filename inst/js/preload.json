@@ -19,7 +19,8 @@
     "@blockr/core/react",
     "@blockr/ui",
     "react/jsx-runtime",
-    "react"
+    "react",
+    "@blockr/core/components"
   ],
   "sync-rails-option.js": [
     "@blockr/core/react",
