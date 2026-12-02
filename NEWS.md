@@ -376,6 +376,8 @@
   is unset, `compact` and `view_tabs` are off and `sync_rails` is on.
   The package lists them in `._BLOCKR_MODULES_`, with the schema of each
   value beside its module.
+  Core registers them under blockr.dock, as
+  `core.id("blockr.dock", "compact")` names one.
   The dock plugin's class requires them, with core's `dark_mode`, so that a
   board that opens without a value of one of them takes its default.
 
