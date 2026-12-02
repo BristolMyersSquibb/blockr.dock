@@ -445,7 +445,7 @@ describe("a block's card", () => {
     const { core, el, settled } = await startCards();
 
     expect(cardOf(el, "Head").hasAttribute("data-compact")).toBe(false);
-    await act(() => core.commands.run(id("blockr.core", "set_option"), { id: "compact", value: true }));
+    await act(() => core.commands.run(id("blockr.core", "set_option"), { id: id("blockr.dock", "compact"), value: true }));
     await settled();
     expect(cardOf(el, "Head").hasAttribute("data-compact")).toBe(true);
     expect(blockIconOf(cardOf(el, "Head")).getAttribute("data-size")).toBe("20");

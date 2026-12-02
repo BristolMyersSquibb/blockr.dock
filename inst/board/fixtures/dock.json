@@ -54,10 +54,11 @@
       }
     },
     "options": {
-      "compact": {
-        "value": true,
-        "version": 1,
-        "package": "blockr.dock"
+      "blockr.dock": {
+        "compact": {
+          "value": true,
+          "version": 1
+        }
       }
     },
     "plugins": {

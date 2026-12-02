@@ -3,7 +3,7 @@
 // and their UI modules, mounted with the stub of their host.
 
 import type { CoreApi, Json, Option } from "@blockr/core";
-import { mount, stubOptionHost } from "@blockr/core/stubs";
+import { id, mount, stubOptionHost } from "@blockr/core/stubs";
 import type { Mounted } from "@blockr/core/stubs";
 import { find, step } from "@blockr/ui/stubs";
 import { act } from "react";
@@ -51,6 +51,8 @@ async function mountReact(exports: unknown, host: unknown): Promise<Mounted> {
   return await act(() => mount(exports, host));
 }
 
+// Each of the dock's board options, by its id within the dock, with its
+// definition and its label.
 const LABELS = [
   ["compact", compact, "Compact"],
   ["view_tabs", viewTabs, "Views as tabs"],
@@ -134,23 +136,23 @@ describe("the dock's board options", () => {
 
   test("fail where a blockr option holds a value other than a logical, naming it", async () => {
     await expect(resolveDefault(compact, blockr({ compact: "yes" }).core)).rejects.toThrow(
-      'The blockr option compact is "yes", which the board option compact does not take.',
+      'The blockr option compact is "yes", which the board option compact of blockr.dock does not take.',
     );
     await expect(resolveDefault(viewTabs, blockr({ view_tabs: 1 }).core)).rejects.toThrow(
-      "The blockr option view_tabs is 1, which the board option view_tabs does not take.",
+      "The blockr option view_tabs is 1, which the board option view_tabs of blockr.dock does not take.",
     );
     await expect(resolveDefault(syncRails, blockr({ sync_rails: null }).core)).rejects.toThrow(
-      "The blockr option sync_rails is null, which the board option sync_rails does not take.",
+      "The blockr option sync_rails is null, which the board option sync_rails of blockr.dock does not take.",
     );
     await expect(resolveDefault(syncRails, blockr({ sync_rails: [true, false] }).core)).rejects.toThrow(
-      "The blockr option sync_rails is [true,false], which the board option sync_rails does not take.",
+      "The blockr option sync_rails is [true,false], which the board option sync_rails of blockr.dock does not take.",
     );
   });
 });
 
 describe("the UIs of the dock's board options", () => {
-  test.each(LABELS)("%s is a checkbox with its label that submits whether the user checked it", async (id, option, label) => {
-    const host = stubOptionHost<boolean>({ option: id, value: false });
+  test.each(LABELS)("%s is a checkbox with its label that submits whether the user checked it", async (name, option, label) => {
+    const host = stubOptionHost<boolean>({ option: id("blockr.dock", name), value: false });
     const { el } = await mountReact({ api: 1, default: option.ui }, host);
     const box = checkbox(el);
     expect(el.querySelector("label")?.textContent).toBe(label);
@@ -170,7 +172,7 @@ describe("the UIs of the dock's board options", () => {
   });
 
   test("shows a value set from outside the UI, as the assistant sets one, and submits nothing", async () => {
-    const host = stubOptionHost<boolean>({ option: "sync_rails", value: true });
+    const host = stubOptionHost<boolean>({ option: id("blockr.dock", "sync_rails"), value: true });
     const { el } = await mountReact({ api: 1, default: syncRails.ui }, host);
     expect(checkbox(el).checked).toBe(true);
 
@@ -182,7 +184,7 @@ describe("the UIs of the dock's board options", () => {
   });
 
   test("empties its element as core unmounts it", async () => {
-    const host = stubOptionHost<boolean>({ option: "compact", value: false });
+    const host = stubOptionHost<boolean>({ option: id("blockr.dock", "compact"), value: false });
     const mounted = await mountReact({ api: 1, default: compact.ui }, host);
 
     await step(() => {

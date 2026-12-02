@@ -1081,8 +1081,8 @@ var syncRails = {
   default: logicalDefault("sync_rails", true),
   ui: checkboxUi("Sync rails across views")
 };
-function logicalDefault(id, fallback) {
-  return (core) => logicalOption(core, id, fallback, `which the board option ${id} does not take`);
+function logicalDefault(name2, fallback) {
+  return (core) => logicalOption(core, name2, fallback, `which the board option ${name2} of blockr.dock does not take`);
 }
 async function logicalOption(core, name2, fallback, refused) {
   return await readOption(core, name2, fallback, refused, (sent) => {
@@ -1452,7 +1452,7 @@ var panelCommands = [
   })
 ];
 function railPatches(board, state, view2, edge2, collapsed) {
-  const synced = board.options.sync_rails !== false;
+  const synced = board.options["blockr.dock"]?.sync_rails !== false;
   return railViews(state, synced ? void 0 : view2, edge2).map(([id, grid2]) => gridPatch(id, collapsedRail(grid2, edge2, collapsed)));
 }
 function railViews(state, view2, edge2) {
@@ -2766,7 +2766,7 @@ function BlockCard({ id }) {
   const block = board.blocks[id];
   if (block === void 0) return null;
   const sections = dockState(board)?.visible[id] ?? SECTIONS;
-  const compact2 = core.options.value("compact") === true;
+  const compact2 = core.options.value(core.id("blockr.dock", "compact")) === true;
   const inputs = !core.store.locked(id);
   const hidden = status !== void 0 && WITHOUT_OUTPUT.has(status.status);
   const note = status !== void 0 && WITH_NOTE.has(status.status) ? status.reason : null;
@@ -3874,14 +3874,14 @@ function useViewTabs(core) {
     }),
     [core]
   );
-  return useSyncExternalStore(subscribe, () => core.store.board().options.view_tabs === true);
+  return useSyncExternalStore(subscribe, () => core.store.board().options["blockr.dock"]?.view_tabs === true);
 }
 function Views({ openFolders }) {
   const { core } = useDock();
   const board = useBoard3(core);
   const state = dockState(board);
   if (state === void 0) return null;
-  const tabs = board.options.view_tabs === true;
+  const tabs = board.options["blockr.dock"]?.view_tabs === true;
   return /* @__PURE__ */ jsxs7("div", { className: "blockr-dock-bar-views", "data-tabs": tabs ? "" : void 0, children: [
     tabs ? /* @__PURE__ */ jsx13(TabLine, { state, openFolders }) : null,
     /* @__PURE__ */ jsx13(ViewsMenu, { state, openFolders, tabs }),
@@ -3924,7 +3924,7 @@ function ViewsMenu({ state, openFolders, tabs }) {
       label: "Show views as tabs",
       checked: tabs,
       onSelect: () => {
-        runEdit(core, core.id("blockr.core", "set_option"), { id: "view_tabs", value: !tabs });
+        runEdit(core, core.id("blockr.core", "set_option"), { id: core.id("blockr.dock", "view_tabs"), value: !tabs });
       }
     }
   ];
@@ -5019,6 +5019,7 @@ function createOpenFolders() {
 }
 
 // srcts/modules/dock/options-sidebar.tsx
+import { idText as idText7 } from "@blockr/core/ids";
 import { useBoard as useBoard6 } from "@blockr/core/react";
 import { Button as Button4, Icon as Icon7 } from "@blockr/ui";
 import { useCallback as useCallback7, useEffect as useEffect6, useLayoutEffect as useLayoutEffect7, useRef as useRef10, useState as useState10, useSyncExternalStore as useSyncExternalStore4 } from "react";
@@ -5057,14 +5058,17 @@ function keepFocus(root, event) {
 import { jsx as jsx17, jsxs as jsxs10 } from "react/jsx-runtime";
 var TITLE = "Board options";
 function categories(board, registered) {
-  const held = Object.keys(board.options).flatMap((id) => {
-    const def = Object.hasOwn(registered, id) ? registered[id] : void 0;
-    return def === void 0 ? [] : [{ id, label: def.label, category: def.category }];
-  });
-  held.sort((a, b) => a.category.localeCompare(b.category) || a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
+  const held = [...registered].filter(([id]) => heldValue(board, id) !== void 0);
+  held.sort(
+    ([a, x], [b, y]) => x.category.localeCompare(y.category) || x.label.localeCompare(y.label) || a.package.localeCompare(b.package) || a.id.localeCompare(b.id)
+  );
   const grouped = /* @__PURE__ */ new Map();
-  for (const { id, category } of held) grouped.set(category, [...grouped.get(category) ?? [], id]);
+  for (const [id, { category }] of held) grouped.set(category, [...grouped.get(category) ?? [], id]);
   return grouped;
+}
+function heldValue(board, id) {
+  const byId = Object.hasOwn(board.options, id.package) ? board.options[id.package] : void 0;
+  return byId !== void 0 && Object.hasOwn(byId, id.id) ? byId[id.id] : void 0;
 }
 function OptionsSidebar({ sidebar }) {
   const { core } = useDock();
@@ -5076,7 +5080,7 @@ function OptionsSidebar({ sidebar }) {
   const title = `${sidebar.id}-title`;
   const changed = /* @__PURE__ */ new Map();
   for (const [id, value] of defaults) {
-    const held = Object.hasOwn(board.options, id) ? board.options[id] : void 0;
+    const held = heldValue(board, id);
     if (held !== void 0 && !sameJson(held, value)) changed.set(id, value);
   }
   useFocus(ref2, open);
@@ -5184,7 +5188,7 @@ function Category({ category, ids, expanded, changed, sidebar }) {
           /* @__PURE__ */ jsx17(Count, { n: ids.length }),
           /* @__PURE__ */ jsx17("span", { className: "blockr-dock-chevron", children: /* @__PURE__ */ jsx17(Icon7, { icon: ChevronDown4, size: 12 }) })
         ] }),
-        expanded || folding ? /* @__PURE__ */ jsx17("div", { className: "blockr-dock-sidebar-options", children: ids.map((id) => /* @__PURE__ */ jsx17(OptionLine, { option: id, reset: changed.get(id) }, id)) }) : null
+        expanded || folding ? /* @__PURE__ */ jsx17("div", { className: "blockr-dock-sidebar-options", children: ids.map((id) => /* @__PURE__ */ jsx17(OptionLine, { option: id, reset: changed.get(id) }, idText7(id))) }) : null
       ]
     }
   );
@@ -5216,9 +5220,8 @@ function OptionLine({ option, reset }) {
   const { core } = useDock();
   const mount = useCallback7((el) => core.mountOption(el, option), [core, option]);
   const line = useRef10(null);
-  const registered = core.options.registered();
-  const label = Object.hasOwn(registered, option) ? registered[option]?.label ?? option : option;
-  return /* @__PURE__ */ jsxs10("div", { ref: line, className: "blockr-dock-sidebar-option", "data-option": option, children: [
+  const label = core.options.registered().get(option)?.label ?? idText7(option);
+  return /* @__PURE__ */ jsxs10("div", { ref: line, className: "blockr-dock-sidebar-option", "data-option": idText7(option), children: [
     /* @__PURE__ */ jsx17(Mounted, { mount, className: "blockr-dock-sidebar-option-ui" }),
     reset === void 0 ? null : /* @__PURE__ */ jsx17(
       Button4,
@@ -5244,7 +5247,7 @@ function useDefaults(core, ids) {
     for (const id of ids) {
       if (asked.current.has(id)) continue;
       asked.current.add(id);
-      const def = Object.hasOwn(registered, id) ? registered[id] : void 0;
+      const def = registered.get(id);
       if (def === void 0) continue;
       const given = def.default;
       void Promise.resolve(typeof given === "function" ? given(core) : given).then(
@@ -5455,7 +5458,7 @@ function startOnBoard(core, plugin, drawn, view2) {
 }
 
 // srcts/modules/dock/toasts.tsx
-import { idText as idText7 } from "@blockr/core/ids";
+import { idText as idText8 } from "@blockr/core/ids";
 import { useBoard as useBoard7 } from "@blockr/core/react";
 import { useSyncExternalStore as useSyncExternalStore5 } from "react";
 import { jsx as jsx18, jsxs as jsxs11 } from "react/jsx-runtime";
@@ -5567,8 +5570,8 @@ function createToasts(core, drawn) {
 }
 function concerned(about, core, board) {
   if (about === void 0) return "Board";
-  if ("option" in about) return `Board option "${own(core.options.registered(), about.option)?.label ?? about.option}"`;
-  if ("plugin" in about) return `Plugin "${core.plugins.appPlugins().get(about.plugin)?.name ?? idText7(about.plugin)}"`;
+  if ("option" in about) return `Board option "${core.options.registered().get(about.option)?.label ?? idText8(about.option)}"`;
+  if ("plugin" in about) return `Plugin "${core.plugins.appPlugins().get(about.plugin)?.name ?? idText8(about.plugin)}"`;
   if ("stack" in about) return `Stack "${own(board.stacks, about.stack)?.name ?? about.stack}"`;
   const block = (id) => `"${own(board.blocks, id)?.name ?? id}"`;
   if ("block" in about) return `Block ${block(about.block)}`;

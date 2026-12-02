@@ -157,7 +157,7 @@ describe("the toasts", () => {
 
     expect(ids(toasts)).toEqual(["board", "stack", "edit"]);
     const shown = toasts.list();
-    given.set([...given.notifications.get(), raised("option", "message", { option: "n_rows" })]);
+    given.set([...given.notifications.get(), raised("option", "message", { option: id("blockr.core", "n_rows") })]);
     expect(ids(toasts)).toEqual(["board", "stack", "edit", "option"]);
     expect(toasts.list()[0]).toBe(shown[0]);
   });
@@ -394,7 +394,7 @@ describe("what a toast names", () => {
   };
   const core = {
     options: {
-      registered: () => ({ n_rows: { label: "Rows shown" } }) as unknown as ReturnType<CoreApi["options"]["registered"]>,
+      registered: () => new Map([[id("blockr.core", "n_rows"), { label: "Rows shown" }]]) as unknown as ReturnType<CoreApi["options"]["registered"]>,
     },
     plugins: { appPlugins: () => new Map([[EDIT_PLUGIN, { name: "Edit board" }]]) },
   };
@@ -403,8 +403,8 @@ describe("what a toast names", () => {
     expect(
       [
         undefined,
-        { option: "n_rows" },
-        { option: "zoom" },
+        { option: id("blockr.core", "n_rows") },
+        { option: id("blockr.test", "zoom") },
         { plugin: EDIT_PLUGIN },
         { plugin: id("blockr.gone", "gone_plugin") },
         { stack: "s" },
@@ -417,7 +417,7 @@ describe("what a toast names", () => {
     ).toEqual([
       "Board",
       'Board option "Rows shown"',
-      'Board option "zoom"',
+      'Board option "zoom of blockr.test"',
       'Plugin "Edit board"',
       'Plugin "gone_plugin of blockr.gone"',
       'Stack "Inputs"',

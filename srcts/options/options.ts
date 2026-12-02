@@ -1,6 +1,7 @@
 // The dock's board options, each an instance of core's Option without its id,
 // which the module of the board option in ../modules exports as its default,
-// and which core registers under the id that R's reply to `hello` gives it
+// and which core registers under the id that R's reply to `hello` gives it,
+// blockr.dock and the board option's id within the dock
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.1.13#defining-a-board-option):
 // compact, which turns each block card's header compact, view_tabs, which
 // shows the views as a line of tabs, and sync_rails, which opens and collapses
@@ -21,7 +22,7 @@
 // options do, so that no reader gets the fallback in place of the value that
 // was set.
 
-import type { CoreApi, Json, Option, OptionId } from "@blockr/core";
+import type { CoreApi, Json, Option } from "@blockr/core";
 import { optionSchemas } from "./schemas.ts";
 import { checkboxUi } from "./ui.tsx";
 
@@ -56,9 +57,9 @@ export const syncRails: Omit<Option, "id"> = {
   ui: checkboxUi("Sync rails across views"),
 };
 
-// The dock's board options by id, as blockr.dock lists them in R, each with
-// its module.
-export const dockOptions: Readonly<Record<OptionId, Omit<Option, "id">>> = {
+// The dock's board options by id within the dock, as blockr.dock lists them in
+// R, each with its module.
+export const dockOptions: Readonly<Record<string, Omit<Option, "id">>> = {
   compact,
   view_tabs: viewTabs,
   sync_rails: syncRails,
@@ -67,8 +68,8 @@ export const dockOptions: Readonly<Record<OptionId, Omit<Option, "id">>> = {
 // The default of a board option whose value is a logical: the blockr option
 // of the board option's name, read as a logical, or `fallback` where nothing
 // sets it.
-function logicalDefault(id: OptionId, fallback: boolean): (core: BlockrOptions) => Promise<Json> {
-  return (core) => logicalOption(core, id, fallback, `which the board option ${id} does not take`);
+function logicalDefault(name: string, fallback: boolean): (core: BlockrOptions) => Promise<Json> {
+  return (core) => logicalOption(core, name, fallback, `which the board option ${name} of blockr.dock does not take`);
 }
 
 // A blockr option read as a logical, or `fallback` where nothing sets it, as

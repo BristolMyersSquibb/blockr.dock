@@ -67,9 +67,11 @@ async function startViews(options: StartOptions = {}) {
       links: {},
       stacks: {},
       options: {
-        compact: { value: false, version: 1, package: "blockr.dock" },
-        view_tabs: { value: options.tabs ?? false, version: 1, package: "blockr.dock" },
-        sync_rails: { value: true, version: 1, package: "blockr.dock" },
+        "blockr.dock": {
+          compact: { value: false, version: 1 },
+          view_tabs: { value: options.tabs ?? false, version: 1 },
+          sync_rails: { value: true, version: 1 },
+        },
       },
       plugins: { [DOCK.package]: { [DOCK.id]: { state: options.state ?? navigation, version: 1 } } },
     },
@@ -308,7 +310,7 @@ describe("the views menu", () => {
 
     click(toggle);
     await drawn();
-    expect(core.store.board().options.view_tabs).toBe(true);
+    expect(core.store.board().options["blockr.dock"]?.view_tabs).toBe(true);
     expect(viewsButton(el).getAttribute("aria-expanded")).toBe("false");
 
     menu = await openViews(el);
@@ -316,7 +318,7 @@ describe("the views menu", () => {
     expect(shownIcon(row(menu, "Show views as tabs").querySelector(".blockr-dock-check"))).toEqual(Check);
     click(row(menu, "Show views as tabs"));
     await drawn();
-    expect(core.store.board().options.view_tabs).toBe(false);
+    expect(core.store.board().options["blockr.dock"]?.view_tabs).toBe(false);
   });
 });
 

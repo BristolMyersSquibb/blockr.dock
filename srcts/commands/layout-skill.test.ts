@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { id, stubCore } from "@blockr/core/stubs";
 import { expect, onTestFinished, test } from "vitest";
+import { dockOptions } from "../options/index.ts";
 import { DOCK, dockCommands } from "./index.ts";
 
 // The text of a file, by its path from this file.
@@ -83,10 +84,12 @@ test("the skill names only commands that the dock and core register", async () =
   const registered = new Set([...core.commands.registered().keys(), ...dockCommands.map((command) => id(DOCK.package, command.id))]);
 
   // The skill names plugins too, by the ids of their classes, as the dock's
-  // and that of core's Edit board plugin.
+  // and that of core's Edit board plugin, and the dock's board options, by
+  // their package and their ids, as `blockr.dock::sync_rails`.
   const named = namedIds(SKILL);
   named.delete(id(DOCK.package, DOCK.id));
   for (const plugin of core.plugins.appPlugins().keys()) named.delete(plugin);
+  for (const option of Object.keys(dockOptions)) named.delete(id(DOCK.package, option));
 
   expect(named.size).toBeGreaterThan(0);
   expect([...named].filter((command) => !registered.has(command))).toEqual([]);

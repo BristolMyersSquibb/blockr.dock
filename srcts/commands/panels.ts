@@ -319,7 +319,7 @@ export const panelCommands = [
 // the board option sync_rails is on, of every view that has a rail on that
 // edge, each from its grid in the state given.
 function railPatches(board: Board, state: DockState, view: ViewId, edge: Edge, collapsed: boolean) {
-  const synced = board.options.sync_rails !== false;
+  const synced = board.options["blockr.dock"]?.sync_rails !== false;
   return railViews(state, synced ? undefined : view, edge).map(([id, grid]) => gridPatch(id, collapsedRail(grid, edge, collapsed)));
 }
 

@@ -70,14 +70,19 @@ test_that("the dock reads its own board options and one of core's", {
 
   # R sends the ids of the board options that the constructors make, each
   # called without a value.
-  ids <- chr_ply(
+  ids <- lapply(
     plugin_options(new_dock_plugin()),
     function(new) board_option_id(new())
   )
 
   expect_identical(
     ids,
-    c("compact", "view_tabs", "sync_rails", "dark_mode")
+    list(
+      list(package = "blockr.dock", id = "compact"),
+      list(package = "blockr.dock", id = "view_tabs"),
+      list(package = "blockr.dock", id = "sync_rails"),
+      list(package = "blockr.core", id = "dark_mode")
+    )
   )
 })
 

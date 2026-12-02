@@ -152,23 +152,31 @@ function helloWith(dockState: DockState, locked: boolean) {
         id: DOCK.id,
         name: "Dock",
         version: 1,
-        options: ["compact", "view_tabs", "sync_rails", "dark_mode"],
+        options: [
+          { package: "blockr.dock", id: "compact" },
+          { package: "blockr.dock", id: "view_tabs" },
+          { package: "blockr.dock", id: "sync_rails" },
+          { package: "blockr.core", id: "dark_mode" },
+        ],
         module: "blockr.dock/js/dock.js",
       },
     ],
     options: {
       ...HELLO.options,
-      compact: { package: "blockr.dock", module: "blockr.dock/compact-option.js", version: 1 },
-      view_tabs: { package: "blockr.dock", module: "blockr.dock/view-tabs-option.js", version: 1 },
-      sync_rails: { package: "blockr.dock", module: "blockr.dock/sync-rails-option.js", version: 1 },
+      "blockr.dock": {
+        compact: { module: "blockr.dock/compact-option.js", version: 1 },
+        view_tabs: { module: "blockr.dock/view-tabs-option.js", version: 1 },
+        sync_rails: { module: "blockr.dock/sync-rails-option.js", version: 1 },
+      },
     },
   };
 }
 
-// The modules of the dock's board options, by their ids, and that of the dock
-// plugin's class, by the package and the id of the class.
-const modules = { compact: compactOption, view_tabs: viewTabsOption, sync_rails: syncRailsOption };
-const offered = { [DOCK.package]: { [DOCK.id]: dock } };
+// The module of the dock plugin's class and those of the dock's board options,
+// by the package and then by the id of the class or of the board option.
+const offered = {
+  [DOCK.package]: { [DOCK.id]: dock, compact: compactOption, view_tabs: viewTabsOption, sync_rails: syncRailsOption },
+};
 
 interface StartOptions {
   readonly dockState?: DockState;
@@ -184,7 +192,6 @@ interface StartOptions {
 async function start(options: StartOptions = {}) {
   const { core, settled, stop } = await stubCore({
     hello: helloWith(options.dockState ?? state, options.locked ?? false),
-    modules,
     offered,
     blockrOptions: options.blockrOptions ?? {},
   });

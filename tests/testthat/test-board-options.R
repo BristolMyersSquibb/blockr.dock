@@ -8,7 +8,10 @@ test_that("each dock board option holds the value it is given, under its id", {
 
   for (id in names(opts)) {
     expect_true(is_board_option(opts[[id]]))
-    expect_identical(board_option_id(opts[[id]]), id)
+    expect_identical(
+      board_option_id(opts[[id]]),
+      list(package = "blockr.dock", id = id)
+    )
   }
 
   expect_true(board_option_value(opts[["compact"]]))
@@ -77,9 +80,11 @@ test_that("R writes the value of a dock board option that a script gives", {
   expect_identical(
     blockr_ser(board)[["board"]][["options"]],
     list(
-      compact = list(value = TRUE, version = 1L, package = "blockr.dock"),
-      view_tabs = list(value = FALSE, version = 1L, package = "blockr.dock"),
-      sync_rails = list(value = FALSE, version = 1L, package = "blockr.dock")
+      blockr.dock = list(
+        compact = list(value = TRUE, version = 1L),
+        view_tabs = list(value = FALSE, version = 1L),
+        sync_rails = list(value = FALSE, version = 1L)
+      )
     )
   )
 })

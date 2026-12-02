@@ -42,7 +42,7 @@ const sources = {
     module: { object: { block: "a" }, renderer: id("blockr.core", "basic_table"), package: "blockr.core" },
     code: "render_failed",
   },
-  option: { kind: "module", module: { object: { option: "n_rows" }, package: "blockr.core" }, code: "rows_capped" },
+  option: { kind: "module", module: { object: { option: id("blockr.core", "n_rows") }, package: "blockr.core" }, code: "rows_capped" },
   plugin: { kind: "module", module: { object: { plugin: EDIT }, package: "blockr.core" }, code: "link_refused" },
 } satisfies Record<string, NotificationSource>;
 
@@ -83,7 +83,7 @@ describe("where the dock shows a notification", () => {
   });
 
   test("is a toast where it concerns no block and no plugin whose panel the dock draws, whoever raised it", () => {
-    const abouts: (BoardObject | undefined)[] = [undefined, { link: "ab" }, { stack: "s" }, { option: "n_rows" }, { plugin: STORAGE }];
+    const abouts: (BoardObject | undefined)[] = [undefined, { link: "ab" }, { stack: "s" }, { option: id("blockr.core", "n_rows") }, { plugin: STORAGE }];
     // The active view holds the Edit board plugin's panel, which changes
     // nothing for them.
     const board = boardWith(gridWith("group"), gridWith());

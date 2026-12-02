@@ -38,7 +38,7 @@ describe("the dock's frontend", () => {
     await settled();
 
     // The fixture's board holds a value for none of the dock's board options.
-    expect(core.store.board().options).toMatchObject({ compact: false, view_tabs: false, sync_rails: true });
+    expect(core.store.board().options).toMatchObject({ "blockr.dock": { compact: false, view_tabs: false, sync_rails: true } });
     stop();
   });
 
@@ -47,7 +47,7 @@ describe("the dock's frontend", () => {
     const { core, settled, stop } = await startDock(document.createElement("div"), blockrOptions);
     await settled();
 
-    expect(core.store.board().options).toMatchObject({ compact: true, view_tabs: true, sync_rails: false });
+    expect(core.store.board().options).toMatchObject({ "blockr.dock": { compact: true, view_tabs: true, sync_rails: false } });
     stop();
   });
 
@@ -56,11 +56,11 @@ describe("the dock's frontend", () => {
     const { core, settled, stop } = await startDock(el);
     await settled();
 
-    await act(() => core.commands.run(id("blockr.core", "set_option"), { id: "sync_rails", value: false }));
-    await act(() => core.commands.run(id("blockr.core", "set_option"), { id: "compact", value: true }));
+    await act(() => core.commands.run(id("blockr.core", "set_option"), { id: id("blockr.dock", "sync_rails"), value: false }));
+    await act(() => core.commands.run(id("blockr.core", "set_option"), { id: id("blockr.dock", "compact"), value: true }));
     await settled();
 
-    expect(core.store.board().options).toMatchObject({ compact: true, view_tabs: false, sync_rails: false });
+    expect(core.store.board().options).toMatchObject({ "blockr.dock": { compact: true, view_tabs: false, sync_rails: false } });
     stop();
   });
 
@@ -82,7 +82,7 @@ describe("the dock's frontend", () => {
     const { core, settled, stop } = await startDock(el);
     await settled();
 
-    await act(() => core.commands.run(id("blockr.core", "set_option"), { id: "dark_mode", value: "dark" }));
+    await act(() => core.commands.run(id("blockr.core", "set_option"), { id: id("blockr.core", "dark_mode"), value: "dark" }));
     await settled();
     expect(el.querySelector(".blockr-dock .dv-shell")?.classList).toContain("dockview-theme-light-spaced");
     expect(document.documentElement.getAttribute("data-bk-mode")).toBe("dark");
@@ -196,9 +196,11 @@ function boardWith(dockState: DockState): JsonBoard {
       links: { ab: { from: "a", to: "b", input: "data" } },
       stacks: { s1: { name: "Input", blocks: ["a", "b"], color: "#ffcc88" } },
       options: {
-        compact: { value: false, version: 1, package: "blockr.dock" },
-        view_tabs: { value: false, version: 1, package: "blockr.dock" },
-        sync_rails: { value: true, version: 1, package: "blockr.dock" },
+        "blockr.dock": {
+          compact: { value: false, version: 1 },
+          view_tabs: { value: false, version: 1 },
+          sync_rails: { value: true, version: 1 },
+        },
       },
       plugins: { [DOCK.package]: { [DOCK.id]: { state: dockState, version: 1 } } },
     },

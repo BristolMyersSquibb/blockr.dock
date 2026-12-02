@@ -18,7 +18,7 @@ import * as compactOption from "../compact-option/index.ts";
 import * as syncRailsOption from "../sync-rails-option/index.ts";
 import * as viewTabsOption from "../view-tabs-option/index.ts";
 import * as dock from "./index.tsx";
-import { blockModules, click, drawn, pressOn, shownIcon, typeInto } from "./testing.ts";
+import { click, drawn, modules, pressOn, shownIcon, typeInto } from "./testing.ts";
 
 // The classes of the dock, of core's basic frontend, which the dock takes the
 // place of, of core's storage plugin and of the test's, by their Ids.
@@ -60,7 +60,12 @@ async function startBar(options: BarOptions = {}) {
         id: DOCK.id,
         name: "Dock",
         version: 1,
-        options: ["compact", "view_tabs", "sync_rails", "dark_mode"],
+        options: [
+          { package: "blockr.dock", id: "compact" },
+          { package: "blockr.dock", id: "view_tabs" },
+          { package: "blockr.dock", id: "sync_rails" },
+          { package: "blockr.core", id: "dark_mode" },
+        ],
         module: "blockr.dock/js/dock.js",
       },
       ...(storage === "test"
@@ -69,22 +74,20 @@ async function startBar(options: BarOptions = {}) {
     ],
     options: {
       ...HELLO.options,
-      compact: { package: "blockr.dock", module: "blockr.dock/compact-option.js", version: 1 },
-      view_tabs: { package: "blockr.dock", module: "blockr.dock/view-tabs-option.js", version: 1 },
-      sync_rails: { package: "blockr.dock", module: "blockr.dock/sync-rails-option.js", version: 1 },
+      "blockr.dock": {
+        compact: { module: "blockr.dock/compact-option.js", version: 1 },
+        view_tabs: { module: "blockr.dock/view-tabs-option.js", version: 1 },
+        sync_rails: { module: "blockr.dock/sync-rails-option.js", version: 1 },
+      },
     },
     lock: { board: options.lock?.board ?? false, load: options.lock?.load ?? false },
     frontend,
   };
-  const modules = {
-    compact: compactOption,
-    view_tabs: viewTabsOption,
-    sync_rails: syncRailsOption,
-    ...blockModules,
+  // The modules of the plugin classes, of the dock's board options and those
+  // that the test offers, by package and then by id.
+  const offered: Record<string, Record<string, unknown>> = {
+    [DOCK.package]: { [DOCK.id]: dock, compact: compactOption, view_tabs: viewTabsOption, sync_rails: syncRailsOption },
   };
-  // The modules of the plugin classes and those that the test offers, by
-  // package and then by id.
-  const offered: Record<string, Record<string, unknown>> = { [DOCK.package]: { [DOCK.id]: dock } };
   const offer = (pkg: string, byId: Readonly<Record<string, unknown>>) => {
     offered[pkg] = { ...offered[pkg], ...byId };
   };
