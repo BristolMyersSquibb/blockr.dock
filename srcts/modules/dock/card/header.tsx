@@ -60,16 +60,16 @@
 
 import type { Block, BlockId, RegistryEntry } from "@blockr/core";
 import { BlockIcon, StatusDot } from "@blockr/core/components";
-import { Button, Menu, MenuItem, MenuSection, MenuTrigger, Text } from "@blockr/ui";
+import { Button, Icon, Menu, MenuItem, MenuSection, MenuTrigger, Text } from "@blockr/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { SECTIONS } from "../../../commands/index.ts";
+import { Ellipsis, Eye, Lock, LockOpen, SlidersHorizontal, Trash } from "../../../icons/index.ts";
 import type { Section } from "../../../state/index.ts";
 import { runEdit, useDock } from "../context.ts";
 import { Picker } from "../picker.tsx";
 import { classGroups } from "./classes.tsx";
 import { copyText } from "./clipboard.ts";
-import { BinIcon, DotsIcon, EyeIcon, LockIcon, SlidersIcon } from "./icons.tsx";
 import { useTooltip } from "./tooltip.tsx";
 
 const GESTURE = "Double-click to edit";
@@ -141,7 +141,7 @@ export function Header({
                   toggle("inputs");
                 }}
               >
-                <SlidersIcon />
+                <Icon icon={SlidersHorizontal} />
               </Tool>
             ) : null}
             <Tool
@@ -151,7 +151,7 @@ export function Header({
                 toggle("outputs");
               }}
             >
-              <EyeIcon />
+              <Icon icon={Eye} />
             </Tool>
             <Tool
               label={open ? "Open to readers" : "Locked for readers"}
@@ -160,7 +160,7 @@ export function Header({
                 runEdit(core, core.id("blockr.core", "change_block"), { id, locked: open ? null : false });
               }}
             >
-              <LockIcon open={open} />
+              <Icon icon={open ? LockOpen : Lock} />
             </Tool>
           </>
         )}
@@ -382,7 +382,7 @@ function MenuButton({
             }}
           >
             <Text slot="label" className="blockr-card-menu-lead">
-              <BinIcon />
+              <Icon icon={Trash} />
               Remove block
             </Text>
           </MenuItem>
@@ -406,7 +406,7 @@ function MenuButton({
             if (event.currentTarget instanceof HTMLElement) tip.onFocus({ currentTarget: event.currentTarget });
           }}
         >
-          <DotsIcon />
+          <Icon icon={Ellipsis} />
         </Button>
         <Menu aria-label="More actions" className="blockr-card-menu">
           {sections}

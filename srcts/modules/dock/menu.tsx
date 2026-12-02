@@ -57,10 +57,11 @@
 // - A pick closes the menu and the menus that it opened from, the focus goes
 //   back to the button, without a ring after a click, and then the row runs.
 
+import { Icon } from "@blockr/ui";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactElement, ReactNode, RefObject, SyntheticEvent } from "react";
+import { Check, ChevronDown, ChevronRight } from "../../icons/index.ts";
 import { useFloating, usePopover } from "./floating.ts";
-import { CheckIcon, Chevron } from "./icons.tsx";
 import { besideSpot, menuSpot } from "./place.ts";
 import type { Align, Box, Size } from "./place.ts";
 import { ariaShortcuts } from "./shortcuts.ts";
@@ -384,7 +385,9 @@ export function Menu({ anchor, label, align = "start", groups, note, keyboard, d
       <>
         {row.fold !== undefined ? (
           <span className="blockr-dock-menu-fold" aria-hidden="true">
-            <Chevron />
+            <span className="blockr-dock-chevron">
+              <Icon icon={ChevronDown} size={12} />
+            </span>
           </span>
         ) : folds ? (
           <span className="blockr-dock-menu-fold" aria-hidden="true" />
@@ -396,7 +399,11 @@ export function Menu({ anchor, label, align = "start", groups, note, keyboard, d
         )}
         <span className="blockr-dock-menu-label">{row.label}</span>
         {row.meta === undefined ? null : <span className="blockr-dock-menu-meta">{row.meta}</span>}
-        {row.checked === true ? <CheckIcon /> : null}
+        {row.checked === true ? (
+          <span className="blockr-dock-check">
+            <Icon icon={Check} />
+          </span>
+        ) : null}
       </>
     );
     if (row.href !== undefined) {
@@ -438,7 +445,9 @@ export function Menu({ anchor, label, align = "start", groups, note, keyboard, d
             }}
           >
             {content}
-            <Chevron right />
+            <span className="blockr-dock-chevron">
+              <Icon icon={ChevronRight} size={12} />
+            </span>
           </button>
           {open ? (
             <Menu
@@ -619,7 +628,9 @@ export function MenuButton({ label, entries, className, onTip }: MenuButtonProps
     <>
       <button ref={button} type="button" className={className} {...props} onPointerEnter={tip} onFocus={tip}>
         <span className="blockr-dock-bar-label">{label}</span>
-        <Chevron />
+        <span className="blockr-dock-chevron">
+          <Icon icon={ChevronDown} size={12} />
+        </span>
       </button>
       {open === null ? null : (
         <Menu

@@ -50,13 +50,14 @@
 
 import type { CommandId, CoreApi, Json } from "@blockr/core";
 import { useBoard } from "@blockr/core/react";
+import { Icon } from "@blockr/ui";
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties, FocusEvent, PointerEvent, ReactElement } from "react";
 import { dockState } from "../../commands/index.ts";
+import { ChevronDown, GripVertical, Plus, SlidersHorizontal, X } from "../../icons/index.ts";
 import { foldersHolding, inFolder, sameEntry } from "../../state/index.ts";
 import type { DockState, Entry, FolderId, ViewId } from "../../state/index.ts";
 import { runEdit, useDock } from "./context.ts";
-import { Chevron, GripIcon, PlusIcon, RemoveIcon, SlidersIcon } from "./icons.tsx";
 import { Menu, useMenuButton, useMenuSurface } from "./menu.tsx";
 import type { Closing, MenuRow } from "./menu.tsx";
 import { NameField } from "./name-field.tsx";
@@ -145,7 +146,7 @@ function ViewsMenu({ state, openFolders, tabs }: ViewsMenuProps): ReactElement {
           {
             key: "manage",
             label: "Manage views",
-            lead: <SlidersIcon />,
+            lead: <Icon icon={SlidersHorizontal} />,
             divided: true,
             onSelect: () => {
               setOpened({ ...at, managing: true });
@@ -172,7 +173,9 @@ function ViewsMenu({ state, openFolders, tabs }: ViewsMenuProps): ReactElement {
         {...props}
       >
         {tabs ? null : <span className="blockr-dock-bar-label">{name}</span>}
-        <Chevron />
+        <span className="blockr-dock-chevron">
+          <Icon icon={ChevronDown} size={12} />
+        </span>
       </button>
       {opened === null ? null : opened.managing ? (
         <Manage
@@ -403,11 +406,11 @@ function Manage({ anchor, keyboard, state, openFolders, onClose, onDone }: Manag
       <hr className="blockr-dock-menu-divider" />
       <div className="blockr-dock-views-foot">
         <button type="button" className="blockr-dock-views-add" onClick={addView}>
-          <PlusIcon />
+          <Icon icon={Plus} />
           New view
         </button>
         <button type="button" className="blockr-dock-views-add" onClick={addFolder}>
-          <PlusIcon />
+          <Icon icon={Plus} />
           New folder
         </button>
         <button
@@ -496,7 +499,7 @@ function ManagedRow({
       style={style}
     >
       <span className="blockr-dock-views-grip" aria-hidden="true" {...grip}>
-        <GripIcon />
+        <Icon icon={GripVertical} size={12} />
       </span>
       {isView ? (
         slot ? (
@@ -510,7 +513,9 @@ function ManagedRow({
           aria-label={`${row.open ? "Close" : "Open"} the folder ${name}`}
           onClick={onFold}
         >
-          <Chevron />
+          <span className="blockr-dock-chevron">
+            <Icon icon={ChevronDown} size={12} />
+          </span>
         </button>
       )}
       {renaming ? (
@@ -544,7 +549,7 @@ function ManagedRow({
           title={isView ? "Remove view" : "Remove folder"}
           onClick={onConfirm}
         >
-          <RemoveIcon />
+          <Icon icon={X} size={10} />
         </button>
       ) : null}
     </div>
@@ -667,7 +672,9 @@ function FolderTab({ state, folder, current, openFolders }: FolderTabProps): Rea
     <>
       <button ref={button} type="button" className="blockr-dock-tab" aria-current={current ? "true" : undefined} {...props}>
         {name}
-        <Chevron />
+        <span className="blockr-dock-chevron">
+          <Icon icon={ChevronDown} size={12} />
+        </span>
       </button>
       {opened === null ? null : (
         <Menu

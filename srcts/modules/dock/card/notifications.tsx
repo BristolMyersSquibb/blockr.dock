@@ -14,8 +14,9 @@
 // whatever its severity.
 
 import type { Notification } from "@blockr/core";
+import { Icon } from "@blockr/ui";
 import type { ReactElement } from "react";
-import { Chevron } from "../icons.tsx";
+import { ChevronDown } from "../../../icons/index.ts";
 
 // The errors, or nothing while there are none.
 export function Errors({ notifications }: { notifications: readonly Notification[] }): ReactElement | null {
@@ -34,7 +35,9 @@ export function WarningsAndMessages({ notifications }: { notifications: readonly
     <details className="blockr-card-messages">
       <summary className="blockr-card-messages-count">
         {count.join(", ")}
-        <Chevron />
+        <span className="blockr-dock-chevron">
+          <Icon icon={ChevronDown} size={12} />
+        </span>
       </summary>
       <Listed notifications={[...warnings, ...messages]} />
     </details>

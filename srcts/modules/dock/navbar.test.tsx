@@ -10,6 +10,7 @@
 
 import type { CoreApi, Json, LogLine, PluginClass, StorageControl } from "@blockr/core";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
+import { ChevronDown, ChevronRight, Lock, TriangleExclamationPoint } from "@blockr/ui/icons";
 import { expectedErrors } from "@blockr/ui/stubs";
 import { act } from "react";
 import { beforeAll, describe, expect, onTestFinished, test } from "vitest";
@@ -17,7 +18,7 @@ import * as compactOption from "../compact-option/index.ts";
 import * as syncRailsOption from "../sync-rails-option/index.ts";
 import * as viewTabsOption from "../view-tabs-option/index.ts";
 import * as dock from "./index.tsx";
-import { blockModules, click, drawn, pressOn, typeInto } from "./testing.ts";
+import { blockModules, click, drawn, pressOn, shownIcon, typeInto } from "./testing.ts";
 
 // The classes of the dock, of core's basic frontend, which the dock takes the
 // place of, of core's storage plugin and of the test's, by their Ids.
@@ -286,10 +287,11 @@ describe("the storage plugin's controls on the bar", () => {
     // A menu opens a menu that holds its items, and a menu among those opens
     // beside it.
     const menu = button(storage, "Workflow one");
-    expect(menu.querySelector(".blockr-dock-chevron")).not.toBeNull();
+    expect(shownIcon(menu.querySelector(".blockr-dock-chevron"))).toEqual(ChevronDown);
     click(menu);
     await drawn();
     expect(menuRows(el, "Workflow one")).toEqual(["New", "Owned by you", "Recent >"]);
+    expect(shownIcon(button(el, "Recent").querySelector(".blockr-dock-chevron"))).toEqual(ChevronRight);
     click(button(el, "Recent"));
     await drawn();
     expect(menuRows(el, "Recent")).toEqual(["Open A"]);
@@ -457,6 +459,7 @@ describe("the storage plugin's controls on the bar", () => {
     const s = await startBar({ storage: "test", storageClass });
 
     const warning = s.el.querySelector<HTMLElement>(".blockr-dock-bar-warning");
+    expect(shownIcon(warning)).toEqual(TriangleExclamationPoint);
     expect(warning?.title).toContain("blockr.test");
     expect(warning?.title).toContain("No token.");
     expect(barItems(s.el)).toEqual(["logo", "name", "warning", "undo_redo", "spacer", "views", "options"]);
@@ -687,6 +690,7 @@ describe("the dock's own parts", () => {
     const pill = dockBar(el).querySelector<HTMLElement>(".blockr-dock-bar-pill");
     expect(pill?.textContent).toBe("Read-only");
     expect(pill?.title).toBe("Editing is disabled by this deployment.");
+    expect(shownIcon(pill)).toEqual(Lock);
     // Core's storage plugin keeps Save under the board lock.
     expect(el.querySelector(".blockr-dock-bar-storage")?.textContent).toBe("SaveOpen");
   });

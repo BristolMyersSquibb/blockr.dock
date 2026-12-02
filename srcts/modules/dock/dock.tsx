@@ -52,7 +52,7 @@
 import type { Board, CoreApi, PluginClassId } from "@blockr/core";
 import { idText } from "@blockr/core/ids";
 import { useBoard, useNotified } from "@blockr/core/react";
-import { Button } from "@blockr/ui";
+import { Button, Icon } from "@blockr/ui";
 import { DockviewDefaultTab, DockviewReact, themeLightSpaced } from "dockview-react";
 import type {
   DockviewReadyEvent,
@@ -64,6 +64,7 @@ import type {
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
 import { activeView } from "../../commands/index.ts";
+import { CirclePlus, Lock, Plus } from "../../icons/index.ts";
 import { PANEL_COMPONENT, panelFromId } from "../../layout/index.ts";
 import type { PanelParams } from "../../layout/index.ts";
 import { gridPanels } from "../../state/index.ts";
@@ -71,7 +72,6 @@ import type { Panel } from "../../state/index.ts";
 import { bindTip, BlockCard, createTooltips, useTooltip } from "./card/index.ts";
 import { DockContext, giveFocus, panelClass, useDock } from "./context.ts";
 import { drawDock } from "./drawing.ts";
-import { LockIcon } from "./icons.tsx";
 import { Mounted } from "./mounted.tsx";
 import { tabNotifications } from "./notifications.ts";
 import type { Narrow } from "./narrow.ts";
@@ -168,9 +168,7 @@ function AddPanelButton({ api, group }: IDockviewHeaderActionsProps): ReactEleme
   return (
     <div className="blockr-dock-add-slot">
       <Button variant="quiet" className="blockr-dock-add" aria-label="Add panel" {...button}>
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
-          <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
+        <Icon icon={Plus} size={16} />
       </Button>
     </div>
   );
@@ -193,7 +191,7 @@ function EmptyView(): ReactElement | null {
   if (!core.lock.board) return <EmptyPrompt />;
   return (
     <div className="blockr-dock-empty">
-      <LockIcon size={32} />
+      <Icon icon={Lock} size={32} />
       <p>This view is empty</p>
     </div>
   );
@@ -205,10 +203,7 @@ function EmptyPrompt(): ReactElement {
   const button = usePickerButton(() => undefined);
   return (
     <div className="blockr-dock-empty">
-      <svg viewBox="0 0 16 16" width="32" height="32" aria-hidden="true" focusable="false">
-        <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" />
-        <path d="M8 5v6M5 8h6" fill="none" stroke="currentColor" strokeLinecap="round" />
-      </svg>
+      <Icon icon={CirclePlus} size={32} />
       <p>Start by adding a panel</p>
       <Button variant="quiet" className="blockr-dock-empty-add" {...button}>
         Add panel

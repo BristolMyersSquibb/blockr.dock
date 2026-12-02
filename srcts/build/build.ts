@@ -17,6 +17,9 @@
 //   modules import them from that file by its name. So a module's bundle
 //   holds only the dock's own code, unminified, and a diff of inst/js shows
 //   what an edit of srcts changed.
+// - The icons of Lucide that the dock draws, which srcts/icons/index.ts lists
+//   from `@blockr/ui/icons`, go into that file as well, and no others of the
+//   entry's icons. The modules import them from that file by its name too.
 // - An index.css beside a module is its stylesheet, bundled, unminified, into
 //   <name>.css. The build bundles the stylesheets of those packages that it
 //   imports, as the dock's imports dockview's, minified, into a file of their
@@ -116,12 +119,28 @@ async function vendorPackages(root: string): Promise<string[]> {
   return Object.keys(manifest.dependencies ?? {});
 }
 
+// The module of the dock's code that lists the icons of Lucide that the dock
+// draws, from `@blockr/ui/icons`, which offers some 2,100 of them, and the
+// one module that imports them, or undefined where srcts holds no such
+// module (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.7.3#the-icons).
+// The build bundles what it exports into vendor-<hash>.js, so that the vendor
+// file holds those icons alone, and the dock's own files import them from
+// there.
+function iconsEntry(root: string): string | undefined {
+  const file = join(root, "srcts", "icons", "index.ts");
+  return existsSync(file) ? file : undefined;
+}
+
 // Builds the client of the package at `root` and gives the files it wrote,
 // relative to `root`.
 export async function build(root: string): Promise<string[]> {
   const out = join(root, "inst", "js");
   const entries = await modules(join(root, "srcts"));
   const packages = await vendorPackages(root);
+  const icons = iconsEntry(root);
+  // What the vendor file of scripts exports: the names of the packages and
+  // of the icons that srcts/icons/index.ts lists.
+  const vendored = icons === undefined ? packages : [...packages, icons];
 
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
@@ -139,9 +158,9 @@ export async function build(root: string): Promise<string[]> {
     .filter((entry) => existsSync(entry.in));
 
   const vendorJs =
-    entries.length === 0 || packages.length === 0
+    entries.length === 0 || vendored.length === 0
       ? undefined
-      : await vendorBundle(root, out, "js", packages.map((name) => `export * from ${JSON.stringify(name)};`));
+      : await vendorBundle(root, out, "js", vendored.map((name) => `export * from ${JSON.stringify(name)};`));
   const sheets = stylesheets.length === 0 ? [] : await vendorStylesheets(root, out, stylesheets, packages);
   const vendorCss =
     sheets.length === 0
@@ -157,7 +176,7 @@ export async function build(root: string): Promise<string[]> {
             ...preset,
             ...options,
             plugins: [
-              ...(vendorJs === undefined ? [] : [vendorImports(packages, vendorJs.file)]),
+              ...(vendorJs === undefined ? [] : [vendorImports(packages, icons, vendorJs.file)]),
               ...preset.plugins,
               vendorCheck,
             ],
@@ -260,14 +279,17 @@ async function preloadList(
   return relative(root, file);
 }
 
-// Leaves each import of a vendored package in a module an import of the
-// vendor file, `file`, by its name beside the module.
-function vendorImports(packages: readonly string[], file: string): esbuild.Plugin {
+// Leaves each import of a vendored package in a module, and each import of
+// the module that lists the dock's icons, `icons`, an import of the vendor
+// file, `file`, by its name beside the module.
+function vendorImports(packages: readonly string[], icons: string | undefined, file: string): esbuild.Plugin {
+  const vendor = { path: `./${file}`, external: true };
   return {
     name: "blockr.dock-vendor-imports",
     setup(build) {
-      build.onResolve({ filter: /^[^./]/ }, (args) =>
-        packages.includes(args.path) ? { path: `./${file}`, external: true } : undefined,
+      build.onResolve({ filter: /^[^./]/ }, (args) => (packages.includes(args.path) ? vendor : undefined));
+      build.onResolve({ filter: /^\.\.?\// }, (args) =>
+        icons !== undefined && resolve(args.resolveDir, args.path) === icons ? vendor : undefined,
       );
     },
   };

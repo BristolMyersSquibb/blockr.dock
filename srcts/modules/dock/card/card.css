@@ -194,10 +194,6 @@
   color: var(--bk-color-primary-text);
 }
 
-.blockr-card-icon-knob {
-  fill: var(--bk-color-popover);
-}
-
 /*
  * The sections, 12px below the header, inputs above outputs.
  * A section is a grid of one row, whose height the stylesheet moves between
