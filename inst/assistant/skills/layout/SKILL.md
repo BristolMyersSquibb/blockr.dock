@@ -222,7 +222,7 @@ Four commands change only what the user looks at:
   It never switches views.
   Use it to show the user a block that you changed, where the active view hides it behind another tab or on a collapsed rail.
 - The command `blockr.dock::collapse_rail` collapses or opens the rail on an edge of a view.
-  The board option `sync_rails` is on unless it is set to `FALSE`.
+  The board option `blockr.dock::sync_rails` is on unless it is set to `FALSE`.
   While it is on, the command collapses or opens the rail on that edge of every view that has one.
 
 These four take no undo step.
