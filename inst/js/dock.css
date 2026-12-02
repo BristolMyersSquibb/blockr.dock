@@ -128,9 +128,6 @@
 .blockr-card-tool[aria-pressed=true]:hover {
   color: var(--bk-color-primary-text);
 }
-.blockr-card-icon-knob {
-  fill: var(--bk-color-popover);
-}
 .blockr-card-sections {
   margin-top: calc(var(--bk-spacing) * 3);
 }
@@ -356,6 +353,10 @@
   height: 100%;
   overflow: auto;
 }
+.blockr-dock-chevron {
+  display: flex;
+  flex: none;
+}
 .blockr-dock-add-slot {
   display: flex;
   align-items: center;
@@ -490,6 +491,7 @@
   font-weight: 600;
 }
 .blockr-dock-menu-row .blockr-dock-check {
+  display: flex;
   flex: none;
 }
 .blockr-dock-menu-fold {

@@ -138,6 +138,17 @@
  */
 
 /*
+ * A chevron: blockr.ui's Icon of Lucide's ChevronDown, or of ChevronRight on
+ * a row that opens a menu beside it, 12 pixels square.
+ * It sits in a span of its own, since Icon takes no class, and the rules
+ * below turn the span as a menu opens or a fold closes.
+ */
+.blockr-dock-chevron {
+  display: flex;
+  flex: none;
+}
+
+/*
  * The "+" in the header of a tab group, which opens the panel picker, in a
  * slot as tall as the header, which centres it beside the tabs.
  */
@@ -317,8 +328,12 @@
   font-weight: 600;
 }
 
-/* A toggle that is on ends on a check, at the row's weight. */
+/*
+ * A toggle that is on ends on a check, at the row's weight, in a span of its
+ * own, as a chevron sits.
+ */
 .blockr-dock-menu-row .blockr-dock-check {
+  display: flex;
   flex: none;
 }
 

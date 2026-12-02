@@ -59,16 +59,16 @@
 import type { CoreApi, StorageControl } from "@blockr/core";
 import { idText } from "@blockr/core/ids";
 import { useBoard } from "@blockr/core/react";
-import { Button } from "@blockr/ui";
+import { Button, Icon } from "@blockr/ui";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties, ReactElement } from "react";
+import { Lock, TriangleExclamationPoint } from "../../icons/index.ts";
 import { isObject } from "../../state/index.ts";
 import { API } from "./api.ts";
 import { withAttributes } from "./attributes.tsx";
 import type { Busy } from "./busy.ts";
 import { useDock } from "./context.ts";
 import { asError, errorMessage } from "./errors.ts";
-import { LockIcon, WarningIcon } from "./icons.tsx";
 import { MenuButton } from "./menu.tsx";
 import type { MenuEntry } from "./menu.tsx";
 import { NameField } from "./name-field.tsx";
@@ -406,7 +406,7 @@ function UndoRedo({ mac }: { readonly mac: boolean }): ReactElement {
 function ReadOnlyPill(): ReactElement {
   return (
     <span className="blockr-dock-bar-pill" role="status" aria-label="Read-only mode" title="Editing is disabled by this deployment.">
-      <LockIcon />
+      <Icon icon={Lock} size={12} />
       <span>Read-only</span>
     </span>
   );
@@ -499,7 +499,7 @@ function navbarModule(exports: unknown): NavbarModule {
 function Warning({ message }: { readonly message: string }): ReactElement {
   return (
     <span className="blockr-dock-bar-warning" role="img" aria-label={message} title={message}>
-      <WarningIcon />
+      <Icon icon={TriangleExclamationPoint} />
     </span>
   );
 }

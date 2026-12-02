@@ -15,6 +15,7 @@ import { reactModule, useValue } from "@blockr/core/react";
 import type { ModuleProps } from "@blockr/core/react";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
 import { Button, ComboBox, ComboBoxItem, Menu, MenuItem, MenuTrigger } from "@blockr/ui";
+import { ChevronDown, Pin, X } from "@blockr/ui/icons";
 import { expectedErrors, find, listFromField, menuItem, openMenu, optionFromLabel } from "@blockr/ui/stubs";
 import { act } from "react";
 import type { ReactElement } from "react";
@@ -23,7 +24,7 @@ import * as compactOption from "../compact-option/index.ts";
 import * as syncRailsOption from "../sync-rails-option/index.ts";
 import * as viewTabsOption from "../view-tabs-option/index.ts";
 import * as dock from "./index.tsx";
-import { click, drawn, modules, pressFocused, typeInto, waitFor } from "./testing.ts";
+import { click, drawn, modules, pressFocused, shownIcon, typeInto, waitFor } from "./testing.ts";
 
 // The classes of the dock, of core's basic frontend, which the dock takes the
 // place of, and of the plugin of blockr.test, by their Ids.
@@ -383,6 +384,7 @@ describe("the options sidebar", () => {
     const { el, core } = await startSidebar({ options: { "blockr.test": { grain: { value: 5, version: 1 } } } });
     await open(el);
     expect(summary(el, "Extra options").textContent).toBe("Extra options1, 1 board option");
+    expect(shownIcon(summary(el, "Extra options").querySelector(".blockr-dock-chevron"))).toEqual(ChevronDown);
 
     await act(() => core.commands.run(id("blockr.core", "set_option"), { id: TEXTURE, value: 2 }));
     await drawn();
@@ -709,6 +711,7 @@ describe("the options sidebar", () => {
     expect(bar.hasAttribute("data-pushed")).toBe(false);
 
     const pin = button(sidebarIn(el), "Pin sidebar");
+    expect(shownIcon(pin)).toEqual(Pin);
     click(pin);
     await drawn();
     expect(pin.getAttribute("aria-pressed")).toBe("true");
@@ -725,6 +728,7 @@ describe("the options sidebar", () => {
     await drawn();
     expect(isOpen(el)).toBe(true);
 
+    expect(shownIcon(button(sidebarIn(el), "Close sidebar"))).toEqual(X);
     click(button(sidebarIn(el), "Close sidebar"));
     await drawn();
     expect(isOpen(el)).toBe(false);

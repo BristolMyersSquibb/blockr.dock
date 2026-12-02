@@ -84,7 +84,7 @@ function rails(grid) {
 }
 
 // srcts/state/navigation.ts
-import { generateKeyBetween, generateNKeysBetween } from "./vendor-a3ad4872.js";
+import { generateKeyBetween, generateNKeysBetween } from "./vendor-b0aa3017.js";
 function inFolder(state, folder) {
   const views = Object.entries(state.views).filter(([, view]) => holder(state, view.folder) === folder).map(([id, view]) => ({ entry: { view: id }, id, index: view.index }));
   const folders = Object.entries(state.folders).filter(([id, inner]) => holder(state, inner.folder, id) === folder).map(([id, inner]) => ({ entry: { folder: id }, id, index: inner.index }));

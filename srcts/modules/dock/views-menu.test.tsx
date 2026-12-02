@@ -4,11 +4,23 @@
 
 import type { CoreApi, Json, JsonBoard } from "@blockr/core";
 import { stubCore } from "@blockr/core/stubs";
+import { Check, ChevronDown, GripVertical, Plus, SlidersHorizontal, X } from "@blockr/ui/icons";
 import { openDialog, openMenu } from "@blockr/ui/stubs";
 import { act } from "react";
 import { describe, expect, onTestFinished, test } from "vitest";
 import type { DockState, Folder, FolderId, View } from "../../state/index.ts";
-import { DOCK, click, drawn, hello as dockHello, modules, offered, pressFocused, pressOn, typeInto } from "./testing.ts";
+import {
+  DOCK,
+  click,
+  drawn,
+  hello as dockHello,
+  modules,
+  offered,
+  pressFocused,
+  pressOn,
+  shownIcon,
+  typeInto,
+} from "./testing.ts";
 
 function view(name: string, folder: FolderId | null, index: string): View {
   return { name, folder, index, grid: { orientation: "horizontal", children: [], sizes: [] } };
@@ -175,7 +187,7 @@ describe("the views menu", () => {
     expect(views.textContent).toBe("Adverse events");
     expect(views.getAttribute("aria-label")).toBe("Views: Adverse events");
     expect(views.getAttribute("aria-haspopup")).toBe("menu");
-    expect(views.querySelector(".blockr-dock-chevron")).not.toBeNull();
+    expect(shownIcon(views.querySelector(".blockr-dock-chevron"))).toEqual(ChevronDown);
     expect(views.parentElement?.lastElementChild?.className).toBe("blockr-dock-bar-rule");
     expect(bar(el).dataset.tabs).toBeUndefined();
   });
@@ -191,6 +203,9 @@ describe("the views menu", () => {
     // names line up, while the rows after them leave none.
     expect(row(menu, "Overview").querySelector(".blockr-dock-menu-fold")).not.toBeNull();
     expect(row(menu, "Manage views").querySelector(".blockr-dock-menu-fold")).toBeNull();
+    // A folder's row starts on its chevron, and Manage views on its sliders.
+    expect(shownIcon(row(menu, "Safety").querySelector(".blockr-dock-menu-fold"))).toEqual(ChevronDown);
+    expect(shownIcon(row(menu, "Manage views"))).toEqual(SlidersHorizontal);
     const rows = [...menu.querySelectorAll(".blockr-dock-menu-row")].map((r) => r.textContent);
     expect(rows.slice(-2)).toEqual(["Manage views", "Show views as tabs"]);
     expect(row(menu, "Manage views").previousElementSibling?.className).toBe("blockr-dock-menu-divider");
@@ -300,7 +315,7 @@ describe("the views menu", () => {
 
     menu = await openViews(el);
     expect(row(menu, "Show views as tabs").getAttribute("aria-checked")).toBe("true");
-    expect(row(menu, "Show views as tabs").querySelector(".blockr-dock-check")).not.toBeNull();
+    expect(shownIcon(row(menu, "Show views as tabs").querySelector(".blockr-dock-check"))).toEqual(Check);
     click(row(menu, "Show views as tabs"));
     await drawn();
     expect(core.store.board().options["blockr.dock"]?.view_tabs).toBe(false);
@@ -320,6 +335,14 @@ describe("the views menu in manage mode", () => {
       "New folder",
       "Done",
     ]);
+    // A row holds its grip, a folder's chevron and its cross, and the buttons
+    // that add start on a plus.
+    const safety = managed(menu, "Safety");
+    expect(shownIcon(safety.querySelector(".blockr-dock-views-grip"))).toEqual(GripVertical);
+    expect(shownIcon(safety.querySelector(".blockr-dock-views-fold"))).toEqual(ChevronDown);
+    expect(shownIcon(button(safety, "Remove Safety"))).toEqual(X);
+    expect(shownIcon(button(menu, "New view"))).toEqual(Plus);
+    expect(shownIcon(button(menu, "New folder"))).toEqual(Plus);
 
     click(button(menu, "Done"));
     await drawn();
@@ -547,6 +570,7 @@ describe("the line of tabs", () => {
     expect(chevron.className).toContain("blockr-dock-views-chevron");
     expect(chevron.textContent).toBe("");
     expect(chevron.getAttribute("aria-label")).toBe("Views");
+    expect(shownIcon(chevron)).toEqual(ChevronDown);
     expect(line?.querySelector(".blockr-dock-bar-rule")).toBeNull();
     expect(bar(el).dataset.tabs).toBe("");
     expect(el.querySelector<HTMLElement>(".blockr-dock")?.dataset.tabs).toBe("");
@@ -570,6 +594,7 @@ describe("the line of tabs", () => {
     const { el, core } = await startViews({ tabs: true });
     const safety = button(bar(el).querySelector(".blockr-dock-tabs") ?? el, "Safety");
     expect(safety.getAttribute("aria-haspopup")).toBe("menu");
+    expect(shownIcon(safety.querySelector(".blockr-dock-chevron"))).toEqual(ChevronDown);
 
     click(safety);
     await drawn();

@@ -9,6 +9,7 @@ import type { CoreApi, JsonBoard, PluginModule } from "@blockr/core";
 import { idText } from "@blockr/core/ids";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
 import { themeVariables } from "@blockr/ui/build";
+import { CirclePlus, Lock, Plus } from "@blockr/ui/icons";
 import { expectedErrors } from "@blockr/ui/stubs";
 import { themeLightSpaced } from "dockview-react";
 import { act } from "react";
@@ -16,7 +17,7 @@ import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { defaultState } from "../../state/index.ts";
 import type { DockState, Grid, Panel } from "../../state/index.ts";
 import * as dock from "./index.tsx";
-import { DOCK, click, drawn, hello, modules, offered, pressFocused, startDock, typeInto, waitFor } from "./testing.ts";
+import { DOCK, click, drawn, hello, modules, offered, pressFocused, shownIcon, startDock, typeInto, waitFor } from "./testing.ts";
 import { FADES_FOR, SHOWN_FOR } from "./toasts.tsx";
 // The fixture of a board that R writes for a dock app script is a file of the
 // R package, which R's suite checks too.
@@ -876,8 +877,9 @@ describe("the panel picker", () => {
     const buttons = [...el.querySelectorAll(".blockr-dock-add")];
     expect(buttons).toHaveLength(2);
     expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(["Add panel", "Add panel"]);
-    // The buttons are blockr.ui's, React Aria's.
+    // The buttons are blockr.ui's, React Aria's, and each shows a plus.
     expect(buttons.every((button) => button.hasAttribute("data-rac"))).toBe(true);
+    expect(buttons.map((button) => shownIcon(button))).toEqual([Plus, Plus]);
     expect(el.querySelector(".dv-groupview-edge .blockr-dock-add")).toBeNull();
     expect(picker()).toBeNull();
 
@@ -1078,6 +1080,7 @@ describe("an empty view", () => {
     await s.settled();
     const prompt = el.querySelector(".blockr-dock-empty");
     expect(prompt?.querySelector("p")?.textContent).toBe("Start by adding a panel");
+    expect(shownIcon(prompt)).toEqual(CirclePlus);
 
     click(prompt?.querySelector("button"));
     await drawn();
@@ -1095,6 +1098,7 @@ describe("an empty view", () => {
     const s = await startWithNotes(el, boardWith(dockStateWith(EMPTY_GRID)), true);
 
     expect(el.querySelector(".blockr-dock-empty p")?.textContent).toBe("This view is empty");
+    expect(shownIcon(el.querySelector(".blockr-dock-empty"))).toEqual(Lock);
     expect(el.querySelector(".blockr-dock-empty button")).toBeNull();
     expect(picker()).toBeNull();
     s.stop();
