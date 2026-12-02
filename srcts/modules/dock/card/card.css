@@ -6,8 +6,7 @@
  * pieces do (../index.css): the card is a card, and its menus and tooltips
  * are popovers.
  * Its paddings, margins and gaps, and the heights of its controls, are
- * multiples of --bk-spacing, as the dock's are, while its marks and its dots
- * keep their sizes in pixels (../index.css).
+ * multiples of --bk-spacing, as the dock's are (../index.css).
  * The block's menu is blockr.ui's, and the "+" menu is the dock's
  * (../menu.tsx), whose rules are the dock's (../index.css).
  */
@@ -38,7 +37,7 @@
   --blockr-card-focus-ring: 0 0 0 3px color-mix(in oklab, var(--bk-color-ring) 28%, transparent);
 }
 
-/* The header: one row of the mark, the name and the tools. */
+/* The header: one row of the block icon, the name and the tools. */
 .blockr-card-header {
   display: flex;
   align-items: center;
@@ -47,62 +46,13 @@
 }
 
 /*
- * A mark is blockr.ui's on main: a square in its category's colour, tinted
- * behind the icon, at 32px in the header and at 24px in a row of the "+"
- * menu, with corners that derive from --bk-radius.
- * Its icon is SVG markup sized in em, so the mark's font size sizes the icon,
- * in pixels, as the mark's own sizes are.
- * The colour of a category is core's, as --bc-color-category-input, which
- * core's stylesheet gives, the same in either mode, until the dock draws
- * core's mark
- * (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.7.2#the-defaults).
+ * Core draws the block icon and the status dot, in core's colours of the
+ * categories and in the theme variables that core maps the statuses onto
+ * (./header.tsx).
+ * The card places them: the frame holds the block icon, and the dot sits on
+ * the block icon's lower right corner, 2px out, as on the DAG's nodes.
  */
-.blockr-card-mark {
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: calc(var(--bk-radius) * 0.8);
-  font-size: 14px;
-  color: var(--bc-color-category-uncategorized);
-  background: color-mix(in oklab, currentColor 18%, transparent);
-}
-
-.blockr-card-mark[data-size="32"] {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--bk-radius);
-  font-size: 18px;
-}
-
-.blockr-card-mark svg {
-  width: 1em;
-  height: 1em;
-}
-
-.blockr-card-mark[data-category="input"] { color: var(--bc-color-category-input); }
-.blockr-card-mark[data-category="transform"] { color: var(--bc-color-category-transform); }
-.blockr-card-mark[data-category="structured"] { color: var(--bc-color-category-structured); }
-.blockr-card-mark[data-category="plot"] { color: var(--bc-color-category-plot); }
-.blockr-card-mark[data-category="table"] { color: var(--bc-color-category-table); }
-.blockr-card-mark[data-category="model"] { color: var(--bc-color-category-model); }
-.blockr-card-mark[data-category="output"] { color: var(--bc-color-category-output); }
-.blockr-card-mark[data-category="utility"] { color: var(--bc-color-category-utility); }
-
-/*
- * The mark in a card's header, which carries the status dot on its upper
- * right corner: an 8px dot with a 2px ring in the card's colour, as today's
- * card draws it.
- * The dot of a waiting or an unevaluated block is a ring of 1.5px inside the
- * dot, on the card.
- * The colour of a status is core's, as --bc-color-status-failed, which core's
- * stylesheet gives for each mode, until the dock draws core's status dot
- * (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.7.2#the-defaults).
- */
-.blockr-card-mark-frame {
+.blockr-card-block-icon-frame {
   position: relative;
   display: inline-flex;
   flex-shrink: 0;
@@ -110,26 +60,9 @@
 
 .blockr-card-dot {
   position: absolute;
-  top: -2px;
   right: -2px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: currentColor;
-  box-shadow: 0 0 0 2px var(--bk-color-card);
+  bottom: -2px;
 }
-
-.blockr-card-dot[data-ring] {
-  background-color: var(--bk-color-card);
-  box-shadow: inset 0 0 0 1.5px currentColor, 0 0 0 2px var(--bk-color-card);
-}
-
-.blockr-card-dot[data-status="stale"] { color: var(--bc-color-status-stale); }
-.blockr-card-dot[data-status="waiting"] { color: var(--bc-color-status-waiting); }
-.blockr-card-dot[data-status="invalid"] { color: var(--bc-color-status-invalid); }
-.blockr-card-dot[data-status="failed"] { color: var(--bc-color-status-failed); }
-.blockr-card-dot[data-status="ready"] { color: var(--bc-color-status-ready); }
-.blockr-card-dot[data-status="unevaluated"] { color: var(--bc-color-status-unevaluated); }
 
 .blockr-card-title {
   position: relative;
@@ -444,20 +377,14 @@
 }
 
 /*
- * A compact header is an eyebrow over the block's content: the mark at 20px
- * and the name in the extra small size of text, uppercase and muted, on one
- * line with an ellipsis, 6px above the content.
+ * A compact header is an eyebrow over the block's content: the block icon at
+ * 20px, which the header asks core for (./header.tsx), and the name in the
+ * extra small size of text, uppercase and muted, on one line with an
+ * ellipsis, 6px above the content.
  */
 .blockr-card[data-compact] .blockr-card-header {
   gap: calc(var(--bk-spacing) * 2);
   min-height: calc(var(--bk-spacing) * 6);
-}
-
-.blockr-card[data-compact] .blockr-card-header .blockr-card-mark {
-  width: 20px;
-  height: 20px;
-  border-radius: calc(var(--bk-radius) * 0.6);
-  font-size: 12px;
 }
 
 .blockr-card[data-compact] .blockr-card-name {
@@ -572,24 +499,4 @@
 
 .blockr-card-tooltip-line[data-muted] {
   color: var(--bk-color-muted-foreground);
-}
-
-/*
- * The neutral badge of a package: a capsule 20px high in the extra small
- * size of text, at weight 500, as blockr.ui draws a token.
- */
-.blockr-card-tooltip-badge {
-  display: inline-flex;
-  box-sizing: border-box;
-  align-items: center;
-  height: calc(var(--bk-spacing) * 5);
-  margin-left: calc(var(--bk-spacing) * 0.5);
-  padding: 0 calc(var(--bk-spacing) * 1.5);
-  border: 1px solid var(--bk-color-border);
-  border-radius: 999px;
-  background: var(--bk-color-muted);
-  color: var(--bk-color-muted-foreground);
-  font-size: var(--bk-text-xs);
-  font-weight: 500;
-  vertical-align: middle;
 }

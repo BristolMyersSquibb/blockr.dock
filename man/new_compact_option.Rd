@@ -14,10 +14,11 @@ A \code{board_option} object.
 }
 \description{
 A board option that switches every block header to its compact form: an
-eyebrow line over the block's content, with the block's mark as a small
-tinted square and the name in small capitals. Off by default, which keeps
-the regular header (a 32px mark and a 16px title that may wrap to two
-lines). It sits with the light/dark switch under "Theme options".
+eyebrow line over the block's content, with the block icon at 20px and the
+name in small capitals.
+Off by default, which keeps the regular header (a 32px block icon and a
+16px title that may wrap to two lines).
+It sits with the light/dark switch under "Theme options".
 }
 \details{
 A board that holds no value for it takes its default as it opens:

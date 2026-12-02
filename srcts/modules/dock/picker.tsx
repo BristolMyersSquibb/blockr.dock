@@ -39,7 +39,7 @@ import type { ReactElement, ReactNode } from "react";
 export interface PickerRow {
   readonly key: string;
   readonly label: string;
-  // What comes before the label, as the mark of a block's class.
+  // What comes before the label, as core's block icon of a block's class.
   readonly lead?: ReactNode;
   // Muted text after the label, as the name of a block's class.
   readonly detail?: string;

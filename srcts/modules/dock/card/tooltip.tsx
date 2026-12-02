@@ -1,11 +1,12 @@
-// The tooltip of the design system, which the card gives its mark, its name
-// and its tools
+// The tooltip of the design system, which the card gives its name and its
+// tools
 // (https://github.com/BristolMyersSquibb/blockr.ui/blob/e14e8310481e98b156871bf96669b41cb88c8435/vignettes/articles/design-system.Rmd#L1167-L1195).
+// Core's block icon and status dot in the card's header draw tooltips of their
+// own (./header.tsx).
 // Blockr.ui's script, which draws it today, is not on the page that core
 // serves, so the card draws it as blockr.ui's script does:
-// - It is a light card of one line or several, where a line may hold a
-//   neutral badge after its text, as the mark's package, or be muted, as the
-//   gesture after a name that is cut off.
+// - It is a light card of one line or several, where a line may be muted, as
+//   the gesture after a name that is cut off.
 // - It shows after the pointer rests 300ms, at once on keyboard focus, and at
 //   once within 400ms of another tooltip leaving, so that moving along a row
 //   of icons does not wait at each one.
@@ -29,7 +30,6 @@ import { tooltipSpot } from "../place.ts";
 
 export interface TipLine {
   readonly text: string;
-  readonly badge?: string;
   readonly muted?: boolean;
 }
 
@@ -193,12 +193,6 @@ function TooltipCard({ anchor, tip }: { anchor: HTMLElement; tip: Tip }): ReactE
       {lines.map((line, i) => (
         <div key={i} className="blockr-card-tooltip-line" data-muted={line.muted === true ? "" : undefined}>
           {line.text}
-          {line.badge === undefined ? null : (
-            <>
-              {" "}
-              <span className="blockr-card-tooltip-badge">{line.badge}</span>
-            </>
-          )}
         </div>
       ))}
     </div>

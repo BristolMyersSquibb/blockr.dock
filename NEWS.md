@@ -7,6 +7,17 @@
   an outline where it was filled, and short bars cross the lines of the
   sliders where round knobs sat.
 
+* A block's card draws core's block icon and status dot, in place of the
+  dock's copies of them (#675).
+  So the card draws them as core's cards and the DAG's nodes do.
+  The dot sits on the block icon's lower right corner.
+  Each names what it shows in a tooltip of blockr.ui, which shows after 1.5
+  seconds.
+  The block icon and the dot take the focus, so that the keyboard reaches
+  their tooltips too.
+  The rows of the "+" menu and of the panel picker draw core's block icon as
+  well.
+
 * The dock draws with blockr.ui's components and takes its look from
   blockr.ui's theme variables (#673).
   Its pickers, the block's menu, its buttons and the checkbox of its board
@@ -94,7 +105,7 @@
 
 * A block's card shows the block's status, the look of its output by status
   and the notifications about the block (#579).
-  The status dot on the block's mark shows each of the six statuses, and reads
+  The status dot on the block icon shows each of the six statuses, and reads
   failed while an error about the block's output holds, unless the block is
   stale.
   The output fades while the block is stale, takes no room while it failed,
@@ -104,9 +115,6 @@
   Errors show above the sections, and warnings and messages fold under the
   output behind their counts, as in blockr.dock 0.2.0.
   Each shows as text, without the ANSI escapes of cli's styling.
-  The dot and the mark take their colours from core's theme, as
-  `--bc-color-status-failed` and `--bc-color-category-input`, which a frontend
-  or a UI kit sets.
 
 * The options button on the bar opens the dock's options sidebar (#583).
   The sidebar lists the categories of the board options that the board holds

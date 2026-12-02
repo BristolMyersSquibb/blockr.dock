@@ -2,9 +2,10 @@
 // the active view does not show, and adds the panel that the user picks to
 // the view
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.2.4#a-plugins-panel).
-// It lists the board's blocks that the view does not show, each by the mark of
-// its class, its name and the name of its class, in the order of the board,
-// as the design system lists the blocks of a board in a menu.
+// It lists the board's blocks that the view does not show, each by core's
+// block icon of its class, its name and the name of its class, in the order of
+// the board, as the design system lists the blocks of a board in a menu.
+// The block icon names the class in no tooltip, since the row shows its name.
 // After them, under "Plugins", it lists the app's plugins with a `ui` that the
 // view does not show, by their names, in the order of the app's plugins.
 // Its search finds them by name, by the name of a block's class and by id, so
@@ -24,7 +25,8 @@
 // Where the board refuses the command, core tells the user why, as an error of
 // the code board_edit_failed.
 
-import type { BlockRegistry, Board, Json, PluginClassId } from "@blockr/core";
+import type { Board, CoreApi, Json, PluginClassId } from "@blockr/core";
+import { BlockIcon } from "@blockr/core/components";
 import { idText } from "@blockr/core/ids";
 import { useBoard } from "@blockr/core/react";
 import type { ButtonProps } from "@blockr/ui";
@@ -33,7 +35,6 @@ import type { ReactElement, ReactNode } from "react";
 import { activeView, dockState } from "../../commands/index.ts";
 import { places } from "../../state/index.ts";
 import type { Panel } from "../../state/index.ts";
-import { Mark } from "./card/index.ts";
 import { useDock } from "./context.ts";
 import { Picker } from "./picker.tsx";
 import type { PickerGroup } from "./picker.tsx";
@@ -103,17 +104,20 @@ export function usePickerButton(near: () => Panel | undefined): ButtonProps {
 // The groups of the panel picker on a board, where the dock draws the panels
 // of the plugins given: those that the active view does not show, none where
 // there is no active view.
+// The name of a block's class and core's block icon of the class come from
+// core's block registry.
 // A row's key names its block or its plugin, as "block:a", so that no block's
 // row shares its key with a plugin's, which names the plugin's class as core's
 // messages name an id, as "plugin:edit_board_plugin of blockr.core".
 function pickerGroups(
   board: Board,
-  registry: BlockRegistry,
+  core: Pick<CoreApi, "blockRegistry">,
   drawn: ReadonlyMap<PluginClassId, string>,
   pick: (panel: Panel) => void,
 ): PickerGroup[] {
   const view = activeView(board);
   if (view === undefined) return [];
+  const registry = core.blockRegistry();
   const blocks = Object.entries(board.blocks).flatMap(([block, held]) => {
     if (places(view.grid, { block })) return [];
     const entry = registry.get(held.registry_id);
@@ -121,7 +125,7 @@ function pickerGroups(
       {
         key: `block:${block}`,
         label: held.name,
-        lead: <Mark entry={entry} size={24} />,
+        lead: <BlockIcon core={core} registryId={held.registry_id} size={24} />,
         ...(entry === undefined ? {} : { detail: entry.name }),
         search: block,
         onPick: () => {
@@ -165,7 +169,7 @@ function PanelMenu({ picking, onClose }: { readonly picking: Picking; readonly o
         // Core tells the user why the board refused the command.
       });
     };
-    return pickerGroups(board, core.blockRegistry(), drawn, pick);
+    return pickerGroups(board, core, drawn, pick);
   }, [board, core, drawn, near]);
 
   return (
