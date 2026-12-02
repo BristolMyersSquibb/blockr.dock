@@ -6,10 +6,11 @@
 import type { BlockId, JsonBoard } from "@blockr/core";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
 import type { StubCoreOptions } from "@blockr/core/stubs";
+import { ChevronDown, Ellipsis, Eye, Lock, LockOpen, SlidersHorizontal, Trash } from "@blockr/ui/icons";
 import { act } from "react";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import type { DockState } from "../../../state/index.ts";
-import { DOCK, hello, modules, offered, pressOn, typeInto, waitFor } from "../testing.ts";
+import { DOCK, hello, modules, offered, pressOn, shownIcon, typeInto, waitFor } from "../testing.ts";
 import { matches } from "../picker.tsx";
 import { menuSpot, tooltipSpot } from "../place.ts";
 import { classGroups } from "./classes.tsx";
@@ -276,6 +277,8 @@ describe("a block's card", () => {
     const { core, el, settled } = await startCards();
 
     const card = cardOf(el, "Head");
+    expect(shownIcon(toolOf(card, "Controls"))).toEqual(SlidersHorizontal);
+    expect(shownIcon(toolOf(card, "Preview"))).toEqual(Eye);
     act(() => {
       toolOf(card, "Preview").click();
     });
@@ -349,12 +352,14 @@ describe("a block's card", () => {
 
     const card = cardOf(el, "Head");
     expect(toolOf(card, "Locked for readers").getAttribute("aria-pressed")).toBe("false");
+    expect(shownIcon(toolOf(card, "Locked for readers"))).toEqual(Lock);
     act(() => {
       toolOf(card, "Locked for readers").click();
     });
     await settled();
     expect(core.store.board().blocks.b?.locked).toBe(false);
     expect(toolOf(card, "Open to readers").getAttribute("aria-pressed")).toBe("true");
+    expect(shownIcon(toolOf(card, "Open to readers"))).toEqual(LockOpen);
 
     act(() => {
       toolOf(card, "Open to readers").click();
@@ -581,6 +586,7 @@ describe("the notifications on a block's card", () => {
     const fold = foldOf(head);
     expect(fold?.open).toBe(false);
     expect(fold?.querySelector("summary")?.textContent).toBe("1 warning, 2 messages");
+    expect(shownIcon(fold?.querySelector("summary .blockr-dock-chevron"))).toEqual(ChevronDown);
     expect(listed(fold)).toEqual([
       ["warning", "Dropped 2 rows."],
       ["message", "Reading iris."],
@@ -634,6 +640,7 @@ describe("a block's menu", () => {
     const button = toolOf(card, "More actions");
     // The button and the menu are blockr.ui's, React Aria's.
     expect(button.hasAttribute("data-rac")).toBe(true);
+    expect(shownIcon(button)).toEqual(Ellipsis);
     const menu = await pressMenu(card, settled);
     expect(el.contains(menu)).toBe(false);
     expect(items(menu)).toEqual(["Rename", "Append block", "Copy block ID", "Remove block"]);
@@ -643,7 +650,7 @@ describe("a block's menu", () => {
     const remove = itemOf(menu, "Remove block");
     expect(remove.closest('[role="group"]')).not.toBe(itemOf(menu, "Rename").closest('[role="group"]'));
     expect(remove.closest('[role="group"]')?.classList.contains("blockr-card-menu-divided")).toBe(true);
-    expect(remove.querySelector("svg")).not.toBeNull();
+    expect(shownIcon(remove)).toEqual(Trash);
     expect(button.getAttribute("aria-expanded")).toBe("true");
     // The block takes the focus, as on any press into its card.
     expect(core.focus.get()).toBe("b");

@@ -1,5 +1,12 @@
 # blockr.dock 0.2.1
 
+* The dock draws its icons with blockr.ui's `Icon`, from Lucide's icons that
+  `@blockr/ui/icons` offers, in place of SVG of its own (#674).
+  Each icon is Lucide's shape, drawn in the stroke of blockr.ui's icons.
+  So the padlock on the read-only pill and over a locked board's empty view is
+  an outline where it was filled, and short bars cross the lines of the
+  sliders where round knobs sat.
+
 * The dock draws with blockr.ui's components and takes its look from
   blockr.ui's theme variables (#673).
   Its pickers, the block's menu, its buttons and the checkbox of its board

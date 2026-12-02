@@ -5,7 +5,7 @@
 // The tests of the dock's frontend and of its cards start core through it.
 // It also gives the tests what a user does, the keys that a user presses, the
 // clicks and what the user types into a field, through blockr.ui's press()
-// and type().
+// and type(), and which icon an element shows.
 // Each runs inside React's act(), as the act environment asks that blockr.ui's
 // stubs turn on, so that React draws what it set off before the test reads
 // the page, and warns of no update outside act().
@@ -14,6 +14,7 @@ import type { Json, JsonBoard } from "@blockr/core";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
 import { press, type } from "@blockr/ui/stubs";
 import { act } from "react";
+import type { IconNode } from "../../icons/index.ts";
 import * as compactOption from "../compact-option/index.ts";
 import * as syncRailsOption from "../sync-rails-option/index.ts";
 import * as viewTabsOption from "../view-tabs-option/index.ts";
@@ -85,6 +86,22 @@ export async function waitFor<T>(check: () => T): Promise<T> {
       if (Date.now() > ends) throw error;
     }
   }
+}
+
+// The icon that the element shows: the shape of the first svg inside it, or
+// of the element itself where it is an svg, as each element of the svg with
+// its attributes, as an icon of @blockr/ui/icons holds its shape.
+// So a test compares it with the icon that the dock is to draw, as
+// `expect(shownIcon(button)).toEqual(Pin)`.
+// It throws where there is no element, or the element shows no icon.
+export function shownIcon(el: Element | null | undefined): IconNode {
+  if (el === null || el === undefined) throw new Error("No element to read an icon from.");
+  const svg = el.localName === "svg" ? el : el.querySelector("svg");
+  if (svg === null) throw new Error(`The element ${el.localName} shows no icon.`);
+  return [...svg.children].map((child) => [
+    child.localName,
+    Object.fromEntries([...child.attributes].map(({ name, value }) => [name, value])),
+  ]);
 }
 
 // The tests run on happy-dom, which has no Popover API, with which the dock

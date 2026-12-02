@@ -88,14 +88,14 @@
 
 import type { Board, CoreApi, Json, Option, OptionId } from "@blockr/core";
 import { useBoard } from "@blockr/core/react";
-import { Button } from "@blockr/ui";
+import { Button, Icon } from "@blockr/ui";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
+import { ChevronDown, Pin, X } from "../../icons/index.ts";
 import { sameJson } from "../../state/index.ts";
 import { withAttributes } from "./attributes.tsx";
 import { runEdit, useDock } from "./context.ts";
 import { FOCUSABLE, keepFocus } from "./focus.ts";
-import { Chevron, PinIcon, RemoveIcon } from "./icons.tsx";
 import { Mounted } from "./mounted.tsx";
 import type { Sidebar } from "./sidebar.ts";
 
@@ -164,7 +164,7 @@ export function OptionsSidebar({ sidebar }: { readonly sidebar: Sidebar }): Reac
             sidebar.pin(!pinned);
           }}
         >
-          <PinIcon />
+          <Icon icon={Pin} size={12} />
         </button>
         <Button
           variant="quiet"
@@ -175,7 +175,7 @@ export function OptionsSidebar({ sidebar }: { readonly sidebar: Sidebar }): Reac
             sidebar.set(false);
           }}
         >
-          <RemoveIcon />
+          <Icon icon={X} size={10} />
         </Button>
       </header>
       <div className="blockr-dock-sidebar-body">
@@ -265,7 +265,9 @@ function Category({ category, ids, expanded, changed, sidebar }: CategoryProps):
       <summary className="blockr-dock-sidebar-summary">
         <span className="blockr-dock-sidebar-summary-name">{category}</span>
         <Count n={ids.length} />
-        <Chevron />
+        <span className="blockr-dock-chevron">
+          <Icon icon={ChevronDown} size={12} />
+        </span>
       </summary>
       {expanded || folding ? (
         <div className="blockr-dock-sidebar-options">
