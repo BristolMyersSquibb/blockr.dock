@@ -11,14 +11,14 @@
 import type { CoreApi, Json, LogLine, PluginClass, StorageControl } from "@blockr/core";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
 import { ChevronDown, ChevronRight, Lock, TriangleExclamationPoint } from "@blockr/ui/icons";
-import { expectedErrors } from "@blockr/ui/stubs";
+import { expectedErrors, shownIcon } from "@blockr/ui/stubs";
 import { act } from "react";
 import { beforeAll, describe, expect, onTestFinished, test } from "vitest";
 import * as compactOption from "../compact-option/index.ts";
 import * as syncRailsOption from "../sync-rails-option/index.ts";
 import * as viewTabsOption from "../view-tabs-option/index.ts";
 import * as dock from "./index.tsx";
-import { click, drawn, modules, pressOn, shownIcon, typeInto } from "./testing.ts";
+import { click, drawn, modules, pressOn, typeInto } from "./testing.ts";
 
 // The classes of the dock, of core's basic frontend, which the dock takes the
 // place of, of core's storage plugin and of the test's, by their Ids.
