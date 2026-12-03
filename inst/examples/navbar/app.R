@@ -9,21 +9,20 @@ serve(
     plugins = list(new_dock_plugin(views = list(Page = dock_view("a")))),
     id = "my_board"
   ),
-  navbar = custom_navbar(
-    c(
+  navbar = c(
+    default_navbar(),
+    navbar_link(
+      "docs",
+      "Documentation",
+      "https://bristolmyerssquibb.github.io/blockr.dock/"
+    ),
+    navbar_menu(
+      "help",
+      "Help",
       navbar_link(
-        "docs",
-        "Documentation",
-        "https://bristolmyerssquibb.github.io/blockr.dock/"
-      ),
-      navbar_menu(
-        "help",
-        "Help",
-        navbar_link(
-          "issues",
-          "Report an issue",
-          "https://github.com/BristolMyersSquibb/blockr.dock/issues/new"
-        )
+        "issues",
+        "Report an issue",
+        "https://github.com/BristolMyersSquibb/blockr.dock/issues/new"
       )
     )
   )

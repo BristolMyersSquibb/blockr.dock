@@ -45,11 +45,11 @@
 #' Ids are unique among the items of the bar, and among the items of each
 #' menu.
 #'
-#' The function `custom_navbar()` starts from the default bar.
-#' It leaves out each item whose id is in `drop`.
-#' Then it appends `items`.
-#' An item of `items` with the id of a default item replaces that default
-#' item, at the end of the bar.
+#' A script builds its bar from `default_navbar()`.
+#' It appends items of its own with `c()`, as the examples below append a
+#' menu.
+#' It keeps only some of the dock's own parts with `[`, as in
+#' `default_navbar()[c("logo", "views")]`.
 #'
 #' Each item is a list of its `kind`, its `id` and the fields of its kind.
 #' R writes it as a JSON object for the client.
@@ -68,9 +68,6 @@
 #'   The dock refuses them.
 #' @param module The id of a module within the package that offers it
 #' @param package For `navbar_item()`, the package that offers the module
-#' @param items The items to append: an item, a `navbar_items` collection or
-#'   a list of items
-#' @param drop The ids of default items to leave out
 #' @param x An object.
 #'   For `frontend_args()`, the dock plugin, from [new_dock_plugin()].
 #' @param navbar The items of the bar: an item, a `navbar_items` collection or
@@ -85,7 +82,7 @@
 #'   navbar_link("issues", "Report an issue", issues)
 #' )
 #'
-#' items <- custom_navbar(help, drop = "name")
+#' items <- c(default_navbar(), help)
 #' names(items)
 #' names(items[c("help", "options")])
 #'
@@ -95,8 +92,8 @@
 #'
 #' @return The functions `navbar_link()`, `navbar_menu()`, `navbar_storage()`
 #' and `navbar_item()` return a `navbar_item` object.
-#' The functions `default_navbar()` and `custom_navbar()` return a
-#' `navbar_items` collection, as do `c()` and `[` on items.
+#' The function `default_navbar()` returns a `navbar_items` collection, as do
+#' `c()` and `[` on items.
 #' The checks `is_navbar_item()` and `is_navbar_items()` return a boolean.
 #' The dock's method of `frontend_args()` returns a list with the items in
 #' `navbar`, each as a list of its fields.
@@ -420,33 +417,6 @@ navbar_item_pos <- function(x, ids) {
 #' @export
 default_navbar <- function() {
   new_navbar_items(lapply(navbar_parts, navbar_part))
-}
-
-#' @rdname navbar
-#' @export
-custom_navbar <- function(items = list(), drop = character()) {
-
-  items <- as_navbar_items(items)
-  default <- default_navbar()
-
-  if (!is.character(drop) || anyNA(drop)) {
-    blockr_abort(
-      "Expecting `drop` to give the ids of default navbar items as strings.",
-      class = "navbar_items_subset_invalid"
-    )
-  }
-
-  unknown <- dQuote(setdiff(drop, names(default)), FALSE)
-
-  if (length(unknown)) {
-    blockr_abort(
-      "In `drop`, {unknown} {?names no default navbar item/name no default ",
-      "navbar items}. The default items are {dQuote(names(default), FALSE)}.",
-      class = "navbar_items_subset_invalid"
-    )
-  }
-
-  c(default[setdiff(names(default), c(drop, names(items)))], items)
 }
 
 #' @rdname navbar

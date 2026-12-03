@@ -410,8 +410,9 @@
   `navbar_item()`, by the module's id and the package that offers it.
   The argument `navbar` takes the items themselves.
   In blockr.dock 0.2.0, it took a function of the board and its plugins.
-  The function `custom_navbar()` starts from the default items.
-  It leaves out those whose ids are in `drop`, then appends its `items`.
+  So the function `custom_navbar()` goes (#703).
+  A script builds its bar from `default_navbar()`: `c()` appends items of
+  its own, and `[` picks the dock's own parts by id.
 
 * The client defines the dock's board options, `compact`, `view_tabs` and
   `sync_rails`, each in a module of its own, with a checkbox as its UI (#571).

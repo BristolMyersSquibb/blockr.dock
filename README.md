@@ -105,16 +105,17 @@ how an app script writes views, folders and grids.
 
 ## The navbar
 
-An app script gives the items of the navbar to `serve()` in `navbar`.
-The function `custom_navbar()` starts from the default bar, as here,
-where it adds a menu of links:
+An app script gives the items of the navbar to `serve()` in `navbar`. It
+builds them from the default bar, `default_navbar()`. It appends items
+of its own with `c()`, as here, where it adds a menu of links:
 
 ``` r
 issues <- "https://github.com/BristolMyersSquibb/blockr/issues"
 
 serve(
   board,
-  navbar = custom_navbar(
+  navbar = c(
+    default_navbar(),
     navbar_menu(
       "help",
       "Help",
@@ -124,8 +125,10 @@ serve(
 )
 ```
 
-The help page `?default_navbar` lists the parts of the default bar and
-every kind of item.
+It keeps only some of the dock’s own parts with `[`, as
+`default_navbar()[c("logo", "views", "options")]` does. The help page
+`?default_navbar` lists the parts of the default bar and every kind of
+item.
 
 ## A locked board
 

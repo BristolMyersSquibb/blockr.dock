@@ -188,7 +188,7 @@ test_that("default_navbar() gives the dock's own parts in order", {
   expect_identical(unique(chr_xtr(items, "kind")), "part")
 })
 
-test_that("custom_navbar() drops what drop names and appends items", {
+test_that("c() appends items to default_navbar()", {
 
   help <- navbar_menu(
     "help",
@@ -196,38 +196,56 @@ test_that("custom_navbar() drops what drop names and appends items", {
     navbar_link("issues", "Report an issue", "https://example.org")
   )
 
-  expect_identical(custom_navbar(), default_navbar())
-  expect_identical(names(custom_navbar(help)), c(dock_parts, "help"))
+  items <- c(default_navbar(), help, navbar_storage("avatar"))
 
-  expect_identical(
-    names(custom_navbar(c(help, navbar_storage("avatar")), drop = "name")),
-    c(setdiff(dock_parts, "name"), "help", "avatar")
-  )
-  expect_identical(
-    names(custom_navbar(drop = c("undo_redo", "name"))),
-    setdiff(dock_parts, c("name", "undo_redo"))
-  )
+  expect_true(is_navbar_items(items))
+  expect_identical(names(items), c(dock_parts, "help", "avatar"))
+  expect_identical(items[dock_parts], default_navbar())
+  expect_identical(items[["help"]], help)
+})
 
-  # An item with a default's id takes its place at the end
-  expect_identical(
-    names(custom_navbar(navbar_link("views", "Views", "https://example.org"))),
-    c(setdiff(dock_parts, "views"), "views")
-  )
+test_that("[ picks the parts of default_navbar() by id, in the order given", {
+
+  ids <- c("options", "logo", "storage", "views")
+  items <- default_navbar()[ids]
+
+  expect_true(is_navbar_items(items))
+  expect_identical(names(items), ids)
+  expect_identical(unique(chr_xtr(items, "kind")), "part")
 
   expect_error(
-    custom_navbar(drop = "nmae"),
-    "In `drop`, \"nmae\" names no default navbar item.",
+    default_navbar()[c("logo", "nmae")],
+    "Unknown navbar item \"nmae\".",
     fixed = TRUE,
     class = "navbar_items_subset_invalid"
   )
+})
+
+test_that("two items with one id fail, naming the id", {
+
+  views <- navbar_link("views", "Views", "https://example.org")
+
   expect_error(
-    custom_navbar(drop = c("nmae", "lgo")),
-    "In `drop`, \"nmae\" and \"lgo\" name no default navbar items.",
+    c(default_navbar(), views),
+    "More than one navbar item has the id \"views\".",
     fixed = TRUE,
-    class = "navbar_items_subset_invalid"
+    class = "navbar_items_ids_invalid"
   )
-  expect_error(custom_navbar(drop = 2), class = "navbar_items_subset_invalid")
-  expect_error(custom_navbar("help"), class = "navbar_items_coercion_invalid")
+  expect_error(
+    c(default_navbar(), default_navbar()["name"]),
+    "More than one navbar item has the id \"name\".",
+    fixed = TRUE,
+    class = "navbar_items_ids_invalid"
+  )
+
+  # An item takes the place of a part of the same id once [ leaves the part
+  # out
+  keep <- setdiff(dock_parts, "views")
+
+  expect_identical(
+    names(c(default_navbar()[keep], views)),
+    c(keep, "views")
+  )
 })
 
 test_that("the dock's frontend_args() returns the items of the bar", {
@@ -247,12 +265,12 @@ test_that("the dock's frontend_args() returns the items of the bar", {
     navbar_menu("more", "More")
   )
 
-  args <- frontend_args(dock, navbar = custom_navbar(help, drop = "name"))
+  args <- frontend_args(dock, navbar = c(default_navbar(), help))
 
   expect_named(args, "navbar")
-  expect_length(args[["navbar"]], length(dock_parts))
+  expect_length(args[["navbar"]], length(dock_parts) + 1L)
   expect_identical(
-    args[["navbar"]][[length(dock_parts)]],
+    args[["navbar"]][[length(dock_parts) + 1L]],
     list(
       kind = "menu",
       id = "help",
@@ -356,7 +374,10 @@ test_that("serve() hands navbar to the dock's frontend_args()", {
 
   expect_s3_class(serve(board), "shiny.appobj")
   expect_s3_class(
-    serve(board, navbar = custom_navbar(drop = "name")),
+    serve(
+      board,
+      navbar = default_navbar()[c("logo", "storage", "spacer", "views")]
+    ),
     "shiny.appobj"
   )
 
