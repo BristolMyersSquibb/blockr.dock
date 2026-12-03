@@ -1,8 +1,7 @@
-// The dock's pickers, which pick from a list that the user searches: the panel
-// picker, which adds a panel to the active view (./panel-picker.tsx), and the
-// "+" menu of a block's card, which appends a block of the class that the user
-// picks (./card/header.tsx, ./card/classes.tsx).
-// Each draws with blockr.ui's components, as Picker below
+// The dock's picker, which picks from a list that the user searches.
+// The panel picker is one, which adds a panel to the active view
+// (./panel-picker.tsx).
+// A picker draws with blockr.ui's components, as Picker below
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.7.3):
 // - The Popover of blockr.ui holds it.
 //   React Aria draws the popover in a portal at the end of the page's body,
@@ -43,8 +42,6 @@ export interface PickerRow {
   readonly lead?: ReactNode;
   // Muted text after the label, as the name of a block's class.
   readonly detail?: string;
-  // A neutral badge at the row's end, as the package of a block class.
-  readonly badge?: string;
   // Text by which the search finds the row besides its label and its detail,
   // as an id.
   readonly search?: string;
@@ -142,10 +139,10 @@ export function Picker({ button, align, label, caption, search, groups, note, on
   );
 }
 
-// A row of the picker, which assistive technology names by its label, its
-// detail and its badge.
+// A row of the picker, which assistive technology names by its label and its
+// detail.
 function Row({ row }: { readonly row: PickerRow }): ReactElement {
-  const named = [row.label, row.detail, row.badge].filter((part) => part !== undefined);
+  const named = [row.label, row.detail].filter((part) => part !== undefined);
   return (
     <MenuItem id={row.key} textValue={row.label} aria-label={named.join(", ")} className="blockr-dock-picker-row">
       <span className="blockr-dock-picker-name">
@@ -157,7 +154,6 @@ function Row({ row }: { readonly row: PickerRow }): ReactElement {
         <span className="blockr-dock-picker-label">{row.label}</span>
         {row.detail === undefined ? null : <span className="blockr-dock-picker-detail">{row.detail}</span>}
       </span>
-      {row.badge === undefined ? null : <span className="blockr-dock-picker-badge">{row.badge}</span>}
     </MenuItem>
   );
 }

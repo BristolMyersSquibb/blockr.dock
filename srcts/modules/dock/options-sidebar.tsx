@@ -2,6 +2,16 @@
 // (./navbar.tsx), and which shows each board option that the board holds under
 // its category
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.2.4#settings).
+// It is also the dock's place for advanced actions (./advanced.ts), and shows
+// one thing at a time (./sidebar.ts): the board options, titled "Board
+// options", or an advanced action, titled with its board action's label.
+// For an advanced action, the body holds the element in which core renders it,
+// through the mount() that core handed the place, once React has finished
+// drawing the element (./mounted.tsx).
+// Where core renders nothing on the advanced action's target, as once the
+// board no longer holds the target, the body says that it has nothing to show.
+// As an advanced action opens, the focus moves into the sidebar, as it does as
+// the sidebar opens.
 // The board holds every board option that something on the page requires, its
 // default included where nobody set one, so the sidebar shows those of the
 // dock plugin's class, of every other plugin class that runs, of the renderers
@@ -47,6 +57,14 @@
 // As the sidebar opens, its first category takes the focus. Once the sidebar
 // closes, the focus goes back to where it was as the sidebar opened, such as
 // the options button, unless the user has moved it out of the sidebar.
+// While the sidebar is open, the focus moves in the same way as the sidebar
+// comes to show something else: the board options in place of an advanced
+// action, or an advanced action in place of what it showed.
+// Once the sidebar closes, the focus goes back to where it was as the sidebar
+// came to show what it shows last, such as the "…" button of the card whose
+// menu opened the advanced action.
+// The sidebar itself takes the focus as an advanced action opens, since core
+// renders the advanced action only after that.
 //
 // The sidebar carries over today's, at 655e323 (R/sidebar-server.R, with
 // inst/assets/js/sidebar-server.js and options-sidebar.js):
@@ -118,7 +136,7 @@ import { runEdit, useDock } from "./context.ts";
 import { useFold } from "./fold.ts";
 import { FOCUSABLE, keepFocus } from "./focus.ts";
 import { Mounted } from "./mounted.tsx";
-import type { Sidebar } from "./sidebar.ts";
+import type { ShownAdvanced, Sidebar } from "./sidebar.ts";
 
 // The sidebar's title, as today's.
 const TITLE = "Board options";
@@ -153,11 +171,14 @@ function heldValue(board: Board, id: OptionId): Json | undefined {
 export function OptionsSidebar({ sidebar }: { readonly sidebar: Sidebar }): ReactElement {
   const { core } = useDock();
   const board = useBoard(core);
-  const { open, pinned, expanded } = useSyncExternalStore(sidebar.subscribe, sidebar.state);
+  const { open, pinned, expanded, advanced } = useSyncExternalStore(sidebar.subscribe, sidebar.state);
   const grouped = categories(board, core.options.registered());
   const defaults = useDefaults(core, [...grouped.values()].flat());
   const ref = useRef<HTMLDivElement>(null);
   const title = `${sidebar.id}-title`;
+  // What the sidebar shows, which the focus follows: nothing while it is
+  // closed, the board options, or the opening of an advanced action.
+  const shows = !open ? null : advanced === null ? "options" : advanced.key;
 
   // The default of each board option whose value on the board differs from
   // it, by the board option's id.
@@ -167,7 +188,7 @@ export function OptionsSidebar({ sidebar }: { readonly sidebar: Sidebar }): Reac
     if (held !== undefined && !sameJson(held, value)) changed.set(id, value);
   }
 
-  useFocus(ref, open);
+  useFocus(ref, shows);
   useKeys(ref, sidebar);
   usePressOutside(ref, sidebar, open && !pinned);
 
@@ -184,9 +205,9 @@ export function OptionsSidebar({ sidebar }: { readonly sidebar: Sidebar }): Reac
     >
       <header className="blockr-dock-sidebar-header">
         <h2 id={title} className="blockr-dock-sidebar-title">
-          {TITLE}
+          {advanced === null ? TITLE : advanced.title}
         </h2>
-        {grouped.size === 0 ? null : <ExpandAll categories={[...grouped.keys()]} expanded={expanded} sidebar={sidebar} />}
+        {advanced !== null || grouped.size === 0 ? null : <ExpandAll categories={[...grouped.keys()]} expanded={expanded} sidebar={sidebar} />}
         <TooltipTrigger>
           <ToggleButton
             className="blockr-dock-sidebar-button blockr-dock-sidebar-pin"
@@ -215,7 +236,9 @@ export function OptionsSidebar({ sidebar }: { readonly sidebar: Sidebar }): Reac
         </TooltipTrigger>
       </header>
       <div className="blockr-dock-sidebar-body">
-        {grouped.size === 0 ? (
+        {advanced !== null ? (
+          <AdvancedAction key={advanced.key} advanced={advanced} />
+        ) : grouped.size === 0 ? (
           <p className="blockr-dock-sidebar-note">The board holds no board options.</p>
         ) : (
           <DisclosureGroup
@@ -260,6 +283,16 @@ function ExpandAll({
       {all ? "Collapse all" : "Expand all"}
     </Button>
   );
+}
+
+// The advanced action that the sidebar shows: the element in which core
+// renders it, which stays as a pinned sidebar mounts the advanced action
+// again, or the note that the sidebar has nothing to show, where core renders
+// nothing on its target.
+function AdvancedAction({ advanced }: { readonly advanced: ShownAdvanced }): ReactElement {
+  const { mount } = advanced;
+  if (mount === null) return <p className="blockr-dock-sidebar-note">Nothing to show here.</p>;
+  return <Mounted mount={mount} deferred className="blockr-dock-sidebar-advanced" />;
 }
 
 interface CategoryProps {
@@ -368,19 +401,23 @@ function useDefaults(core: CoreApi, ids: readonly OptionId[]): ReadonlyMap<Optio
   return resolved;
 }
 
-// Gives the sidebar's first category the focus as the sidebar opens, and the
-// focus back to where it was as the sidebar closes, as the comment at the top
-// of this file says.
-function useFocus(ref: { readonly current: HTMLElement | null }, open: boolean): void {
-  // Where the focus was as the sidebar opened.
+// Gives the sidebar's first category the focus as the sidebar opens, or the
+// sidebar itself where its body holds nothing that takes the focus yet.
+// It does the same as the sidebar comes to show something else, which
+// `shows` names, or which is null while the sidebar is closed.
+// It gives the focus back to where it was as the sidebar closes, as the
+// comment at the top of this file says.
+function useFocus(ref: { readonly current: HTMLElement | null }, shows: string | number | null): void {
+  // Where the focus was as the sidebar came to show what it shows.
   const before = useRef<Element | null>(null);
 
   useLayoutEffect(() => {
     const root = ref.current;
     if (root === null) return;
     const doc = root.ownerDocument;
-    if (open) {
-      before.current = doc.activeElement;
+    if (shows !== null) {
+      const active = doc.activeElement;
+      if (active === null || !root.contains(active)) before.current = active;
       const first = root.querySelector(".blockr-dock-sidebar-body")?.querySelector<HTMLElement>(FOCUSABLE);
       (first ?? root).focus();
       return;
@@ -392,7 +429,7 @@ function useFocus(ref: { readonly current: HTMLElement | null }, open: boolean):
     const active = doc.activeElement;
     const held = active === null || active === doc.body || root.contains(active);
     if (held && back instanceof HTMLElement && back.isConnected) back.focus();
-  }, [ref, open]);
+  }, [ref, shows]);
 }
 
 // Hears Escape, and Tab and Shift+Tab, in the sidebar.

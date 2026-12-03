@@ -3,18 +3,16 @@
 // classes that ../testing.ts gives: the UI of the rbind block draws nothing,
 // as core's does, and that of every other class draws a line.
 
-import type { BlockId, JsonBoard, RegistryEntry } from "@blockr/core";
+import type { BlockId, JsonBoard } from "@blockr/core";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
-import type { StubCoreOptions } from "@blockr/core/stubs";
-import { ChevronRight, Ellipsis, Eye, Lock, LockOpen, SlidersHorizontal, Trash } from "@blockr/ui/icons";
+import type { StubCoreOptions, StubMenu } from "@blockr/core/stubs";
+import { ChevronRight, Ellipsis, Eye, Lock, LockOpen, SlidersHorizontal } from "@blockr/ui/icons";
 import { pointTo, shownIcon, tipOnFocus } from "@blockr/ui/stubs";
 import { act } from "react";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import type { DockState } from "../../../state/index.ts";
 import { click, DOCK, hello, modules, offered, pressOn, TIP_SHOWS, typeInto, waitFor } from "../testing.ts";
-import { matches } from "../picker.tsx";
 import { menuSpot } from "../place.ts";
-import { classGroups } from "./classes.tsx";
 
 // The dock's state with one view, which shows Iris (a), Head (b), in front of
 // Merge (c), and Bind (e) side by side, with the Edit board plugin on the
@@ -98,6 +96,9 @@ async function startCards(board: JsonBoard = boardWith(shown), lock = false, pla
   return { ...s, el };
 }
 
+// What startCards() resolves with.
+type Started = Awaited<ReturnType<typeof startCards>>;
+
 // The card of the block of the name given.
 function cardOf(el: HTMLElement, name: string): HTMLElement {
   const card = el.querySelector<HTMLElement>(`.blockr-card[aria-label="${name}"]`);
@@ -133,72 +134,6 @@ function bodyOf(card: HTMLElement, name: string): HTMLElement | null {
   return sectionOf(card, name)?.querySelector<HTMLElement>(".blockr-card-section-body") ?? null;
 }
 
-// The block's menu that is open, which React Aria draws in a portal at the end
-// of the page's body.
-function blockMenu(): HTMLElement | null {
-  return document.querySelector<HTMLElement>('[role="menu"][aria-label="More actions"]');
-}
-
-// The "+" menu that is open, one of the dock's pickers, which blockr.ui draws
-// in a portal at the end of the page's body.
-function plusMenu(): HTMLElement | null {
-  return document.querySelector<HTMLElement>(".blockr-dock-picker");
-}
-
-function rows(menu: HTMLElement): string[] {
-  return [...menu.querySelectorAll(".blockr-dock-picker-label")].map((label) => label.textContent);
-}
-
-// Waits for the search of the "+" menu to take the focus, which React Aria
-// moves a frame after a click without a pointer, as click() makes.
-async function focusedSearch(menu: HTMLElement): Promise<HTMLInputElement> {
-  return await waitFor(() => {
-    const search = menu.querySelector("input");
-    if (search === null || document.activeElement !== search) throw new Error("The search of the + menu has not taken the focus.");
-    return search;
-  });
-}
-
-// What names the element to assistive technology through the attribute given,
-// as aria-labelledby or aria-describedby, or else its text.
-function named(el: Element, attribute: string): string {
-  const ids = (el.getAttribute(attribute) ?? "").split(" ").filter((id) => id !== "");
-  if (ids.length === 0) return el.textContent.trim();
-  return ids.map((id) => el.ownerDocument.getElementById(id)?.textContent.trim() ?? "").join(" ");
-}
-
-// The items of the block's menu, by their labels, in order.
-function items(menu: HTMLElement): string[] {
-  return [...menu.querySelectorAll('[role="menuitem"]')].map((item) => named(item, "aria-labelledby"));
-}
-
-function itemOf(menu: HTMLElement, label: string): HTMLElement {
-  const item = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((each) => named(each, "aria-labelledby") === label);
-  if (item === undefined) throw new Error(`The menu has no item ${label}.`);
-  return item;
-}
-
-// Opens the block's menu of the card as the pointer does, which React Aria
-// opens as the pointer goes down on the button.
-async function pressMenu(card: HTMLElement, settled: () => Promise<void>): Promise<HTMLElement> {
-  const button = toolOf(card, "More actions");
-  mouse(button, "pointerdown");
-  mouse(button, "pointerup");
-  clickOn(button);
-  await settled();
-  const menu = blockMenu();
-  if (menu === null) throw new Error("No menu opened.");
-  return menu;
-}
-
-function rowOf(menu: HTMLElement, label: string): HTMLElement {
-  const row = [...menu.querySelectorAll<HTMLElement>(".blockr-dock-picker-row")].find(
-    (each) => each.querySelector(".blockr-dock-picker-label")?.textContent === label,
-  );
-  if (row === undefined) throw new Error(`The menu has no row ${label}.`);
-  return row;
-}
-
 const pointer = (target: Element, type: string) => {
   act(() => {
     target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: "mouse" }));
@@ -222,6 +157,31 @@ const clickOn = (target: Element) => {
     target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
   });
 };
+
+// Opens the block's menu of the card through its "…" button, as a press of
+// the mouse does, and returns the menu of board actions that core opened,
+// which the CoreApi for tests runs, drawing nothing.
+async function pressMenu(started: Started, card: HTMLElement): Promise<StubMenu> {
+  const button = toolOf(card, "More actions");
+  mouse(button, "pointerdown");
+  mouse(button, "pointerup");
+  clickOn(button);
+  await started.settled();
+  const menu = started.menu();
+  if (menu === undefined) throw new Error("No menu opened.");
+  return menu;
+}
+
+// The labels of the rows that the menu shows.
+const labels = (menu: StubMenu): string[] => menu.level()?.rows.map((row) => row.label) ?? [];
+
+// Does what the user does in a menu of board actions, and lets what it set
+// off run, such as the batch of a row.
+async function inMenu(fn: () => Promise<void> | void): Promise<void> {
+  await act(async () => {
+    await fn();
+  });
+}
 
 const visibleOf = (core: { store: { board(): { plugins: Readonly<Record<string, Readonly<Record<string, unknown>>>> } } }) =>
   (core.store.board().plugins[DOCK.package]?.[DOCK.id] as DockState).visible;
@@ -663,159 +623,68 @@ describe("the notifications on a block's card", () => {
 });
 
 describe("a block's menu", () => {
-  test("opens on a press, at the end of the page's body, with Rename, Append block, Copy block ID and, after a divider, Remove block", async () => {
-    const { core, el, settled } = await startCards();
+  test("is core's menu of board actions on the block, which the … button opens at itself on a press", async () => {
+    const started = await startCards();
+    const { core, el } = started;
+    const opening = vi.spyOn(core.boardActions, "menu");
 
     const card = cardOf(el, "Head");
     const button = toolOf(card, "More actions");
-    // The button and the menu are blockr.ui's, React Aria's.
+    // The button is blockr.ui's, React Aria's, and says that it opens a menu.
     expect(button.hasAttribute("data-rac")).toBe(true);
+    expect(button.getAttribute("aria-haspopup")).toBe("menu");
     expect(shownIcon(button)).toEqual(Ellipsis);
-    const menu = await pressMenu(card, settled);
-    expect(el.contains(menu)).toBe(false);
-    expect(items(menu)).toEqual(["Rename", "Append block", "Copy block ID", "Remove block"]);
-    const copy = itemOf(menu, "Copy block ID");
-    expect(copy.querySelector(".blockr-card-menu-meta")?.textContent).toBe("b");
-    expect(named(copy, "aria-describedby")).toBe("b");
-    const remove = itemOf(menu, "Remove block");
-    expect(remove.closest('[role="group"]')).not.toBe(itemOf(menu, "Rename").closest('[role="group"]'));
-    expect(remove.closest('[role="group"]')?.classList.contains("blockr-card-menu-divided")).toBe(true);
-    expect(shownIcon(remove)).toEqual(Trash);
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-    // The block takes the focus, as on any press into its card.
-    expect(core.focus.get()).toBe("b");
+    const menu = await pressMenu(started, card);
+    expect(opening).toHaveBeenCalledWith({ block: "b" }, { el: button, anchor: button.getBoundingClientRect() });
+    // The menu offers every board action on the block, as every menu of the
+    // block does, the four that the dock's own menu held among them.
+    expect(labels(menu)).toEqual(core.boardActions.on({ block: "b" }).map((action) => action.label));
+    expect(labels(menu)).toEqual(expect.arrayContaining(["Rename", "Append block", "Copy block ID", "Remove block"]));
 
-    pressOn(document.activeElement ?? menu, "Escape");
-    await settled();
-    expect(blockMenu()).toBeNull();
-    expect(button.getAttribute("aria-expanded")).toBe("false");
+    menu.escape();
+    expect(menu.closed()).toBe(true);
   });
 
-  test("opens on ArrowDown while the button has the keyboard's focus, and picks an item on Enter", async () => {
-    const { el, settled } = await startCards();
+  test("opens on ArrowDown while the … button has the keyboard's focus", async () => {
+    const started = await startCards();
 
-    const card = cardOf(el, "Head");
-    const button = toolOf(card, "More actions");
+    const button = toolOf(cardOf(started.el, "Head"), "More actions");
     act(() => {
       button.focus();
     });
-    pressOn(button, "ArrowDown");
-    await settled();
-    const menu = blockMenu();
-    if (menu === null) throw new Error("No menu opened.");
-
-    const rename = itemOf(menu, "Rename");
-    pressOn(rename, "Enter");
-    act(() => {
-      rename.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true, cancelable: true }));
-    });
-    await settled();
-    expect(blockMenu()).toBeNull();
-    expect(document.activeElement).toBe(card.querySelector(".blockr-card-name-field"));
+    expect(pressOn(button, "ArrowDown")).toBe(true);
+    await started.settled();
+    expect(started.menu()).toBeDefined();
   });
 
-  test("turns the name into a field on Rename, which takes the focus once the menu has closed", async () => {
-    const { el, settled } = await startCards();
+  test("renames the block with Rename, whose field core draws in the menu, as one undo step", async () => {
+    const started = await startCards();
+    const { core, el } = started;
 
-    const card = cardOf(el, "Head");
-    const menu = await pressMenu(card, settled);
+    const menu = await pressMenu(started, cardOf(el, "Head"));
+    await inMenu(() => menu.pick("Rename"));
+    menu.type("First rows", "Name");
+    await inMenu(() => menu.pick("Name"));
+    await started.settled();
+    expect(core.store.board().blocks.b?.name).toBe("First rows");
+    expect(cardOf(el, "First rows").querySelector(".blockr-card-name")?.textContent).toBe("First rows");
+
     act(() => {
-      itemOf(menu, "Rename").click();
+      core.store.undo();
     });
-    await settled();
-    expect(blockMenu()).toBeNull();
-    const field = card.querySelector<HTMLInputElement>(".blockr-card-name-field");
-    expect(document.activeElement).toBe(field);
-    expect([field?.selectionStart, field?.selectionEnd]).toEqual([0, "Head".length]);
+    expect(core.store.board().blocks.b?.name).toBe("Head");
   });
 
-  test("closes on a press elsewhere", async () => {
-    const { el, settled } = await startCards();
-
-    await pressMenu(cardOf(el, "Head"), settled);
-    mouse(cardOf(el, "Iris"), "pointerdown");
-    clickOn(cardOf(el, "Iris"));
-    await settled();
-    expect(blockMenu()).toBeNull();
-  });
-
-  test("removes the block with Remove block", async () => {
-    const { core, el, settled } = await startCards();
-
-    act(() => {
-      toolOf(cardOf(el, "Head"), "More actions").click();
-    });
-    await settled();
-    const menu = blockMenu();
-    if (menu === null) throw new Error("No menu opened.");
-    act(() => {
-      itemOf(menu, "Remove block").click();
-    });
-    await settled();
-    expect(Object.hasOwn(core.store.board().blocks, "b")).toBe(false);
-  });
-
-  test("puts the block's id on the clipboard with Copy block ID, within the click that picks it", async () => {
-    const { el, settled } = await startCards();
-    const written = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
-    onTestFinished(() => {
-      written.mockRestore();
-    });
-
-    act(() => {
-      toolOf(cardOf(el, "Head"), "More actions").click();
-    });
-    await settled();
-    const menu = blockMenu();
-    if (menu === null) throw new Error("No menu opened.");
-    act(() => {
-      itemOf(menu, "Copy block ID").click();
-    });
-    // The copy has run before anything that the click set off.
-    expect(written).toHaveBeenCalledWith("b");
-    await settled();
-    expect(blockMenu()).toBeNull();
-  });
-
-  test("appends a block of the class picked in the dock's + menu, which opens from the same button, and one undo takes back", async () => {
-    const { core, el, settled } = await startCards();
+  test("appends a block of the class picked in Append block's quick action, which core draws in the menu, as one undo step", async () => {
+    const started = await startCards();
+    const { core, el } = started;
 
     const before = Object.keys(core.store.board().blocks);
     const links = core.store.board().links;
-    const button = toolOf(cardOf(el, "Head"), "More actions");
-    act(() => {
-      button.click();
-    });
-    await settled();
-    const menu = blockMenu();
-    if (menu === null) throw new Error("No menu opened.");
-    act(() => {
-      itemOf(menu, "Append block").click();
-    });
-    await settled();
-
-    expect(blockMenu()).toBeNull();
-    const picker = plusMenu();
-    if (picker === null) throw new Error("No + menu opened.");
-    // The + menu is blockr.ui's, at the end of the page's body, outside
-    // the browser's top layer.
-    expect(el.contains(picker)).toBe(false);
-    expect(picker.hasAttribute("popover")).toBe(false);
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(picker.querySelector(".blockr-dock-picker-caption")?.textContent).toBe("Append to Head");
-    // Only classes that take a link, so neither of the input blocks.
-    expect(rows(picker)).toEqual(["scatter plot block", "head/tail block", "merge block", "rbind block", "subset block"]);
-    expect([...picker.querySelectorAll("header")].map((title) => title.textContent)).toEqual(["plot", "transform"]);
-    expect(rowOf(picker, "merge block").getAttribute("aria-label")).toBe("merge block, blockr.core");
-
-    // The search takes the focus as the + menu opens, with no wait for the
-    // block's menu.
-    const search = await focusedSearch(picker);
-    typeInto(search, "scatter");
-    await settled();
-    expect(rows(picker)).toEqual(["scatter plot block"]);
-    pressOn(search, "Enter");
-    await settled();
+    const menu = await pressMenu(started, cardOf(el, "Head"));
+    await inMenu(() => menu.pick("Append block"));
+    await inMenu(() => menu.pick("scatter plot block"));
+    await started.settled();
 
     const board = core.store.board();
     const added = Object.keys(board.blocks).filter((block) => !before.includes(block));
@@ -827,85 +696,6 @@ describe("a block's menu", () => {
     });
     expect(Object.keys(core.store.board().blocks)).toEqual(before);
     expect(core.store.board().links).toEqual(links);
-  });
-
-  test("closes the + menu alone on a press on its button", async () => {
-    const { el, settled } = await startCards();
-
-    const card = cardOf(el, "Head");
-    const menu = await pressMenu(card, settled);
-    act(() => {
-      itemOf(menu, "Append block").click();
-    });
-    await settled();
-    const picker = plusMenu();
-    if (picker === null) throw new Error("No + menu opened.");
-    await focusedSearch(picker);
-
-    const button = toolOf(card, "More actions");
-    mouse(button, "pointerdown");
-    mouse(button, "pointerup");
-    clickOn(button);
-    await settled();
-    expect(plusMenu()).toBeNull();
-    expect(blockMenu()).toBeNull();
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-  });
-
-  test("clears the search of the + menu on Escape, and closes the menu on a second", async () => {
-    const { el, settled } = await startCards();
-
-    const button = toolOf(cardOf(el, "Head"), "More actions");
-    act(() => {
-      button.click();
-    });
-    await settled();
-    const menu = blockMenu();
-    if (menu === null) throw new Error("No menu opened.");
-    act(() => {
-      itemOf(menu, "Append block").click();
-    });
-    await settled();
-    const picker = plusMenu();
-    if (picker === null) throw new Error("No + menu opened.");
-    const search = await focusedSearch(picker);
-
-    typeInto(search, "merge");
-    await settled();
-    expect(rows(picker)).toEqual(["merge block"]);
-    pressOn(search, "Escape");
-    await settled();
-    expect(search.value).toBe("");
-    expect(plusMenu()).not.toBeNull();
-
-    pressOn(search, "Escape");
-    await settled();
-    expect(plusMenu()).toBeNull();
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-  });
-
-  test("links a block of a class with several inputs from its first input", async () => {
-    const { core, el, settled } = await startCards();
-
-    act(() => {
-      toolOf(cardOf(el, "Head"), "More actions").click();
-    });
-    await settled();
-    const menu = blockMenu();
-    if (menu === null) throw new Error("No menu opened.");
-    act(() => {
-      itemOf(menu, "Append block").click();
-    });
-    await settled();
-    const picker = plusMenu();
-    if (picker === null) throw new Error("No + menu opened.");
-    act(() => {
-      rowOf(picker, "merge block").click();
-    });
-    await settled();
-
-    const links = Object.values(core.store.board().links).filter((link) => link.from === "b");
-    expect(links.map((link) => link.input)).toContain("x");
   });
 });
 
@@ -954,7 +744,8 @@ describe("focus", () => {
 
 describe("the card on a locked board", () => {
   test("has no toggle, no padlock and no rename, and Copy block ID alone in its menu", async () => {
-    const { el, settled } = await startCards(boardWith(shown), true);
+    const started = await startCards(boardWith(shown), true);
+    const { el, settled } = started;
 
     const card = cardOf(el, "Head");
     expect(tools(card)).toEqual(["More actions"]);
@@ -964,13 +755,7 @@ describe("the card on a locked board", () => {
     await settled();
     expect(card.querySelector(".blockr-card-name-field")).toBeNull();
 
-    act(() => {
-      toolOf(card, "More actions").click();
-    });
-    await settled();
-    const menu = blockMenu();
-    if (menu === null) throw new Error("No menu opened.");
-    expect(items(menu)).toEqual(["Copy block ID"]);
+    expect(labels(await pressMenu(started, card))).toEqual(["Copy block ID"]);
   });
 
   test("mounts the UI only of a block that the board lock leaves open, whatever visible says", async () => {
@@ -1124,37 +909,5 @@ describe("the placement of a menu", () => {
     const left = { left: 10, top: 100, right: 36, bottom: 126, width: 26 };
     expect(menuSpot(left, { width: 200, height: 150 }, view, "end").left).toBe(8);
     expect(menuSpot(trigger, { width: 200, height: 150 }, view).left).toBe(592);
-  });
-});
-
-describe("the + menu's classes", () => {
-  const entries = HELLO.block_registry;
-  const pick = () => undefined;
-  // The rows of the classes given, from a block registry that holds them, as
-  // core.blockRegistry() gives it.
-  const groupsOf = (list: readonly RegistryEntry[]) => {
-    const registry = new Map(list.map((entry) => [id(entry.package, entry.id), entry] as const));
-    return classGroups({ blockRegistry: () => registry }, [...registry], pick);
-  };
-
-  test("come by category, then by name, with the classes of no category last", () => {
-    const thing = { ...entries[0], package: "blockr.test", id: "thing_block", name: "a thing", category: "" } as (typeof entries)[0];
-    const groups = groupsOf([...entries, thing]);
-    expect(groups.map((group) => group.title)).toEqual(["input", "plot", "transform", "uncategorized"]);
-    expect(groups.find((group) => group.title === "transform")?.rows.map((row) => row.label)).toEqual([
-      "head/tail block",
-      "merge block",
-      "rbind block",
-      "subset block",
-    ]);
-    expect(groups.find((group) => group.title === "uncategorized")?.rows.map((row) => row.badge)).toEqual(["blockr.test"]);
-  });
-
-  test("are those whose name, id and package, category or keywords hold every word searched, each keyed by its id and package", () => {
-    const found = (searched: string) =>
-      groupsOf(entries).flatMap((group) => group.rows.filter((row) => matches(row, searched)).map((row) => row.key));
-    expect(found("Block MERGE")).toEqual(["merge_block of blockr.core"]);
-    expect(found("plot")).toEqual(["scatter_block of blockr.core"]);
-    expect(found("nothing like it")).toEqual([]);
   });
 });

@@ -260,37 +260,6 @@
 .blockr-card[data-compact] .blockr-card-sections {
   margin-top: calc(var(--bk-spacing) * 1.5);
 }
-.blockr-card-menu .blockr-card-menu-meta {
-  grid-column: 2;
-  grid-row: 1;
-  padding-left: calc(var(--bk-spacing) * 4);
-  color: var(--bk-color-muted-foreground);
-  font-family: var(--bk-font-mono);
-  font-size: var(--bk-text-sm);
-}
-.blockr-card-menu :is([data-focused], [data-hovered]) .blockr-card-menu-meta {
-  color: inherit;
-}
-.blockr-card-menu-divided {
-  padding-top: calc(var(--bk-spacing) * 1);
-  border-top: 1px solid var(--bk-color-border);
-}
-.blockr-card-menu-lead {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--bk-spacing) * 2);
-}
-.blockr-card-menu-lead svg {
-  flex: none;
-  color: var(--bk-color-muted-foreground);
-}
-.blockr-card-menu-danger:is([data-focused], [data-hovered]) {
-  background: color-mix(in oklab, var(--bk-color-destructive) 10%, transparent);
-  color: var(--bk-color-destructive-text);
-}
-.blockr-card-menu-danger:is([data-focused], [data-hovered]) .blockr-card-menu-lead svg {
-  color: inherit;
-}
 
 /* srcts/modules/dock/index.css */
 .blockr-dock {
@@ -559,19 +528,6 @@
 }
 .blockr-dock-picker :is([data-focused], [data-hovered]) .blockr-dock-picker-detail {
   color: inherit;
-}
-.blockr-dock-picker-badge {
-  display: inline-flex;
-  box-sizing: border-box;
-  align-items: center;
-  height: calc(var(--bk-spacing) * 5);
-  padding: 0 calc(var(--bk-spacing) * 1.5);
-  border: 1px solid var(--bk-color-border);
-  border-radius: 999px;
-  background: var(--bk-color-muted);
-  color: var(--bk-color-muted-foreground);
-  font-size: var(--bk-text-xs);
-  font-weight: 500;
 }
 .blockr-dock-picker-note {
   margin: 0;
@@ -1388,6 +1344,9 @@ button.blockr-dock-bar-name:hover {
 .blockr-dock-sidebar-note {
   margin: calc(var(--bk-spacing) * 4) 0;
   color: var(--bk-color-muted-foreground);
+}
+.blockr-dock-sidebar-advanced {
+  margin: calc(var(--bk-spacing) * 4) 0;
 }
 .blockr-dock-bar[data-pushed],
 .blockr-dock[data-pushed]:not([data-layout=narrow]) {

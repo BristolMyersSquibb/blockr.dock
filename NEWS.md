@@ -1,5 +1,27 @@
 # blockr.dock 0.2.1
 
+* A card's "…" button opens core's menu of board actions on the block, in
+  place of the dock's own menu (#713).
+  So the menu offers what every menu of the block offers, the board actions
+  that other plugins register included.
+  Rename, Append block, Copy block ID and Remove block come from core now,
+  beside its other board actions that apply to the block, such as Create link
+  and Edit inputs.
+  The dock's "+" menu for Append block goes, since core draws Append block's
+  quick action in the menu.
+  A double-click on the block's name still renames the block in place.
+
+* The dock shows the advanced actions of board actions in its options
+  sidebar, in place of core's dialog (#713).
+  The sidebar shows one thing at a time: an advanced action, titled with its
+  board action's label, or the board options, which the options button shows
+  again in its place.
+  Unpinned, the sidebar closes once the advanced action has run its edit.
+  Pinned, it stays open, and shows the advanced action again on the block that
+  the edit added, as Append block's, or else on the same target.
+  A pinned sidebar also follows a selection of one board object on which the
+  board action applies, as the DAG sets one.
+
 * The dock draws its tooltips, the bar's menus and links, its folds, its
   toggles, the line of views as tabs and its toasts with blockr.ui's
   components (#646).

@@ -1,6 +1,6 @@
-// What the dock's components share through React's context: CoreApi, the id
-// of the dock plugin's class, and the app's plugins whose panels the dock
-// draws, each fixed for one opening of a board.
+// What the dock's components share through React's context: CoreApi and the
+// app's plugins whose panels the dock draws, each fixed for one opening of a
+// board.
 // Dockview draws the content of each panel and the header of each tab group
 // in a portal of the dock's React tree, so they read the context of the dock's
 // root as well.
@@ -14,9 +14,6 @@ import type { Panel } from "../../state/index.ts";
 
 export interface DockContextValue {
   readonly core: CoreApi;
-  // The id of the dock plugin's class, which raises the error of a failed copy
-  // of a block's id (./card/header.tsx).
-  readonly plugin: PluginClassId;
   // The app's plugins whose class has a `ui`, each with its name, in the order
   // of the app's plugins.
   readonly drawn: ReadonlyMap<PluginClassId, string>;
