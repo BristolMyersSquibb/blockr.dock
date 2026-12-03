@@ -139,34 +139,40 @@ So a plugin sizes itself from its own element, with `height: 100%`, a container 
 A collapsed rail shows its tabs alone, and the dock hides the panels on it rather than squeeze them.
 So a plugin need not tell a collapsed rail from a narrow panel by its width.
 
-A plugin draws only inside its element and in the browser's top layer.
+A plugin draws only inside its element and in overlays of blockr.ui's components.
 Nothing that it draws depends on the dock's markup, such as the classes of the dock's frame or of dockview, which draws the dock's layout.
 It gives no element an ID, since the whole page shares the IDs of its elements, as the UI of a block gives none either.
 So it draws the same under every frontend.
 
 ## Room beyond the panel
 
-A plugin that needs more room than its panel, as for a form or a menu, opens it in the browser's top layer.
-A `<dialog>` that `showModal()` opens is in the top layer, and so is a popover.
-Nothing on the page clips an element there, so the panel's edges do not cut it off.
-The element still sits inside the plugin's element, so the cleanup removes it with the rest of the UI.
-In the Notes plugin, the button `edit` opens a form in a dialog, and the button `more` opens a menu:
+A plugin that needs more room than its panel, as for a form or a menu, opens it in an overlay of blockr.ui's components, such as its `Modal` or its `Popover`.
+React Aria draws the overlay in a portal at the end of the page's body, where no panel clips it.
+The overlay goes with the rest of the UI as the plugin's React root unmounts in its cleanup.
+In the Notes plugin, written in React, the button Edit opens a form in a dialog, and the button More opens a menu:
 
-```ts
-const dialog = document.createElement("dialog");
-dialog.setAttribute("aria-label", "Edit note");
-dialog.append(form);
-el.append(dialog);
-edit.addEventListener("click", () => dialog.showModal(), { signal });
+```tsx
+import { Button, Dialog, DialogTrigger, Menu, MenuItem, MenuTrigger, Modal } from "@blockr/ui";
 
-const menu = document.createElement("div");
-menu.popover = "auto";
-el.append(menu);
-more.popoverTargetElement = menu;
+<>
+  <DialogTrigger>
+    <Button>Edit</Button>
+    <Modal>
+      <Dialog aria-label="Edit note">{form}</Dialog>
+    </Modal>
+  </DialogTrigger>
+  <MenuTrigger>
+    <Button aria-label="More">…</Button>
+    <Menu aria-label="More">
+      <MenuItem onAction={remove}>Remove note</MenuItem>
+    </Menu>
+  </MenuTrigger>
+</>
 ```
 
-The button `more` opens and closes the menu through its `popoverTargetElement`, which needs no element ID.
-The dock offers no place for dialogs or menus, and its own menus, such as the panel picker, are popovers too.
+A plugin opens nothing in the browser's top layer, such as a `<dialog>` that `showModal()` opens or a popover.
+What the top layer holds covers every portal, so an overlay of blockr.ui opened inside it, as the list of a select in a form, would show beneath it.
+The dock offers no place for dialogs or menus, and its own overlays are blockr.ui's too: its menus, its pickers, its tooltips and its toasts.
 
 ## Showing a block or a plugin
 
@@ -300,7 +306,7 @@ The guidance that the dock gives the assistant's model says how they fit togethe
 ## Settings
 
 A plugin keeps a setting of its own in its state first, so that the setting saves and migrates with the plugin.
-Its UI shows the setting and changes it through the plugin's commands, in its panel or in the top layer.
+Its UI shows the setting and changes it through the plugin's commands, in its panel or in an overlay of blockr.ui's.
 A board option is meant for how the board is shown, such as the dock's `view_tabs`, and is no substitute for that state.
 A plugin's class names the board options of that kind that its plugin reads in R, through its method of `plugin_options()` (see `?blockr.core::plugin_options`).
 Its package registers those that it ships (see `?blockr.core::new_board_option`).
@@ -320,7 +326,7 @@ Besides the panel, the dock draws what every frontend draws for plugins:
   Where the active view holds no panel of the plugin, each notification about the plugin shows as a toast, with a link that shows the panel.
   Every other notification shows as a toast, such as one about the board or one about a plugin without a `ui`.
 - The controls of the app's storage plugin, which its class's `storage` gives, show in the navbar, in the navbar's look.
-  What the controls cannot hold, the storage plugin opens in a dialog of its own, in the top layer.
+  What the controls cannot hold, the storage plugin opens in a dialog of its own, an overlay of blockr.ui's.
 
 The navbar's other items are the app's.
 An app script gives them to `serve()` in `navbar` (see `?default_navbar`), and no plugin adds to the navbar.
@@ -328,4 +334,4 @@ An app script gives them to `serve()` in `navbar` (see `?default_navbar`), and n
 The dock offers plugins no other place.
 Its block cards offer them no section, no button in a card's header and no item in a card's menu, and the dock gives them no panel for each block and no place for dialogs or menus.
 So the dock declares no member of its own on core's `PluginClass`, and reads no member of a plugin's class beyond core's.
-A plugin that draws in its panel and in the top layer, and works on the board through `CoreApi`, works the same under the dock as under core's basic frontend.
+A plugin that draws in its panel and in overlays of blockr.ui's, and works on the board through `CoreApi`, works the same under the dock as under core's basic frontend.

@@ -32,6 +32,9 @@
   The views menu, the menus of the folders' tabs and the views menu's manage
   mode stay the dock's own, in the top layer, until the dock draws them as a
   tree of blockr.ui (#647).
+  The vignette "How a plugin uses the dock's panels" now tells a plugin to
+  open what needs more room in an overlay of blockr.ui, rather than in the
+  top layer.
 
 * The dock draws its icons with blockr.ui's `Icon`, from Lucide's icons that
   `@blockr/ui/icons` offers, in place of SVG of its own (#674).
