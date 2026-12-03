@@ -39,7 +39,7 @@ A script that draws the DAG with blockr.dag follows the notes of blockr.graph, w
 ## Boards that version 0.2.0 saved
 
 A board that blockr.dock 0.2.0 saved opens in version 0.2.1 once blockr.convert has turned its file into a JSON board.
-That holds for a file of the dock's Import and Export, and for a record of blockr.session.
+That holds for a file of the dock's Import and Export.
 The function `convert_file()` of blockr.convert reads the file and writes the JSON board, which `serve()` serves by its path:
 
 ```{r, eval = FALSE}
@@ -47,9 +47,6 @@ The function `convert_file()` of blockr.convert reads the file and writes the JS
 blockr.convert::convert_file("board-0.2.0.json", out = "board.json")
 serve("board.json")
 ```
-
-The storage plugin of blockr.session needs no such step.
-It converts each record that blockr.session stored with version 0.2.0, as it opens the record.
 
 The conversion reads the files of blockr.dock 0.1.2 and later.
 A file of blockr.dock 0.1.0 holds one `layout` in place of views and grids.
@@ -494,34 +491,6 @@ keep <- setdiff(names(default_navbar()), "logo")
 
 serve(new_board(), navbar = c(default_navbar()[keep], logo))
 ```
-
-A script with the storage plugin of blockr.session may pass `navbar = custom_navbar(avatar_navbar_item())`, which places the avatar after the options button.
-In version 0.2.1, the storage plugin of blockr.storage takes the place of blockr.session's.
-It gives the avatar as one of its controls, under the id `avatar`.
-The package blockr.storage has no `avatar_navbar_item()`.
-So the script appends `navbar_storage("avatar")`, which places that control after the options button:
-
-```{r, eval = FALSE}
-# blockr.dock 0.2.0
-serve(
-  new_dock_board(),
-  navbar = custom_navbar(blockr.session::avatar_navbar_item())
-)
-```
-
-```{r}
-# blockr.dock 0.2.1
-serve(new_board(), navbar = c(default_navbar(), navbar_storage("avatar")))
-```
-
-A script that leaves out `navbar` shows the avatar among the other controls of blockr.storage's storage plugin.
-The bar keeps the board's name, right before blockr.storage's workflows menu.
-That menu names the open record by its key.
-The bar shows both, since they name different things.
-The user renames the board at any time, but the record's key stays fixed.
-
-A script that adds a help menu through the `use_help_nav()` of blockr.sandbox passes the menu among its navbar items instead, as a menu of links.
-The function `serve()` takes the bar from its `navbar` alone.
 
 ## A board built from another board
 
