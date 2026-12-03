@@ -8,7 +8,6 @@
 \alias{is_navbar_item}
 \alias{is_navbar_items}
 \alias{default_navbar}
-\alias{custom_navbar}
 \alias{frontend_args.dock_plugin}
 \title{Navbar items}
 \usage{
@@ -25,8 +24,6 @@ is_navbar_item(x)
 is_navbar_items(x)
 
 default_navbar()
-
-custom_navbar(items = list(), drop = character())
 
 \method{frontend_args}{dock_plugin}(x, ..., navbar = default_navbar())
 }
@@ -50,19 +47,14 @@ The dock refuses them.}
 \item{x}{An object.
 For \code{frontend_args()}, the dock plugin, from \code{\link[=new_dock_plugin]{new_dock_plugin()}}.}
 
-\item{items}{The items to append: an item, a \code{navbar_items} collection or
-a list of items}
-
-\item{drop}{The ids of default items to leave out}
-
 \item{navbar}{The items of the bar: an item, a \code{navbar_items} collection or
 a list of items}
 }
 \value{
 The functions \code{navbar_link()}, \code{navbar_menu()}, \code{navbar_storage()}
 and \code{navbar_item()} return a \code{navbar_item} object.
-The functions \code{default_navbar()} and \code{custom_navbar()} return a
-\code{navbar_items} collection, as do \code{c()} and \code{[} on items.
+The function \code{default_navbar()} returns a \code{navbar_items} collection, as do
+\code{c()} and \code{[} on items.
 The checks \code{is_navbar_item()} and \code{is_navbar_items()} return a boolean.
 The dock's method of \code{frontend_args()} returns a list with the items in
 \code{navbar}, each as a list of its fields.
@@ -115,11 +107,11 @@ The operator \code{[[} extracts one, and \code{names()} gives their ids.
 Ids are unique among the items of the bar, and among the items of each
 menu.
 
-The function \code{custom_navbar()} starts from the default bar.
-It leaves out each item whose id is in \code{drop}.
-Then it appends \code{items}.
-An item of \code{items} with the id of a default item replaces that default
-item, at the end of the bar.
+A script builds its bar from \code{default_navbar()}.
+It appends items of its own with \code{c()}, as the examples below append a
+menu.
+It keeps only some of the dock's own parts with \code{[}, as in
+\code{default_navbar()[c("logo", "views")]}.
 
 Each item is a list of its \code{kind}, its \code{id} and the fields of its kind.
 R writes it as a JSON object for the client.
@@ -137,7 +129,7 @@ help <- navbar_menu(
   navbar_link("issues", "Report an issue", issues)
 )
 
-items <- custom_navbar(help, drop = "name")
+items <- c(default_navbar(), help)
 names(items)
 names(items[c("help", "options")])
 

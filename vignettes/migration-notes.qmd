@@ -409,8 +409,8 @@ The board's name takes the place of the field of the `board_name` board option i
 Undo and Redo are new.
 The controls of the storage plugin take the place of the item `preserve_board`, which showed core's Import and Export or the menus of blockr.session.
 
-The function `custom_navbar(items, drop)` returns items, rather than a function.
-It appends `items` to `default_navbar()`, as in version 0.2.0, and leaves out the default items whose ids `drop` names.
+The function `custom_navbar()` goes, since `navbar` takes the items themselves.
+A script that passes `custom_navbar(items)` passes `c(default_navbar(), items)` instead.
 
 A navbar item of version 0.2.0, made by `navbar_item(id, ui, server)`, draws its UI in R.
 Nothing draws UI in R in version 0.2.1, so a script gives one of these items in its place:
@@ -439,7 +439,8 @@ serve(new_dock_board(), navbar = custom_navbar(issues))
 # blockr.dock 0.2.1
 serve(
   new_board(),
-  navbar = custom_navbar(
+  navbar = c(
+    default_navbar(),
     navbar_link(
       "issues",
       "Report an issue",
@@ -471,18 +472,53 @@ serve(
 serve(new_board(), navbar = default_navbar()[c("logo", "views", "options")])
 ```
 
-A script with the storage plugin of blockr.session may pass `navbar = custom_navbar(avatar_navbar_item())`, which places the avatar after the options button.
-It keeps that, and adds `drop = "name"`, so that the bar shows one name, the workflow's:
+In version 0.2.0, an item that a script gave `custom_navbar()` could have the id of a default item.
+That item then replaced the default item, at the end of the bar.
+In version 0.2.1, two items with one id fail.
+So such a script picks the default items that it keeps with `[`, and appends its own:
 
 ```{r, eval = FALSE}
+# blockr.dock 0.2.0
+logo <- navbar_item(
+  "logo",
+  function(id, board) shiny::tags$img(src = "logo.png")
+)
+
+serve(new_dock_board(), navbar = custom_navbar(logo))
+```
+
+```{r}
 # blockr.dock 0.2.1
+logo <- navbar_item("logo", "brand_logo", package = "my.package")
+keep <- setdiff(names(default_navbar()), "logo")
+
+serve(new_board(), navbar = c(default_navbar()[keep], logo))
+```
+
+A script with the storage plugin of blockr.session may pass `navbar = custom_navbar(avatar_navbar_item())`, which places the avatar after the options button.
+In version 0.2.1, the storage plugin of blockr.storage takes the place of blockr.session's.
+It gives the avatar as one of its controls, under the id `avatar`.
+The package blockr.storage has no `avatar_navbar_item()`.
+So the script appends `navbar_storage("avatar")`, which places that control after the options button:
+
+```{r, eval = FALSE}
+# blockr.dock 0.2.0
 serve(
-  new_board(),
-  navbar = custom_navbar(blockr.session::avatar_navbar_item(), drop = "name")
+  new_dock_board(),
+  navbar = custom_navbar(blockr.session::avatar_navbar_item())
 )
 ```
 
-A script that leaves out `navbar` shows the avatar among the other controls of blockr.session's storage plugin, beside the board's name.
+```{r}
+# blockr.dock 0.2.1
+serve(new_board(), navbar = c(default_navbar(), navbar_storage("avatar")))
+```
+
+A script that leaves out `navbar` shows the avatar among the other controls of blockr.storage's storage plugin.
+The bar keeps the board's name, right before blockr.storage's workflows menu.
+That menu names the open record by its key.
+The bar shows both, since they name different things.
+The user renames the board at any time, but the record's key stays fixed.
 
 A script that adds a help menu through the `use_help_nav()` of blockr.sandbox passes the menu among its navbar items instead, as a menu of links.
 The function `serve()` takes the bar from its `navbar` alone.
@@ -601,6 +637,7 @@ The table gives each function of version 0.2.0 that is gone, with what takes its
 | `stack_color()` | Core's `stack_color()`, which reads the colour of one stack |
 | `new_edit_board_extension()` | Core's Edit board plugin, `new_edit_board_plugin()`, in the `plugins` of `new_board()` |
 | `default_navbar_items()` | `default_navbar()` |
+| `custom_navbar()` | `c()` on `default_navbar()`, as `c(default_navbar(), items)` |
 | `blockr_app_navbar()` and `plugin_navbar_item()` | Nothing, since the dock draws the storage plugin's controls itself |
 | `new_dock_extension()`, `new_dock_extensions()`, `as_dock_extensions()`, `is_dock_extension()`, `is_dock_extensions()`, `validate_extension()`, `validate_extensions()`, `extension_ui()`, `extension_server()`, `extension_ctor()`, `extension_id()`, `extension_name()`, `extension_description()`, `extension_block_callback()`, `new_ext_meta()`, `is_ext_meta()`, `ext_meta()`, `ext_args()`, `ext_desc()`, `ext_examples()` and `ext_guidance()` | A plugin class, which a package defines |
 | `new_action()`, `is_action()`, `is_action_generator()`, `action_id()`, `action_triggers()` and `board_actions()` | Core's commands |
@@ -612,5 +649,5 @@ The table gives each function of version 0.2.0 that is gone, with what takes its
 | `new_dock_layout()`, `as_dock_layout()`, `is_dock_layout()` and `validate_dock_layout()` | Nothing, since the dock draws dockview in the browser |
 
 The other functions that a script calls stay, with the changes above.
-They are `dock_view()`, `dock_grid()`, `panels()`, `group()`, `rail()`, `blk()`, `is_dock_grid()`, `validate_dock_grid()`, `is_panel_ref()`, `board_views()`, `active_view()`, `view_name()`, the constructors of the dock's board options, `navbar_item()`, `is_navbar_item()`, `is_navbar_items()` and `custom_navbar()`.
+They are `dock_view()`, `dock_grid()`, `panels()`, `group()`, `rail()`, `blk()`, `is_dock_grid()`, `validate_dock_grid()`, `is_panel_ref()`, `board_views()`, `active_view()`, `view_name()`, the constructors of the dock's board options, `navbar_item()`, `is_navbar_item()` and `is_navbar_items()`.
 The functions `new_dock_plugin()`, `dock_folder()`, `plg()`, `view_blocks()`, `board_visible()`, `default_navbar()`, `navbar_link()`, `navbar_menu()` and `navbar_storage()` are new.
