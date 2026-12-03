@@ -109,6 +109,22 @@ test_that("the list beside the dock's module names the vendor files", {
   expect_contains(lists[[script]], c("react", "react-dom"))
 })
 
+test_that("LICENSES beside the dock's files names each vendor file", {
+
+  # The Copyright field of DESCRIPTION points to this file.
+  # Its line for each package names the files that hold the package's code.
+  dir <- system.file("js", package = "blockr.dock")
+  lines <- readLines(file.path(dir, "LICENSES"))
+
+  vendors <- list.files(dir, "^vendor-[0-9a-f]{8}[.](js|css)$")
+
+  expect_length(vendors, 2L)
+
+  for (file in vendors) {
+    expect_match(lines, file, fixed = TRUE, all = FALSE)
+  }
+})
+
 test_that("core finds the dock's plugin class in the package's listing", {
 
   plugins <- available_plugins()

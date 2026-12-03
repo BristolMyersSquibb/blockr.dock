@@ -17,6 +17,9 @@ Description: Provides the dock, a frontend to 'blockr.core' that arranges the
 URL: https://bristolmyerssquibb.github.io/blockr.dock/
 BugReports: https://github.com/BristolMyersSquibb/blockr.dock/issues
 License: GPL (>= 3)
+Copyright: Where inst/js holds code from other projects, the file LICENSES
+    in that directory names the projects, their copyright holders and their
+    licenses.
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 Depends:
