@@ -15,8 +15,8 @@ import { reactModule, useValue } from "@blockr/core/react";
 import type { ModuleProps } from "@blockr/core/react";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
 import { Button, ComboBox, ComboBoxItem, Menu, MenuItem, MenuTrigger } from "@blockr/ui";
-import { ChevronDown, Pin, X } from "@blockr/ui/icons";
-import { expectedErrors, find, listFromField, menuItem, openMenu, optionFromLabel, shownIcon } from "@blockr/ui/stubs";
+import { ChevronRight, Pin, X } from "@blockr/ui/icons";
+import { expectedErrors, find, listFromField, menuItem, openMenu, optionFromLabel, shownIcon, tipOnFocus } from "@blockr/ui/stubs";
 import { act } from "react";
 import type { ReactElement } from "react";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
@@ -262,21 +262,23 @@ const sidebarIn = (el: HTMLElement): HTMLElement => find(el, ".blockr-dock-sideb
 const optionsButton = (el: HTMLElement): HTMLElement => find(el, ".blockr-dock-bar-options");
 const isOpen = (el: HTMLElement): boolean => sidebarIn(el).hasAttribute("data-open");
 
-// The categories, in order, by their names, and those that are expanded.
-const categoriesIn = (el: HTMLElement): HTMLDetailsElement[] => [...sidebarIn(el).querySelectorAll<HTMLDetailsElement>("details")];
-const nameOf = (details: HTMLDetailsElement): string | null => find(details, ".blockr-dock-sidebar-summary-name").textContent;
+// The categories, in order, each a disclosure of blockr.ui, by their names,
+// and those that are expanded.
+const categoriesIn = (el: HTMLElement): HTMLElement[] => [...sidebarIn(el).querySelectorAll<HTMLElement>(".blockr-dock-sidebar-category")];
+const nameOf = (shown: HTMLElement): string | null => find(shown, ".blockr-dock-sidebar-summary-name").textContent;
 const names = (el: HTMLElement): (string | null)[] => categoriesIn(el).map(nameOf);
 const ownNames = (el: HTMLElement): (string | null)[] => names(el).filter((name) => name !== null && OWN_CATEGORIES.includes(name));
-const expanded = (el: HTMLElement): (string | null)[] => categoriesIn(el).filter((details) => details.open).map(nameOf);
+const expanded = (el: HTMLElement): (string | null)[] => categoriesIn(el).filter((shown) => shown.hasAttribute("data-expanded")).map(nameOf);
 
-function category(el: HTMLElement, name: string): HTMLDetailsElement {
-  const found = categoriesIn(el).find((details) => nameOf(details) === name);
+function category(el: HTMLElement, name: string): HTMLElement {
+  const found = categoriesIn(el).find((shown) => nameOf(shown) === name);
   if (found === undefined) throw new Error(`The sidebar has no category "${name}".`);
   return found;
 }
 
-const summary = (el: HTMLElement, name: string): HTMLElement => find(category(el, name), "summary");
-const summaries = (el: HTMLElement): HTMLElement[] => categoriesIn(el).map((details) => find(details, "summary"));
+// The button of a category's header, which expands and collapses it.
+const summary = (el: HTMLElement, name: string): HTMLElement => find(category(el, name), ".blockr-dock-sidebar-summary button");
+const summaries = (el: HTMLElement): HTMLElement[] => categoriesIn(el).map((shown) => find(shown, ".blockr-dock-sidebar-summary button"));
 
 // The board options whose UIs the category holds, in order, each by its id as
 // the sidebar writes it in `data-option`, as "zoom of blockr.test".
@@ -327,7 +329,7 @@ async function open(el: HTMLElement): Promise<void> {
   await drawn();
 }
 
-// Expands the category by a click on its summary, and waits for core to draw
+// Expands the category by a click on its header, and waits for core to draw
 // the UIs of the board options given, of that category.
 async function expand(el: HTMLElement, name: string, ...options: readonly OptionId[]): Promise<void> {
   click(summary(el, name));
@@ -384,7 +386,10 @@ describe("the options sidebar", () => {
     const { el, core } = await startSidebar({ options: { "blockr.test": { grain: { value: 5, version: 1 } } } });
     await open(el);
     expect(summary(el, "Extra options").textContent).toBe("Extra options1, 1 board option");
-    expect(shownIcon(summary(el, "Extra options").querySelector(".blockr-dock-chevron"))).toEqual(ChevronDown);
+    // The header is blockr.ui's, whose button shows its chevron and says
+    // whether the category is expanded.
+    expect(shownIcon(summary(el, "Extra options"))).toEqual(ChevronRight);
+    expect(summary(el, "Extra options").getAttribute("aria-expanded")).toBe("false");
 
     await act(() => core.commands.run(id("blockr.core", "set_option"), { id: TEXTURE, value: 2 }));
     await drawn();
@@ -403,10 +408,7 @@ describe("the options sidebar", () => {
 
     const reset = button(category(el, "Theme options"), "Reset Compact to its default");
     expect(reset.hasAttribute("data-rac")).toBe(true);
-    expect(reset.title).toBe("Reset to the default");
-    act(() => {
-      reset.focus();
-    });
+    expect(await tipOnFocus(reset)).toBe("Reset to the default");
     click(reset);
     await waitFor(() => {
       expect(core.store.board().options["blockr.dock"]?.compact).toBe(false);
@@ -474,23 +476,23 @@ describe("the options sidebar", () => {
     expect(fieldOf(el, ZOOM)).not.toBeNull();
   });
 
-  test("keeps the UIs of a category until it has folded shut, as long as the longest transition of its content", async () => {
+  test("keeps the UIs of a category until its panel has folded shut", async () => {
     const { el, core } = await startSidebar({ options: { "blockr.test": { texture: { value: 2, version: 1 } } } });
     const mounts = countMounts(core);
-    const computed = window.getComputedStyle.bind(window);
-    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) =>
-      pseudo === "::details-content"
-        ? ({ transitionDuration: "0.03s, 0.08s, 0s", transitionDelay: "0s" } as CSSStyleDeclaration)
-        : computed(element, pseudo),
-    );
     await open(el);
     await expand(el, "Extra options", TEXTURE);
+    // The transition of the panel's height, which ends as the test says.
+    const panel = find(category(el, "Extra options"), ".blockr-dock-sidebar-panel");
+    const folded = Promise.withResolvers<undefined>();
+    vi.spyOn(panel, "getAnimations").mockReturnValue([{ transitionProperty: "height", finished: folded.promise } as unknown as Animation]);
 
     click(summary(el, "Extra options"));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 40)));
+    await drawn();
     expect(expanded(el)).toEqual([]);
     expect(optionsIn(el, "Extra options")).toEqual(["texture of blockr.test"]);
     expect(mounts.ended).toEqual([]);
+
+    folded.resolve(undefined);
     await waitFor(() => {
       expect(mounts.ended).toEqual(["texture of blockr.test"]);
     });
@@ -525,7 +527,7 @@ describe("the options sidebar", () => {
     await open(el);
     const close = button(sidebarIn(el), "Close sidebar");
     expect(close.hasAttribute("data-rac")).toBe(true);
-    expect(close.title).toBe("Close");
+    expect(await tipOnFocus(close)).toBe("Close");
     click(close);
     await drawn();
     expect(isOpen(el)).toBe(false);
@@ -677,7 +679,7 @@ describe("the options sidebar", () => {
     expect(isOpen(el)).toBe(true);
   });
 
-  test("stays open on a press on the options button, which toggles it, and on a toast, which lies over it", async () => {
+  test("stays open on a press on the options button, which toggles it, and on a toast or a tooltip, which lie over it", async () => {
     const { el, core } = await startSidebar();
     await open(el);
     act(() => {
@@ -696,8 +698,16 @@ describe("the options sidebar", () => {
       core.notifications.notify(VIEWER, { severity: "message", code: "zoomed", message: "Zoomed in." });
     });
     await drawn();
+    // The toasts are blockr.ui's, at the end of the page's body.
     act(() => {
-      find(el, ".blockr-dock-toasts [data-severity]").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      find(document, ".blockr-dock-toasts [data-severity]").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    });
+    await drawn();
+    expect(isOpen(el)).toBe(true);
+
+    expect(await tipOnFocus(button(sidebarIn(el), "Pin sidebar"))).toBe("Pin");
+    act(() => {
+      find(document, '[role="tooltip"]').dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     });
     await drawn();
     expect(isOpen(el)).toBe(true);
@@ -710,7 +720,10 @@ describe("the options sidebar", () => {
     await open(el);
     expect(bar.hasAttribute("data-pushed")).toBe(false);
 
+    // The pin is the ToggleButton of blockr.ui.
     const pin = button(sidebarIn(el), "Pin sidebar");
+    expect(pin.hasAttribute("data-rac")).toBe(true);
+    expect(pin.getAttribute("aria-pressed")).toBe("false");
     expect(shownIcon(pin)).toEqual(Pin);
     click(pin);
     await drawn();

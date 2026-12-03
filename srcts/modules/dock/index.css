@@ -3,10 +3,12 @@
  * inst/js/dock.css: dockview's stylesheet, the card's (./card/card.css),
  * then the dock's own rules, which style only what sits under the dock's
  * root, `.blockr-dock`, under the bar above it, `.blockr-dock-bar`, under the
- * options sidebar beside it, `.blockr-dock-sidebar`, under the column of
- * toasts beside it, `.blockr-dock-toasts`, under the block's menu,
- * `.blockr-card-menu`, and under the dock's pickers, `.blockr-dock-picker`,
- * which blockr.ui's components draw at the end of the page's body.
+ * options sidebar beside it, `.blockr-dock-sidebar`, under the region of
+ * toasts, `.blockr-dock-toasts`, under the block's menu, `.blockr-card-menu`,
+ * under the dock's pickers, `.blockr-dock-picker`, and under the dock's
+ * tooltips, `.blockr-dock-tip`, which blockr.ui's components draw at the end
+ * of the page's body, and under the views menu's own menus,
+ * `.blockr-dock-menu`, which the browser draws in the top layer.
  */
 @import "dockview-react/dist/styles/dockview.css";
 @import "./card/card.css";
@@ -26,13 +28,13 @@
  * The dock draws in the face of every UI, the theme variable --bk-font-sans,
  * since the page sets none.
  * The tabs and the prompt of an empty view take it from the dock's root, and
- * the bar, the options sidebar and the toasts, which sit beside the root,
- * take it too.
+ * the bar and the options sidebar, which sit beside the root, take it too.
+ * The toasts and the tooltips are blockr.ui's, which draw in that face
+ * themselves.
  */
 .blockr-dock,
 .blockr-dock-bar,
-.blockr-dock-sidebar,
-.blockr-dock-toasts {
+.blockr-dock-sidebar {
   font-family: var(--bk-font-sans);
 }
 
@@ -227,7 +229,28 @@
 }
 
 /*
- * A menu of the dock (./menu.tsx): the menus of the bar and the views menu.
+ * The dock's tooltips are blockr.ui's (./tip.tsx), in its look.
+ * A tooltip of several lines, as a name cut off and the gesture that renames
+ * it, holds each line as a block, 2 pixels from the one before, a muted line
+ * in the muted colour.
+ * A long word, such as a path in a message, wraps.
+ */
+.blockr-dock-tip .blockr-dock-tip-line {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.blockr-dock-tip .blockr-dock-tip-line + .blockr-dock-tip-line {
+  margin-top: calc(var(--bk-spacing) * 0.5);
+}
+
+.blockr-dock-tip .blockr-dock-tip-line[data-muted] {
+  color: var(--bk-color-muted-foreground);
+}
+
+/*
+ * A menu of the views menu's own (./menu.tsx): the views menu and the menu of
+ * a folder's tab.
  * It is the design system's floating surface, a popover in the top layer:
  * the popover's colours, a 1px border, the large radius and shadow-md, 180 to
  * 320 pixels wide and up to 320 pixels tall, then scrolling.
@@ -236,10 +259,9 @@
  * of padding, as blockr.ui's menu has.
  * It sits 4px below the button that opened it, lined up with the button's
  * left edge, or its right edge for a menu that its data-align puts at the
- * end, and a menu inside a menu sits 4px beside the row that opened it.
- * Each flips where the window has no room for it there.
- * The button or the row takes an anchor name of the menu's depth while the
- * menu is open, which the menu names as its anchor.
+ * end, and flips where the window has no room for it there.
+ * The button takes the menu's anchor name while the menu is open, which the
+ * menu names as its anchor.
  */
 .blockr-dock-menu {
   box-sizing: border-box;
@@ -272,15 +294,6 @@
   .blockr-dock-menu[data-align="end"] {
     position-area: block-end span-inline-start;
   }
-
-  .blockr-dock-menu:not([data-depth="0"]) {
-    position-area: inline-end span-block-end;
-    position-try-fallbacks:
-      flip-inline,
-      flip-block,
-      flip-block flip-inline;
-    margin: 0 4px;
-  }
 }
 
 /* Without anchor positioning, script places the menu in the window. */
@@ -293,7 +306,7 @@
 }
 
 /*
- * A row is a button or a link, each drawn alike.
+ * A row is a button.
  * A row that a fold holds sits 16px deeper for each fold that holds it.
  */
 .blockr-dock-menu-row {
@@ -317,8 +330,7 @@
   cursor: pointer;
 }
 
-.blockr-dock-menu-row[data-active],
-.blockr-dock-menu-row[aria-haspopup][aria-expanded="true"] {
+.blockr-dock-menu-row[data-active] {
   background: var(--bk-color-accent);
   color: var(--bk-color-accent-foreground);
 }
@@ -359,37 +371,10 @@
   transform: rotate(-90deg);
 }
 
-/* A disabled row is listed, but takes no hover, and its tooltip says why. */
-.blockr-dock-menu-row[aria-disabled="true"] {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.blockr-dock-menu-row[aria-disabled="true"][data-active] {
-  background: transparent;
-}
-
-/* The chevron of a row that opens a menu beside it. */
+/* The chevron of a fold is in the muted colour. */
 .blockr-dock-menu-row .blockr-dock-chevron {
   flex: none;
   color: var(--bk-color-muted-foreground);
-}
-
-/* A status: text in the muted colour, which runs nothing. */
-.blockr-dock-menu-status {
-  display: flex;
-  align-items: center;
-  min-height: calc(var(--bk-spacing) * 8);
-  padding: 0 calc(var(--bk-spacing) * 2.5);
-  color: var(--bk-color-muted-foreground);
-  font-size: var(--bk-text-sm);
-}
-
-/* A row that destroys something is plain at rest, and red only as the row
-   that the pointer or the keyboard is on. */
-.blockr-dock-menu-row[data-danger][data-active] {
-  background: color-mix(in oklab, var(--bk-color-destructive) 10%, transparent);
-  color: var(--bk-color-destructive-text);
 }
 
 .blockr-dock-menu-lead {
@@ -400,13 +385,8 @@
   color: var(--bk-color-muted-foreground);
 }
 
-.blockr-dock-menu-row[data-active] .blockr-dock-menu-lead,
-.blockr-dock-menu-row[data-active] .blockr-dock-menu-meta {
+.blockr-dock-menu-row[data-active] .blockr-dock-menu-lead {
   color: var(--bk-color-accent-foreground);
-}
-
-.blockr-dock-menu-row[data-danger][data-active] .blockr-dock-menu-lead {
-  color: var(--bk-color-destructive-text);
 }
 
 .blockr-dock-menu-label {
@@ -414,16 +394,6 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* Text in a monospaced face after the label, as the id of a block. */
-.blockr-dock-menu-meta {
-  flex-shrink: 0;
-  margin-left: calc(var(--bk-spacing) * 3);
-  padding-left: calc(var(--bk-spacing) * 4);
-  color: var(--bk-color-muted-foreground);
-  font-family: var(--bk-font-mono);
-  font-size: var(--bk-text-sm);
 }
 
 .blockr-dock-menu-divider {
@@ -652,57 +622,18 @@
 }
 
 /*
- * The toasts, one above the other in the window's bottom right corner, beside
- * the dock's root (./toasts.tsx).
- * They sit in the toast layer of blockr.ui's design system, above every other
- * layer.
- * The column scrolls where the toasts outgrow the window. Its padding keeps
- * their shadows from being cut off there, and it lets clicks through between
- * the toasts, so that the dock below takes them.
- */
-.blockr-dock-toasts {
-  position: fixed;
-  right: calc(var(--bk-spacing) * 2);
-  bottom: calc(var(--bk-spacing) * 2);
-  z-index: 1090;
-  box-sizing: border-box;
-  display: grid;
-  gap: calc(var(--bk-spacing) * 2);
-  width: 21rem;
-  max-width: calc(100vw - var(--bk-spacing) * 4);
-  max-height: calc(100dvh - var(--bk-spacing) * 4);
-  margin: 0;
-  padding: calc(var(--bk-spacing) * 2);
-  overflow-y: auto;
-  pointer-events: none;
-}
-
-/*
- * A toast takes the message style of blockr.ui's design system: the small
- * text, a medium radius, and a fill and edge for its severity.
- * A message's toast is neutral: a popover, with the default edge, as the
- * menus are.
+ * The toasts are blockr.ui's (./toasts.tsx): its region draws them one above
+ * the other in the window's bottom right corner, one above the overlays of
+ * blockr.ui, and each toast in the colours of an overlay, as the menus are,
+ * with the small text and a medium radius.
+ * So a message's toast is neutral, as the design system's message style has
+ * it.
  * An error's toast takes the colours of destructive, and a warning's those of
  * warning: the text of the colour, and its tint over the popover, with an
  * edge of the colour at 35% or 45%.
  * The tint lies over the popover, as a gradient over the background colour,
  * so that the page does not show through the toast.
  */
-.blockr-dock-toast {
-  display: flex;
-  align-items: flex-start;
-  gap: calc(var(--bk-spacing) * 2);
-  padding: calc(var(--bk-spacing) * 2) calc(var(--bk-spacing) * 3);
-  border: 1px solid var(--bk-color-border);
-  border-radius: calc(var(--bk-radius) * 0.8);
-  background-color: var(--bk-color-popover);
-  color: var(--bk-color-popover-foreground);
-  box-shadow: var(--bk-shadow-md);
-  font-size: var(--bk-text-sm);
-  pointer-events: auto;
-  transition: opacity 300ms;
-}
-
 .blockr-dock-toast[data-severity="error"] {
   border-color: color-mix(in oklab, var(--bk-color-destructive) 35%, transparent);
   background-image: linear-gradient(
@@ -719,17 +650,6 @@
     color-mix(in oklab, var(--bk-color-warning) 10%, transparent)
   );
   color: var(--bk-color-warning-text);
-}
-
-/* A message's toast fades before it goes, at once under reduced motion. */
-.blockr-dock-toast[data-fading] {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .blockr-dock-toast {
-    transition: none;
-  }
 }
 
 /*
@@ -765,58 +685,22 @@
 }
 
 /*
- * The link of a toast that shows a plugin's panel, under the message: a quiet
- * text button in the toast's colour, at weight 500 and underlined, with the
- * focus outline in ring.
+ * The link of a toast that shows a plugin's panel, under the message: the
+ * Link of blockr.ui in the toast's colour, at weight 500.
  */
 .blockr-dock-toast-link {
   justify-self: start;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
   font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-
-.blockr-dock-toast-link:hover {
-  text-decoration-thickness: 2px;
-}
-
-.blockr-dock-toast-link:focus-visible {
-  border-radius: calc(var(--bk-radius) * 0.6);
-  outline: 2px solid var(--bk-color-ring);
-  outline-offset: 2px;
 }
 
 /*
- * The button that closes a toast, a quiet icon button in the toast's colour,
- * with the fill of a hover and the focus outline in ring.
+ * The button that closes a toast, a quiet icon button of blockr.ui in the
+ * toast's colour, with the fill of a hover.
  */
 .blockr-dock-toast-close {
   flex: none;
   margin: calc(var(--bk-spacing) * -0.5) calc(var(--bk-spacing) * -1) 0 0;
-  padding: 0 calc(var(--bk-spacing) * 1.5);
-  border: 0;
-  border-radius: calc(var(--bk-radius) * 0.6);
-  background: transparent;
   color: inherit;
-  font: inherit;
-  font-size: var(--bk-text-lg);
-  line-height: 1.5;
-  cursor: pointer;
-}
-
-.blockr-dock-toast-close:hover {
-  background-color: var(--bk-color-accent);
-}
-
-.blockr-dock-toast-close:focus-visible {
-  outline: 2px solid var(--bk-color-ring);
-  outline-offset: 2px;
 }
 
 /*
@@ -896,8 +780,8 @@
  * Links, menus, the storage plugin's buttons, Undo, Redo and the options
  * button all take it, so that every control on the bar shows its label.
  * A menu's chevron follows its label, and flips up while the menu is open.
- * The storage plugin's buttons, Undo, Redo and the options button are the
- * Button of blockr.ui, whose quiet look these rules override.
+ * The buttons are the Button of blockr.ui, whose quiet look these rules
+ * override, and the links its Link, whose underline they take away.
  * A disabled button keeps its colour at half its opacity, as blockr.ui's
  * other buttons draw one.
  */
@@ -950,7 +834,9 @@
 }
 
 .blockr-dock-bar-button:focus-visible,
-.blockr-dock-bar-name:focus-visible {
+.blockr-dock-bar-name:focus-visible,
+.blockr-dock-bar-status:focus-visible,
+.blockr-dock-bar-warning:focus-visible {
   outline: 2px solid var(--bk-color-ring);
   outline-offset: 1px;
 }
@@ -1032,13 +918,36 @@ button.blockr-dock-bar-name:hover {
   min-width: 0;
 }
 
+/*
+ * The box around a disabled button of the storage plugin, on which its
+ * tooltip follows the pointer, since the button takes none (./navbar.tsx).
+ * The pointer passes through the button onto the box, and the box gives way
+ * on a narrow bar as the button does.
+ */
+.blockr-dock-bar-disabled {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.blockr-dock-bar-disabled > .blockr-dock-bar-button {
+  min-width: 0;
+  pointer-events: none;
+}
+
+/*
+ * A status is text in the muted colour.
+ * One with a tooltip of its own takes the focus, but runs nothing, so it keeps
+ * the default cursor.
+ */
 .blockr-dock-bar-status {
   display: inline-flex;
   align-items: center;
   height: calc(var(--bk-spacing) * 7.5);
   padding: 0 calc(var(--bk-spacing) * 1);
+  border-radius: calc(var(--bk-radius) * 0.8);
   color: var(--bk-color-muted-foreground);
   font-size: var(--bk-text-xs);
+  cursor: default;
 }
 
 /* The read-only pill, a status that no pointer acts on, as today's. */
@@ -1075,6 +984,7 @@ button.blockr-dock-bar-name:hover {
 /*
  * The warning in the place of a module that cannot draw, or of the storage
  * plugin's controls where controls() threw, whose tooltip says why.
+ * It takes the focus, so that the keyboard reaches its tooltip.
  */
 .blockr-dock-bar-warning {
   display: inline-flex;
@@ -1082,6 +992,7 @@ button.blockr-dock-bar-name:hover {
   justify-content: center;
   width: calc(var(--bk-spacing) * 7.5);
   height: calc(var(--bk-spacing) * 7.5);
+  border-radius: calc(var(--bk-radius) * 0.8);
   color: var(--bk-color-warning-text);
 }
 
@@ -1202,6 +1113,8 @@ button.blockr-dock-bar-name:hover {
  * under its row, 40 pixels high with the rule above it, which the tabs fill.
  * It holds the tabs, then the menu as a chevron alone.
  * The tabs scroll sideways where they outgrow the line, without a scrollbar.
+ * The tabs sit in the Toolbar of blockr.ui, whose row these rules keep on one
+ * line, with no gap, and whose tabs they stretch to the line's height.
  */
 .blockr-dock-bar-views[data-tabs] {
   position: absolute;
@@ -1218,6 +1131,9 @@ button.blockr-dock-bar-name:hover {
 .blockr-dock-tabs {
   display: flex;
   flex: 1 1 0;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
   min-width: 0;
   height: 100%;
   margin-left: calc(var(--bk-spacing) * -1);
@@ -1615,6 +1531,8 @@ button.blockr-dock-bar-name:hover {
 /*
  * The pin and the close button: quiet icon buttons of the design system at
  * its size xs, in muted-foreground, which take the fill of a hover.
+ * The pin is the ToggleButton of blockr.ui and the close button its Button,
+ * whose looks these rules override.
  */
 .blockr-dock-sidebar-button {
   flex: none;
@@ -1642,7 +1560,7 @@ button.blockr-dock-bar-name:hover {
 
 .blockr-dock-sidebar-button:focus-visible,
 .blockr-dock-sidebar-expand:focus-visible,
-.blockr-dock-sidebar-summary:focus-visible {
+.blockr-dock-sidebar-summary > button:focus-visible {
   outline: 2px solid var(--bk-color-ring);
   outline-offset: -2px;
 }
@@ -1675,14 +1593,15 @@ button.blockr-dock-bar-name:hover {
 
 /*
  * The pin leans while the sidebar floats, and stands upright on the wash of
- * primary, in primary-text, while it is pinned, as today's.
+ * primary, in primary-text, while it is pinned, as today's, in place of the
+ * fill of primary that blockr.ui's toggle takes while it is pressed.
  */
 .blockr-dock-sidebar-pin svg {
   transform: rotate(45deg);
   transition: transform 180ms ease;
 }
 
-.blockr-dock-sidebar-pin[aria-pressed="true"] {
+.blockr-dock-sidebar-header > .blockr-dock-sidebar-pin[aria-pressed="true"] {
   background: color-mix(in oklab, var(--bk-color-primary) 7%, transparent);
   color: var(--bk-color-primary-text);
 }
@@ -1700,8 +1619,9 @@ button.blockr-dock-bar-name:hover {
 /*
  * The body, which scrolls where what it holds outgrows the window.
  * Its content starts 16 pixels from the edge, and 16 pixels below the header,
- * through margins of what it holds rather than its own padding, since a summary
- * that stays at the top while the body scrolls would stay below that padding.
+ * through margins of what it holds rather than its own padding, since a
+ * category's header that stays at the top while the body scrolls would stay
+ * below that padding.
  */
 .blockr-dock-sidebar-body {
   flex: 1 1 auto;
@@ -1711,18 +1631,19 @@ button.blockr-dock-bar-name:hover {
 }
 
 /*
- * The categories, an accordion of `details` elements, each a card as core's
- * Edit board plugin draws each of its sections beside the sidebar: a 1px edge
- * in border at the medium radius, 12 pixels from the next card.
- * A category's summary is the card's header, 12 pixels from the edges, with
- * the category's name at weight 600 and the count of its board options in a
- * pill with an edge, as the plugin draws its sections' counts.
- * The chevron goes at the header's end, and flips up while the category is
- * expanded.
- * While the body scrolls, the summary of an expanded category stays at its
+ * The categories, blockr.ui's DisclosureGroup, each of them a Disclosure and a
+ * card, as core's Edit board plugin draws each of its sections beside the
+ * sidebar: a 1px edge in border at the medium radius, 12 pixels from the next
+ * card.
+ * A category's header is the card's header: the button of blockr.ui's
+ * disclosure, with its chevron at the start, which points down while the
+ * category is expanded, 12 pixels from the edges, with the category's name at
+ * weight 600 and the count of its board options in a pill with an edge, as
+ * the plugin draws its sections' counts.
+ * While the body scrolls, the header of an expanded category stays at its
  * top, on the card, so that what scrolls under it does not show through.
  * The card clips what it holds to its rounded corners, but clips rather than
- * scrolls, so that the summary still stays at the body's top.
+ * scrolls, so that the header still stays at the body's top.
  */
 .blockr-dock-sidebar-categories {
   display: grid;
@@ -1740,26 +1661,22 @@ button.blockr-dock-bar-name:hover {
   position: sticky;
   top: 0;
   z-index: 1;
+  background: var(--bk-color-card);
+  font-size: var(--bk-text-base);
+  font-weight: normal;
+}
+
+.blockr-dock-sidebar-summary > button {
   box-sizing: border-box;
-  display: flex;
-  align-items: center;
   gap: calc(var(--bk-spacing) * 2);
   min-height: calc(var(--bk-spacing) * 8);
   padding: 0 calc(var(--bk-spacing) * 3);
-  background: var(--bk-color-card);
-  list-style: none;
-  cursor: pointer;
+  border-radius: 0;
 }
 
-.blockr-dock-sidebar-summary::-webkit-details-marker {
-  display: none;
-}
-
-.blockr-dock-sidebar-summary:hover,
-.blockr-dock-sidebar-summary:focus-visible {
-  background:
-    linear-gradient(var(--bk-color-accent), var(--bk-color-accent)),
-    var(--bk-color-card);
+.blockr-dock-sidebar-summary > button:hover,
+.blockr-dock-sidebar-summary > button:focus-visible {
+  background: var(--bk-color-accent);
 }
 
 .blockr-dock-sidebar-summary-name {
@@ -1785,54 +1702,16 @@ button.blockr-dock-bar-name:hover {
   font-variant-numeric: tabular-nums;
 }
 
-.blockr-dock-sidebar-summary .blockr-dock-chevron {
-  flex: none;
-  margin-left: auto;
-  color: var(--bk-color-muted-foreground);
-}
-
-.blockr-dock-sidebar-category[open] > .blockr-dock-sidebar-summary .blockr-dock-chevron {
-  rotate: 180deg;
-}
-
 /*
- * A category's content folds open and shut over 0.22s, as a card's section
- * does, unless the reader asks for less motion: its block size moves between
- * 0 and its own, and it stays drawn until the fold has shut.
- * The fold opens from a block size of 0 that @starting-style gives, since
- * Chromium draws the opening at once without it.
- * A browser that cannot move a size to the content's own opens and shuts it
- * at once.
+ * A category's panel folds open and shut over 0.22s, as a card's section
+ * does, unless the reader asks for less motion: React Aria moves its height
+ * between 0 and that of what it holds, which blockr.ui's stylesheet moves at
+ * once under reduced motion.
  */
-.blockr-dock-sidebar-category {
-  interpolate-size: allow-keywords;
-}
-
-.blockr-dock-sidebar-category::details-content {
-  overflow: clip;
-  contain: layout;
-}
-
-.blockr-dock-sidebar-category:not([open])::details-content {
-  block-size: 0;
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .blockr-dock-sidebar-category::details-content {
-    transition-property: block-size, content-visibility, display;
+  .blockr-dock-sidebar-panel {
     transition-duration: 0.22s;
     transition-timing-function: ease;
-    transition-behavior: allow-discrete;
-  }
-
-  @starting-style {
-    .blockr-dock-sidebar-category[open]::details-content {
-      block-size: 0;
-    }
-  }
-
-  .blockr-dock-sidebar-summary .blockr-dock-chevron {
-    transition: rotate 0.2s ease;
   }
 }
 

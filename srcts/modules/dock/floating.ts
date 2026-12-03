@@ -1,5 +1,5 @@
-// A menu or a tooltip is a popover, which the browser draws in the top layer,
-// fixed to the window beside the element that it opens from.
+// One of the dock's menus is a popover, which the browser draws in the top
+// layer, fixed to the window beside the button that opens it (./menu.tsx).
 // Where script places it, it follows that element as the page scrolls, as the
 // window changes its size and as its own size changes, as a menu's does while
 // the user searches it.

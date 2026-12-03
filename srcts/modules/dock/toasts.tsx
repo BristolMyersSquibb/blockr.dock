@@ -3,15 +3,17 @@
 // them, the way core's basic frontend shows its toasts
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.2#proposal,
 // https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.1.14#cores-basic-frontend).
+// The toasts are those of blockr.ui, React Aria's, in a queue of the opening,
+// as core's basic frontend has them:
 // - The toasts sit in the window's bottom right corner, one above the other,
-//   in the order that their notifications came, so the latest is lowest.
+//   the latest lowest.
 // - The first line of a toast names what its notification concerns, with the
 //   package that the notification's source names. Below it, the toast shows
 //   the message as text.
-// - A message's toast fades after five seconds, but not while the pointer
-//   rests on it or the keyboard's focus is in it. Its five seconds start
-//   again once neither is. A warning's or an error's toast stays until the
-//   user closes it.
+// - A message's toast fades after five seconds, while a warning's or an
+//   error's toast stays until the user closes it. React Aria pauses the five
+//   seconds of every message's toast while the pointer rests on the toasts or
+//   the keyboard's focus is in them.
 // - A toast goes as soon as core withdraws its notification. A toast that
 //   faded or that the user closed does not come back while its notification
 //   holds. The dock keeps the ids of those notifications for the opening, and
@@ -24,13 +26,18 @@
 //   the panel, the link shows it in the active view, which adds it at the
 //   default place, as the dock's command show_panel does.
 //   The toast goes once the active view holds the panel, since the panel's
-//   tab then shows a dot (./dock.tsx). It comes back, with its five seconds
-//   anew for a message, where the active view changes to one that holds no
-//   panel of the plugin, unless it faded or the user closed it before.
+//   tab then shows a dot (./dock.tsx). It comes back, as the latest toast and
+//   with its five seconds anew for a message, where the active view changes
+//   to one that holds no panel of the plugin, unless it faded or the user
+//   closed it before.
 //   On a locked board, where no view holds the panel, the toast has no link,
 //   since a locked dock adds no panel.
 // - A message's toast is a status, and a warning's or an error's is an alert,
 //   which a screen reader reads out at once.
+// - The region of the toasts sits one above the overlays of blockr.ui, so
+//   that a modal that a plugin opens covers no toast. React Aria leaves the
+//   region within reach while a modal makes the rest of the page inert, so
+//   the user can still close a toast, and F6 moves the focus to the toasts.
 // - The stylesheet draws an error's toast and a warning's in the message style
 //   of blockr.ui's design system (./index.css). The design system gives a
 //   message no colour, since blue means "on" there, so a message's toast is
@@ -39,55 +46,28 @@
 import type { Board, BoardObject, CoreApi, Notification, PluginClassId } from "@blockr/core";
 import { idText } from "@blockr/core/ids";
 import { useBoard } from "@blockr/core/react";
-import { useSyncExternalStore } from "react";
+import { Button, Icon, Link, Text, Toast, ToastContent, ToastQueue, ToastRegion } from "@blockr/ui";
+import type { QueuedToast } from "@blockr/ui";
 import type { ReactElement } from "react";
 import { dockState } from "../../commands/index.ts";
+import { X } from "../../icons/index.ts";
 import { places, viewOrder } from "../../state/index.ts";
 import type { Panel } from "../../state/index.ts";
 import { runEdit } from "./context.ts";
 import type { Batch } from "./context.ts";
 import { asToast, panelPlugin } from "./notifications.ts";
 
-// How long a message's toast shows before it fades, and how long it takes to
-// fade, in milliseconds.
+// How long a message's toast shows before it goes, in milliseconds, its fade
+// included.
 export const SHOWN_FOR = 5000;
-export const FADES_FOR = 300;
 
-export interface Toast {
-  readonly notification: Notification;
-  // Whether it is fading, once a message's five seconds are up.
-  readonly fading: boolean;
-}
-
-// What keeps a message's toast from fading.
-type Keeper = "pointer" | "focus";
-
-// The toasts of one opening, which a component follows as React's
-// useSyncExternalStore follows a store, through `list` and `subscribe`.
+// The toasts of one opening.
 export interface Toasts {
-  // The toasts that show, the same array until one comes or goes, or starts
-  // or stops fading.
-  readonly list: () => readonly Toast[];
-  // Calls `fn` whenever the list changes.
-  readonly subscribe: (fn: () => void) => () => void;
-  // Hides the toast of the notification, as the user closes it.
-  readonly close: (id: string) => void;
-  // Keeps the toast of a message from fading, as the pointer rests on it or
-  // the keyboard's focus moves into it.
-  readonly keep: (id: string, by: Keeper) => void;
-  // Lets the toast fade again, as the pointer or the focus leaves it. Once
-  // neither keeps it, its five seconds start again.
-  readonly release: (id: string, by: Keeper) => void;
-  // Stops following the notifications, and stops every toast's timer.
+  // The queue of the toasts, which blockr.ui's ToastRegion draws, each holding
+  // its notification.
+  readonly queue: ToastQueue<Notification>;
+  // Stops following the notifications.
   readonly stop: () => void;
-}
-
-// A toast that shows, with the timer of a message's toast, which counts down
-// its five seconds or its fade, and what keeps it from fading.
-interface Shown {
-  toast: Toast;
-  timer: ReturnType<typeof setTimeout> | undefined;
-  readonly kept: Set<Keeper>;
 }
 
 // Follows the notifications of CoreApi, and the board, on which the active
@@ -101,51 +81,14 @@ export function createToasts(
   drawn: ReadonlyMap<PluginClassId, string>,
 ): Toasts {
   const { notifications, store } = core;
-  // The toasts that show, by the ids of their notifications.
-  const shown = new Map<string, Shown>();
+  const queue = new ToastQueue<Notification>();
+  // The key of the toast of each notification that shows, by the
+  // notification's id.
+  const keys = new Map<string, string>();
   // The ids of the notifications whose toasts faded or that the user closed,
   // while the notifications hold.
   const gone = new Set<string>();
-  const listeners = new Set<() => void>();
   let heard = notifications.get();
-  let list: readonly Toast[] = [];
-  let stopped = false;
-
-  // Lists the toasts that show, in the order of their notifications, and
-  // tells the subscribers where the list changed.
-  function publish(): void {
-    const next = heard.flatMap((notification) => {
-      const toast = shown.get(notification.id)?.toast;
-      return toast === undefined ? [] : [toast];
-    });
-    if (next.length === list.length && next.every((toast, i) => toast === list[i])) return;
-    list = next;
-    for (const fn of [...listeners]) fn();
-  }
-
-  // Starts the five seconds of a message's toast, unless something keeps it.
-  function countDown(id: string, toast: Shown): void {
-    if (stopped || toast.toast.notification.severity !== "message" || toast.kept.size > 0) return;
-    clearTimeout(toast.timer);
-    toast.timer = setTimeout(() => {
-      toast.toast = { ...toast.toast, fading: true };
-      toast.timer = setTimeout(() => {
-        hide(id);
-      }, FADES_FOR);
-      publish();
-    }, SHOWN_FOR);
-  }
-
-  // Hides the toast, which faded or which the user closed, while its
-  // notification holds.
-  function hide(id: string): void {
-    const toast = shown.get(id);
-    if (toast === undefined) return;
-    clearTimeout(toast.timer);
-    shown.delete(id);
-    gone.add(id);
-    publish();
-  }
 
   // Follows the notifications that hold, on the board as it is: drops the
   // toasts of those that core withdrew and of those that a panel of the
@@ -154,27 +97,30 @@ export function createToasts(
   function update(): void {
     const board = store.board();
     const toasted = new Set(heard.filter((notification) => asToast(notification, board, drawn)).map((notification) => notification.id));
-    for (const [id, toast] of shown) {
+    for (const [id, key] of keys) {
       if (toasted.has(id)) continue;
-      clearTimeout(toast.timer);
-      shown.delete(id);
+      keys.delete(id);
+      queue.close(key);
     }
     const holding = new Set(heard.map((notification) => notification.id));
     for (const id of gone) {
       if (!holding.has(id)) gone.delete(id);
     }
     for (const notification of heard) {
-      if (!toasted.has(notification.id) || gone.has(notification.id)) continue;
-      const toast = shown.get(notification.id);
-      if (toast === undefined) {
-        const added: Shown = { toast: { notification, fading: false }, timer: undefined, kept: new Set() };
-        shown.set(notification.id, added);
-        countDown(notification.id, added);
-      } else if (toast.toast.notification !== notification) {
-        toast.toast = { ...toast.toast, notification };
-      }
+      const { id } = notification;
+      if (!toasted.has(id) || gone.has(id) || keys.has(id)) continue;
+      const key = queue.add(notification, {
+        timeout: notification.severity === "message" ? SHOWN_FOR : undefined,
+        // A toast that faded or that the user closed, rather than one that
+        // the dock dropped, which no longer has its key.
+        onClose: () => {
+          if (keys.get(id) !== key) return;
+          keys.delete(id);
+          gone.add(id);
+        },
+      });
+      keys.set(id, key);
     }
-    publish();
   }
 
   const offNotifications = notifications.subscribe((all) => {
@@ -187,37 +133,10 @@ export function createToasts(
   update();
 
   return {
-    list: () => list,
-    subscribe(fn) {
-      const wrapped = (): void => {
-        fn();
-      };
-      listeners.add(wrapped);
-      return () => {
-        listeners.delete(wrapped);
-      };
-    },
-    close: hide,
-    keep(id, by) {
-      const toast = shown.get(id);
-      if (toast === undefined) return;
-      toast.kept.add(by);
-      clearTimeout(toast.timer);
-      toast.timer = undefined;
-      if (!toast.toast.fading) return;
-      toast.toast = { ...toast.toast, fading: false };
-      publish();
-    },
-    release(id, by) {
-      const toast = shown.get(id);
-      if (toast?.kept.delete(by) !== true) return;
-      countDown(id, toast);
-    },
+    queue,
     stop() {
-      stopped = true;
       offNotifications();
       offBoard();
-      for (const toast of shown.values()) clearTimeout(toast.timer);
     },
   };
 }
@@ -294,25 +213,22 @@ export interface ToastListProps {
   readonly drawn: ReadonlyMap<PluginClassId, string>;
 }
 
-// The toasts that show, one above the other in the window's bottom right
-// corner, the latest lowest, or nothing while none shows.
+// The toasts, in blockr.ui's ToastRegion, which draws them one above the other
+// in the window's bottom right corner, the latest lowest, and nothing while
+// none shows.
 // The toasts follow the board, so that a block renamed while its toast shows
 // goes by its new name there.
-export function ToastList({ core, toasts, drawn }: ToastListProps): ReactElement | null {
-  const list = useSyncExternalStore(toasts.subscribe, toasts.list);
+export function ToastList({ core, toasts, drawn }: ToastListProps): ReactElement {
   const board = useBoard(core);
-  if (list.length === 0) return null;
   return (
-    <section className="blockr-dock-toasts" aria-label="Notifications">
-      {list.map((toast) => {
-        const plugin = panelPlugin(toast.notification, drawn);
+    <ToastRegion queue={toasts.queue} className="blockr-dock-toasts">
+      {({ toast }) => {
+        const plugin = panelPlugin(toast.content, drawn);
         const showing = plugin === undefined ? undefined : panelShowing(board, plugin, core);
         return (
           <ToastItem
-            key={toast.notification.id}
             toast={toast}
-            title={concerned(toast.notification.about, core, board)}
-            toasts={toasts}
+            title={concerned(toast.content.about, core, board)}
             show={
               showing === undefined
                 ? undefined
@@ -322,70 +238,46 @@ export function ToastList({ core, toasts, drawn }: ToastListProps): ReactElement
             }
           />
         );
-      })}
-    </section>
+      }}
+    </ToastRegion>
   );
 }
 
 interface ToastItemProps {
-  readonly toast: Toast;
+  readonly toast: QueuedToast<Notification>;
   readonly title: string;
-  readonly toasts: Toasts;
   // Shows the panel of the plugin that the notification concerns, where the
   // toast has a link that shows it.
   readonly show: (() => void) | undefined;
 }
 
-// A toast: what its notification concerns, with the package that its source
-// names, its message, the link that shows the panel of the plugin that it
-// concerns, where it has one, and a button that closes it.
-function ToastItem({ toast, title, toasts, show }: ToastItemProps): ReactElement {
-  const { notification, fading } = toast;
-  const { id, severity } = notification;
+// A toast, blockr.ui's Toast: what its notification concerns, with the package
+// that its source names, its message, the link that shows the panel of the
+// plugin that it concerns, where it has one, and a button that closes it,
+// which shows Lucide's cross.
+function ToastItem({ toast, title, show }: ToastItemProps): ReactElement {
+  const notification = toast.content;
+  const { severity } = notification;
   const pkg = sourcePackage(notification);
   return (
-    <div
-      className="blockr-dock-toast"
-      role={severity === "message" ? "status" : "alert"}
-      data-severity={severity}
-      data-fading={fading ? "" : undefined}
-      onPointerEnter={() => {
-        toasts.keep(id, "pointer");
-      }}
-      onPointerLeave={() => {
-        toasts.release(id, "pointer");
-      }}
-      onFocus={() => {
-        toasts.keep(id, "focus");
-      }}
-      onBlur={(event) => {
-        if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) {
-          toasts.release(id, "focus");
-        }
-      }}
-    >
-      <div className="blockr-dock-toast-text">
-        <p className="blockr-dock-toast-title">
+    <Toast toast={toast} className="blockr-dock-toast" data-severity={severity}>
+      <ToastContent role={severity === "message" ? "status" : undefined} className="blockr-dock-toast-text">
+        <Text slot="title" elementType="p" className="blockr-dock-toast-title">
           {title}
           {pkg === undefined ? null : <span className="blockr-dock-toast-package"> · {pkg}</span>}
-        </p>
-        <p className="blockr-dock-toast-message">{notification.message}</p>
+        </Text>
+        <Text slot="description" elementType="p" className="blockr-dock-toast-message">
+          {notification.message}
+        </Text>
         {show === undefined ? null : (
-          <button type="button" className="blockr-dock-toast-link" onClick={show}>
+          <Link variant="secondary" className="blockr-dock-toast-link" onPress={show}>
             Show panel
-          </button>
+          </Link>
         )}
-      </div>
-      <button
-        type="button"
-        className="blockr-dock-toast-close"
-        aria-label="Close"
-        onClick={() => {
-          toasts.close(id);
-        }}
-      >
-        <span aria-hidden="true">×</span>
-      </button>
-    </div>
+      </ToastContent>
+      <Button slot="close" variant="quiet" className="blockr-dock-toast-close">
+        <Icon icon={X} size={14} />
+      </Button>
+    </Toast>
   );
 }

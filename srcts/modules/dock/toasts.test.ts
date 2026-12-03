@@ -1,12 +1,13 @@
 // The toasts of the dock, followed from notifications and a board that the
-// test sets, as CoreApi would hold them, with the browser's timers faked.
+// test sets, as CoreApi would hold them. React Aria's queue holds them, and
+// its region, which the page tests draw, times them (./index.test.tsx).
 
 import type { Board, BoardObject, CoreApi, Notification, NotificationSource, PluginClassId } from "@blockr/core";
 import { id } from "@blockr/core/stubs";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
 import { DOCK } from "../../commands/index.ts";
 import type { DockState, Grid, Panel } from "../../state/index.ts";
-import { concerned, createToasts, FADES_FOR, panelShowing, SHOWN_FOR, sourcePackage } from "./toasts.tsx";
+import { concerned, createToasts, panelShowing, SHOWN_FOR, sourcePackage } from "./toasts.tsx";
 import type { Toasts } from "./toasts.tsx";
 
 // Notifications that hold what the test sets, the same array until it sets
@@ -108,8 +109,21 @@ function raised(
   return { id, severity, message: `${severity} ${id}`, source, ...(about === undefined ? {} : { about }) };
 }
 
-// The ids of the notifications whose toasts show, each marked where it fades.
-const ids = (toasts: Toasts): string[] => toasts.list().map((toast) => `${toast.notification.id}${toast.fading ? " fading" : ""}`);
+// The ids of the notifications whose toasts show, top to bottom, as the
+// region lays out the queue, whose latest toast comes first.
+const ids = (toasts: Toasts): string[] => toasts.queue.visibleToasts.map((toast) => toast.content.id).reverse();
+
+// The toast of the notification, which throws where none shows.
+function toastOf(toasts: Toasts, id: string) {
+  const toast = toasts.queue.visibleToasts.find((shown) => shown.content.id === id);
+  if (toast === undefined) throw new Error(`Found no toast of ${id}.`);
+  return toast;
+}
+
+// Closes the toast of the notification, as the user or its five seconds do.
+function close(toasts: Toasts, id: string): void {
+  toasts.queue.close(toastOf(toasts, id).key);
+}
 
 const made: Toasts[] = [];
 function createTestToasts(
@@ -121,13 +135,8 @@ function createTestToasts(
   return toasts;
 }
 
-beforeEach(() => {
-  vi.useFakeTimers();
-});
-
 afterEach(() => {
   for (const toasts of made.splice(0)) toasts.stop();
-  vi.useRealTimers();
 });
 
 describe("the toasts", () => {
@@ -156,91 +165,29 @@ describe("the toasts", () => {
     const toasts = createTestToasts(given.notifications);
 
     expect(ids(toasts)).toEqual(["board", "stack", "edit"]);
-    const shown = toasts.list();
+    const shown = toastOf(toasts, "board");
     given.set([...given.notifications.get(), raised("option", "message", { option: id("blockr.core", "n_rows") })]);
     expect(ids(toasts)).toEqual(["board", "stack", "edit", "option"]);
-    expect(toasts.list()[0]).toBe(shown[0]);
+    expect(toastOf(toasts, "board")).toBe(shown);
   });
 
-  test("call their subscribers as the list changes, and keep the same list until a toast comes, goes or starts to fade", () => {
-    const evaluation: NotificationSource = {
-      kind: "r",
-      class: ["simpleError", "error", "condition"],
-      request: { type: "evaluate", phase: "expr" },
-    };
-    const given = holding([raised("a", "error")]);
-    const toasts = createTestToasts(given.notifications);
-    const heard = vi.fn();
-    const off = toasts.subscribe(heard);
-    const before = toasts.list();
+  test("give a message's toast five seconds, and none to a warning's or an error's, which stay until the user closes them", () => {
+    const toasts = createTestToasts(holding([raised("m", "message"), raised("w", "warning"), raised("e", "error")]).notifications);
 
-    given.set([...given.notifications.get(), raised("b", "error", { block: "b" }, evaluation)]);
-    expect(toasts.list()).toBe(before);
-    expect(heard).not.toHaveBeenCalled();
-
-    given.set([raised("a", "error"), raised("c", "message")]);
-    expect(toasts.list()).not.toBe(before);
-    expect(heard).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(SHOWN_FOR);
-    expect(heard).toHaveBeenCalledTimes(2);
-
-    off();
-    given.set([]);
-    expect(heard).toHaveBeenCalledTimes(2);
-  });
-
-  test("fade for a message after five seconds and then go, while a warning's and an error's stay until the user closes them", () => {
-    const given = holding([raised("m", "message"), raised("w", "warning"), raised("e", "error")]);
-    const toasts = createTestToasts(given.notifications);
-
-    vi.advanceTimersByTime(SHOWN_FOR - 1);
-    expect(ids(toasts)).toEqual(["m", "w", "e"]);
-    vi.advanceTimersByTime(1);
-    expect(ids(toasts)).toEqual(["m fading", "w", "e"]);
-    vi.advanceTimersByTime(FADES_FOR);
-    expect(ids(toasts)).toEqual(["w", "e"]);
-
-    vi.advanceTimersByTime(60_000);
-    expect(ids(toasts)).toEqual(["w", "e"]);
-    toasts.close("e");
-    expect(ids(toasts)).toEqual(["w"]);
-  });
-
-  test("keep a message's toast while the pointer rests on it or the focus is in it, and start its five seconds again once neither does", () => {
-    const given = holding([raised("m", "message")]);
-    const toasts = createTestToasts(given.notifications);
-
-    vi.advanceTimersByTime(SHOWN_FOR - 1000);
-    toasts.keep("m", "pointer");
-    toasts.keep("m", "focus");
-    vi.advanceTimersByTime(60_000);
-    expect(ids(toasts)).toEqual(["m"]);
-    toasts.release("m", "pointer");
-    vi.advanceTimersByTime(60_000);
-    expect(ids(toasts)).toEqual(["m"]);
-
-    toasts.release("m", "focus");
-    vi.advanceTimersByTime(SHOWN_FOR - 1);
-    expect(ids(toasts)).toEqual(["m"]);
-    vi.advanceTimersByTime(1);
-    expect(ids(toasts)).toEqual(["m fading"]);
-
-    // The pointer that comes to rest on a fading toast keeps it.
-    toasts.keep("m", "pointer");
-    expect(ids(toasts)).toEqual(["m"]);
-    vi.advanceTimersByTime(60_000);
-    expect(ids(toasts)).toEqual(["m"]);
-    toasts.release("m", "pointer");
-    vi.advanceTimersByTime(SHOWN_FOR + FADES_FOR);
-    expect(ids(toasts)).toEqual([]);
+    expect(toasts.queue.visibleToasts.map((toast) => [toast.content.id, toast.timeout])).toEqual([
+      ["e", undefined],
+      ["w", undefined],
+      ["m", SHOWN_FOR],
+    ]);
   });
 
   test("go as soon as core withdraws their notifications, and do not come back while a notification holds once they faded or the user closed them", () => {
     const given = holding([raised("m", "message"), raised("w", "warning"), raised("e", "error")]);
     const toasts = createTestToasts(given.notifications);
 
-    toasts.close("w");
-    vi.advanceTimersByTime(SHOWN_FOR + FADES_FOR);
+    // The user closes w's toast, and m's goes after its five seconds.
+    close(toasts, "w");
+    close(toasts, "m");
     expect(ids(toasts)).toEqual(["e"]);
     // Core holds the same notifications in a new array.
     given.set([...given.notifications.get()]);
@@ -248,65 +195,55 @@ describe("the toasts", () => {
 
     given.set([raised("w", "warning")]);
     expect(ids(toasts)).toEqual([]);
-    expect(vi.getTimerCount()).toBe(0);
     // A notification that core raises again once it withdrew it, with the
     // same id, as one of core's own, shows again.
     given.set([raised("m", "message"), raised("e", "error")]);
     expect(ids(toasts)).toEqual(["m", "e"]);
   });
 
-  test("keep their state where core holds a notification anew under the same id, and show what it holds now", () => {
+  test("keep one toast for a notification that core holds anew under the same id", () => {
     const given = holding([raised("m", "message")]);
     const toasts = createTestToasts(given.notifications);
-    vi.advanceTimersByTime(SHOWN_FOR);
-    expect(ids(toasts)).toEqual(["m fading"]);
+    const shown = toastOf(toasts, "m");
 
-    // R replied to the same request again, with the same condition.
-    const again = { ...raised("m", "message"), message: "message m, again" };
-    given.set([again]);
-    expect(ids(toasts)).toEqual(["m fading"]);
-    expect(toasts.list()[0]?.notification).toBe(again);
-    vi.advanceTimersByTime(FADES_FOR);
-    expect(ids(toasts)).toEqual([]);
+    // R replied to the same request again, with the same condition, which
+    // core holds as a new object under the same id.
+    given.set([{ ...raised("m", "message") }]);
+    expect(toasts.queue.visibleToasts).toEqual([shown]);
   });
 
-  test("stop following the notifications and the board, and stop their timers, once stopped", () => {
+  test("stop following the notifications and the board once stopped", () => {
     const given = holding([raised("m", "message")]);
     const board = storing(plainBoard);
     const toasts = createTestToasts(given.notifications, board.store);
-    toasts.keep("m", "pointer");
 
     toasts.stop();
     expect(given.listening()).toBe(0);
     expect(board.listening()).toBe(0);
-    toasts.release("m", "pointer");
-    vi.advanceTimersByTime(60_000);
+    given.set([]);
     expect(ids(toasts)).toEqual(["m"]);
-    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
 describe("the toast of a notification about a plugin whose panel the dock draws", () => {
   const edit = { plugin: EDIT_PLUGIN };
 
-  test("shows while the active view holds no panel of the plugin, goes once it holds one, and comes back once it holds none again", () => {
-    const given = holding([raised("e", "error", edit), raised("m", "message", edit)]);
+  test("shows while the active view holds no panel of the plugin, goes once it holds one, and comes back once it holds none again, as the latest toast", () => {
+    const given = holding([raised("e", "error", edit), raised("board", "error"), raised("m", "message", edit)]);
     const board = storing(boardWith({ main: groupGrid(), side: groupGrid(EDIT_PANEL) }, "main"));
     const toasts = createTestToasts(given.notifications, board.store);
-    expect(ids(toasts)).toEqual(["e", "m"]);
+    expect(ids(toasts)).toEqual(["e", "board", "m"]);
+    const before = toastOf(toasts, "m");
 
-    vi.advanceTimersByTime(SHOWN_FOR - 1000);
     board.set(boardWith({ main: groupGrid(), side: groupGrid(EDIT_PANEL) }, "side"));
-    expect(ids(toasts)).toEqual([]);
-    expect(vi.getTimerCount()).toBe(0);
+    expect(ids(toasts)).toEqual(["board"]);
 
-    // The message's toast counts its five seconds anew.
+    // The toasts come back after the board's, and the message's with its five
+    // seconds anew, in a toast of its own.
     board.set(boardWith({ main: groupGrid(), side: groupGrid(EDIT_PANEL) }, "main"));
-    expect(ids(toasts)).toEqual(["e", "m"]);
-    vi.advanceTimersByTime(SHOWN_FOR - 1);
-    expect(ids(toasts)).toEqual(["e", "m"]);
-    vi.advanceTimersByTime(1 + FADES_FOR);
-    expect(ids(toasts)).toEqual(["e"]);
+    expect(ids(toasts)).toEqual(["board", "e", "m"]);
+    expect(toastOf(toasts, "m")).not.toBe(before);
+    expect(toastOf(toasts, "m").timeout).toBe(SHOWN_FOR);
   });
 
   test("goes as the active view comes to hold the panel, which a command adds", () => {
@@ -324,8 +261,8 @@ describe("the toast of a notification about a plugin whose panel the dock draws"
     const board = storing(boardWith({ main: groupGrid(), side: groupGrid(EDIT_PANEL) }, "main"));
     const toasts = createTestToasts(given.notifications, board.store);
 
-    toasts.close("e");
-    vi.advanceTimersByTime(SHOWN_FOR + FADES_FOR);
+    close(toasts, "e");
+    close(toasts, "m");
     expect(ids(toasts)).toEqual([]);
     board.set(boardWith({ main: groupGrid(), side: groupGrid(EDIT_PANEL) }, "side"));
     board.set(boardWith({ main: groupGrid(), side: groupGrid(EDIT_PANEL) }, "main"));

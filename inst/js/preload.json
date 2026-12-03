@@ -20,7 +20,8 @@
     "@blockr/ui",
     "react/jsx-runtime",
     "react",
-    "@blockr/core/components"
+    "@blockr/core/components",
+    "react-aria-components"
   ],
   "sync-rails-option.js": [
     "@blockr/core/react",

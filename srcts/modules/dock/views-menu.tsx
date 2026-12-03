@@ -47,12 +47,24 @@
 // the active view.
 // Where the tabs outgrow the line, it scrolls sideways, and it brings the
 // marked tab into view as the active view changes.
+// The line is the Toolbar of blockr.ui: Tab moves the focus into the line and
+// out of it again, and the arrow keys move it between the tabs.
+// The menu of a folder's tab lies outside the line on the page, at the end of
+// its body, so that its own arrow keys reach it rather than the line.
+//
+// The button of the views menu has blockr.ui's tooltip, which follows the
+// pointer and the focus on the button (./tip.tsx): "Views" for the chevron
+// alone, or the active view's name in full, where the bar cuts the name short.
+// It shows nothing while the menu is open.
+// The rows of manage mode keep the browser's tooltips (./tips.ts).
 
 import type { CommandId, CoreApi, Json } from "@blockr/core";
 import { useBoard } from "@blockr/core/react";
-import { Icon } from "@blockr/ui";
+import { Icon, Toolbar } from "@blockr/ui";
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties, FocusEvent, PointerEvent, ReactElement } from "react";
+import { createPortal } from "react-dom";
+import { ToolbarContext } from "react-aria-components";
 import { dockState } from "../../commands/index.ts";
 import { ChevronDown, GripVertical, Plus, SlidersHorizontal, X } from "../../icons/index.ts";
 import { foldersHolding, inFolder, sameEntry } from "../../state/index.ts";
@@ -62,7 +74,8 @@ import { Menu, useMenuButton, useMenuSurface } from "./menu.tsx";
 import type { Closing, MenuRow } from "./menu.tsx";
 import { NameField } from "./name-field.tsx";
 import type { OpenFolders } from "./open-folders.ts";
-import { cutTip } from "./tips.ts";
+import { ElementTooltip } from "./tip.tsx";
+import { cutText, cutTip } from "./tips.ts";
 import { dropAt, rowsOf } from "./views-list.ts";
 import type { Drop, Mark, Row, Span } from "./views-list.ts";
 
@@ -121,7 +134,7 @@ function ViewsMenu({ state, openFolders, tabs }: ViewsMenuProps): ReactElement {
   const { core } = useDock();
   const open = useOpenFolders(openFolders);
   const [opened, setOpened] = useState<Opened | null>(null);
-  const button = useRef<HTMLButtonElement>(null);
+  const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const props = useMenuButton(
     opened !== null,
     (anchor, keyboard) => {
@@ -132,10 +145,13 @@ function ViewsMenu({ state, openFolders, tabs }: ViewsMenuProps): ReactElement {
       setOpened(null);
     },
   );
-  const close = useCallback((how: Closing) => {
-    setOpened(null);
-    if (how.restore) button.current?.focus({ preventScroll: true, focusVisible: !how.pointer });
-  }, []);
+  const close = useCallback(
+    (how: Closing) => {
+      setOpened(null);
+      if (how.restore) button?.focus({ preventScroll: true, focusVisible: !how.pointer });
+    },
+    [button],
+  );
   const active = state.active === null ? undefined : state.views[state.active];
   const name = active?.name ?? "Views";
 
@@ -165,11 +181,10 @@ function ViewsMenu({ state, openFolders, tabs }: ViewsMenuProps): ReactElement {
   return (
     <>
       <button
-        ref={button}
+        ref={setButton}
         type="button"
         className={tabs ? "blockr-dock-bar-button blockr-dock-views-chevron" : "blockr-dock-bar-button blockr-dock-views-button"}
         aria-label={tabs ? "Views" : `Views: ${name}`}
-        {...(tabs ? { title: "Views" } : cutTip((cut) => (cut ? name : undefined)))}
         {...props}
       >
         {tabs ? null : <span className="blockr-dock-bar-label">{name}</span>}
@@ -177,6 +192,15 @@ function ViewsMenu({ state, openFolders, tabs }: ViewsMenuProps): ReactElement {
           <Icon icon={ChevronDown} size={12} />
         </span>
       </button>
+      <ElementTooltip
+        element={button}
+        tip={(el) => {
+          if (opened !== null) return null;
+          if (tabs) return "Views";
+          return cutText(el) ? name : null;
+        }}
+        focus
+      />
       {opened === null ? null : opened.managing ? (
         <Manage
           anchor={opened.anchor}
@@ -274,7 +298,7 @@ function Manage({ anchor, keyboard, state, openFolders, onClose, onDone }: Manag
   const dragging = useRef<Drag | undefined>(undefined);
   const rowList = useRef<HTMLDivElement>(null);
 
-  useMenuSurface(ref, anchor, { depth: 0, align: "end", keyboard, onClose });
+  useMenuSurface(ref, anchor, { align: "end", keyboard, onClose });
   useLayoutEffect(() => {
     ref.current?.focus({ preventScroll: true });
   }, []);
@@ -606,7 +630,7 @@ interface TabLineProps {
 // The line of tabs under the bar, while the board option view_tabs is on.
 function TabLine({ state, openFolders }: TabLineProps): ReactElement {
   const { core } = useDock();
-  const line = useRef<HTMLElement>(null);
+  const line = useRef<HTMLDivElement>(null);
   const { active } = state;
   // The folder at the top that holds the active view, whose tab the line
   // marks.
@@ -616,26 +640,31 @@ function TabLine({ state, openFolders }: TabLineProps): ReactElement {
     reveal(line.current);
   }, [active, outer]);
 
+  // The Toolbar of blockr.ui takes no ref, so the line's element comes
+  // through React Aria's context of the toolbar, whose props React Aria's
+  // Toolbar merges with its own.
   return (
-    <nav ref={line} className="blockr-dock-tabs" aria-label="Views">
-      {inFolder(state, null).map((entry) =>
-        "view" in entry ? (
-          <button
-            key={keyOf(entry)}
-            type="button"
-            className="blockr-dock-tab"
-            aria-current={entry.view === active ? "page" : undefined}
-            onClick={() => {
-              activate(core, state, entry.view);
-            }}
-          >
-            {nameOf(state, entry)}
-          </button>
-        ) : (
-          <FolderTab key={keyOf(entry)} state={state} folder={entry.folder} current={entry.folder === outer} openFolders={openFolders} />
-        ),
-      )}
-    </nav>
+    <ToolbarContext value={{ ref: line }}>
+      <Toolbar className="blockr-dock-tabs" aria-label="Views">
+        {inFolder(state, null).map((entry) =>
+          "view" in entry ? (
+            <button
+              key={keyOf(entry)}
+              type="button"
+              className="blockr-dock-tab"
+              aria-current={entry.view === active ? "page" : undefined}
+              onClick={() => {
+                activate(core, state, entry.view);
+              }}
+            >
+              {nameOf(state, entry)}
+            </button>
+          ) : (
+            <FolderTab key={keyOf(entry)} state={state} folder={entry.folder} current={entry.folder === outer} openFolders={openFolders} />
+          ),
+        )}
+      </Toolbar>
+    </ToolbarContext>
   );
 }
 
@@ -647,7 +676,9 @@ interface FolderTabProps {
   readonly openFolders: OpenFolders;
 }
 
-// The tab of a folder, which opens a menu of what the folder holds.
+// The tab of a folder, which opens a menu of what the folder holds, at the end
+// of the page's body, outside the line of tabs, as the comment at the top of
+// this file says.
 function FolderTab({ state, folder, current, openFolders }: FolderTabProps): ReactElement {
   const { core } = useDock();
   const open = useOpenFolders(openFolders);
@@ -676,16 +707,19 @@ function FolderTab({ state, folder, current, openFolders }: FolderTabProps): Rea
           <Icon icon={ChevronDown} size={12} />
         </span>
       </button>
-      {opened === null ? null : (
-        <Menu
-          anchor={opened.anchor}
-          label={name}
-          groups={[{ key: "views", rows: viewRows(core, state, folder, open, openFolders) }]}
-          note="This folder is empty."
-          keyboard={opened.keyboard}
-          onClose={close}
-        />
-      )}
+      {opened === null
+        ? null
+        : createPortal(
+            <Menu
+              anchor={opened.anchor}
+              label={name}
+              groups={[{ key: "views", rows: viewRows(core, state, folder, open, openFolders) }]}
+              note="This folder is empty."
+              keyboard={opened.keyboard}
+              onClose={close}
+            />,
+            opened.anchor.ownerDocument.body,
+          )}
     </>
   );
 }

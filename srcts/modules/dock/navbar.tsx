@@ -7,29 +7,40 @@
 //
 // The dock's own parts:
 // - The logo, which turns while R evaluates a block that the dock demands
-//   (./busy.ts). Its tooltip says "Computing" while it turns.
+//   (./busy.ts). Its tooltip says "Computing" while it turns, and a screen
+//   reader hears it from a status of its own.
 // - The board's name. A click turns it into a field, which runs core's
 //   command change_board with the name that the user gives. Enter
 //   and leaving the field rename the board, unless the name is empty or
-//   unchanged, and Escape gives up. Under the board lock, the name only shows.
+//   unchanged, and Escape gives up. Its tooltip names the gesture. Under the
+//   board lock, the name only shows.
 // - The storage plugin's controls, those that no storage item places apart
 //   (./storage.ts).
 // - Undo and Redo, two quiet buttons with their labels, as the storage
 //   plugin's buttons beside them have, which run the store's undo() and
 //   redo(), each greyed out while the store has nothing to take back or to
 //   apply again. Their keys are bound on the document (./shortcuts.ts), and
-//   each tooltip names its shortcut. Both stay under the board lock, since
-//   what that lock leaves open still takes undo steps.
+//   each tooltip names its shortcut, while the button is not greyed out.
+//   Both stay under the board lock, since what that lock leaves open still
+//   takes undo steps.
 // - The spacer, which takes the free space, so that what follows it sits at
 //   the right end of the bar.
 // - The views menu, with its line of tabs while the board option view_tabs is
 //   on (./views-menu.tsx). The bar grows by the line, under its row.
-// - The read-only pill, which shows while the board lock is on.
+// - The read-only pill, which shows while the board lock is on, with a
+//   tooltip that says why.
 // - The options button, a quiet button with its label as well, which opens and
 //   closes the options sidebar (./options-sidebar.tsx).
 // The storage plugin's buttons, Undo, Redo and the options button are the
 // Button of blockr.ui, in the bar's look (./index.css).
-// Those with a tooltip keep it as the browser's (./attributes.tsx).
+// Every tooltip on the bar is the Tooltip of blockr.ui, which React Aria draws
+// in a portal at the end of the page's body.
+// A control that takes the focus is the tooltip's trigger, so that the
+// keyboard reaches the tooltip as well.
+// The tooltip of a part that takes no focus, as the logo and the read-only
+// pill, follows the pointer on the part itself (./tip.tsx), as does a tooltip
+// whose text the bar works out as it shows, such as a label in full where the
+// bar cuts it short.
 // While the options sidebar is pinned, the bar makes room for it at its right
 // end (./index.css).
 // Core tells the user why the store refused a rename, an undo or a redo,
@@ -38,8 +49,13 @@
 // Besides the dock's own parts:
 // - A storage item draws the storage plugin's control of its id, in its own
 //   place, or nothing where the plugin gives no control of that id.
-// - A link opens in a new tab, and a menu holds links and further menus
-//   (./menu.tsx).
+// - A link is the Link of blockr.ui, in the bar's look, which opens in a new
+//   tab.
+// - A menu is a quiet button with its label and the chevron, which opens a
+//   menu of blockr.ui, its MenuTrigger and Menu, that holds links and further
+//   menus.
+//   Each link opens in a new tab, and each further menu opens beside its row,
+//   through blockr.ui's SubmenuTrigger.
 // - A module item loads the module that a package offers by its id, which it
 //   makes with core.id() of the package and the id that the item holds, with
 //   core's module(). The module meets the contract of a UI module, with
@@ -49,28 +65,42 @@
 //   signal. The dock aborts the signal and runs the cleanup that render()
 //   returns as it takes the bar down. Where the module fails to load, declares
 //   another major, or throws in render(), a warning takes its place, whose
-//   tooltip names the module, and the rest of the bar works.
+//   tooltip names the module, and the rest of the bar works. The warning takes
+//   the focus, so that the keyboard reaches its tooltip too, as the warning of
+//   core's basic frontend does.
 //
 // On a narrow bar, the board's name and the storage plugin's controls give way
 // first, by cutting their labels short, while the other items keep their
 // width, so that the bar stays on one line. A label cut short shows in full as
-// the tooltip, where the control has no tooltip of its own.
+// the tooltip, where the control has no tooltip of its own. A control reads
+// whether its label is cut short as its tooltip shows, since the room that it
+// has changes with the window.
 
 import type { CoreApi, StorageControl } from "@blockr/core";
 import { idText } from "@blockr/core/ids";
 import { useBoard } from "@blockr/core/react";
-import { Button, Icon } from "@blockr/ui";
-import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
-import type { CSSProperties, ReactElement } from "react";
-import { Lock, TriangleExclamationPoint } from "../../icons/index.ts";
+import {
+  Button,
+  Focusable,
+  Icon,
+  Keyboard,
+  Link as UiLink,
+  Menu,
+  MenuItem as UiMenuItem,
+  MenuTrigger,
+  SubmenuTrigger,
+  Text,
+  Tooltip,
+  TooltipTrigger,
+} from "@blockr/ui";
+import { useCallback, useEffect, useId, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import type { CSSProperties, ReactElement, ReactNode } from "react";
+import { ChevronDown, Lock, TriangleExclamationPoint } from "../../icons/index.ts";
 import { isObject } from "../../state/index.ts";
 import { API } from "./api.ts";
-import { withAttributes } from "./attributes.tsx";
 import type { Busy } from "./busy.ts";
 import { useDock } from "./context.ts";
 import { asError, errorMessage } from "./errors.ts";
-import { MenuButton } from "./menu.tsx";
-import type { MenuEntry } from "./menu.tsx";
 import { NameField } from "./name-field.tsx";
 import { holdsPart } from "./navbar-items.ts";
 import type { LinkItem, MenuItem, ModuleItem, NavbarItem, PartId } from "./navbar-items.ts";
@@ -79,7 +109,9 @@ import { ariaShortcuts, shortcutLabel } from "./shortcuts.ts";
 import type { Sidebar } from "./sidebar.ts";
 import { drawnControls, runButton } from "./storage.ts";
 import type { Drawn } from "./storage.ts";
-import { cutTip, setTip } from "./tips.ts";
+import { ElementTooltip } from "./tip.tsx";
+import type { Tip } from "./tip.tsx";
+import { cutText } from "./tips.ts";
 import { useViewTabs, Views } from "./views-menu.tsx";
 
 
@@ -136,12 +168,12 @@ function Item({ item, storage, apart, busy, sidebar, mac, openFolders }: ItemPro
       );
     case "storage": {
       const control = storage?.failed === undefined ? storage?.controls.find((c) => c.id === item.id) : undefined;
-      return control === undefined ? null : <StorageControlView control={control} />;
+      return control === undefined ? null : <StorageControlView control={control} mac={mac} />;
     }
     case "link":
       return <Link item={item} />;
     case "menu":
-      return <MenuButton label={item.label} entries={linkEntries(item.items)} className="blockr-dock-bar-button" />;
+      return <LinksMenu item={item} />;
     case "module":
       return <ModuleSlot item={item} />;
   }
@@ -155,7 +187,7 @@ function Part({ id, storage, apart, busy, sidebar, mac, openFolders }: Omit<Item
     case "name":
       return <BoardName />;
     case "storage":
-      return <StorageControls storage={storage} apart={apart} />;
+      return <StorageControls storage={storage} apart={apart} mac={mac} />;
     case "undo_redo":
       return <UndoRedo mac={mac} />;
     case "spacer":
@@ -186,8 +218,9 @@ const CELLS: readonly (readonly [number, number])[] = [
 
 function Logo({ busy }: { readonly busy: Busy }): ReactElement {
   const turning = useSyncExternalStore(busy.subscribe, busy.get);
+  const [logo, setLogo] = useState<HTMLSpanElement | null>(null);
   return (
-    <span className={turning ? "blockr-dock-logo is-computing" : "blockr-dock-logo"} title={turning ? "Computing" : undefined}>
+    <span ref={setLogo} className={turning ? "blockr-dock-logo is-computing" : "blockr-dock-logo"}>
       <svg className="blockr-dock-logo-mark" width="20" height="20" viewBox="0 0 224 224" aria-hidden="true" focusable="false">
         {CELLS.map(([x, y], i) => (
           <rect key={i} style={{ "--i": i } as CSSProperties} x={x * 80} y={y * 80} width="64" height="64" rx="7" />
@@ -196,6 +229,7 @@ function Logo({ busy }: { readonly busy: Busy }): ReactElement {
       <span className="blockr-dock-visually-hidden" role="status">
         {turning ? "Computing" : ""}
       </span>
+      <ElementTooltip element={logo} tip={() => (busy.get() ? "Computing" : null)} />
     </span>
   );
 }
@@ -222,37 +256,65 @@ function BoardName(): ReactElement {
       />
     );
   }
-  // The tooltip names the gesture, and leads with the name in full where the
-  // bar cuts it short, as blockr.ui's design system has it.
-  const tip = cutTip((cut) => {
-    if (locked) return cut ? board.name : undefined;
-    return cut ? `${board.name}\nClick to rename` : "Click to rename";
-  });
+  return (
+    <ShownName
+      name={board.name}
+      locked={locked}
+      onRename={() => {
+        setRenaming(true);
+      }}
+    />
+  );
+}
+
+// The board's name, which a click renames, or which only shows under the
+// board lock.
+// Its tooltip names the gesture, after the name in full where the bar cuts it
+// short, as blockr.ui's design system has it.
+// Under the board lock, the tooltip shows only the name in full, where the
+// bar cuts it short.
+function ShownName({ name, locked, onRename }: { readonly name: string; readonly locked: boolean; readonly onRename: () => void }): ReactElement {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  const tip = (shown: HTMLElement): Tip | null => {
+    const cut = cutText(shown);
+    if (locked) return cut ? name : null;
+    return cut ? [{ text: name }, { text: "Click to rename", muted: true }] : "Click to rename";
+  };
   if (locked) {
     return (
-      <span className="blockr-dock-bar-name blockr-dock-bar-shrinks" {...tip}>
-        <span className="blockr-dock-bar-label">{board.name}</span>
+      <span ref={setEl} className="blockr-dock-bar-name blockr-dock-bar-shrinks">
+        <span className="blockr-dock-bar-label">{name}</span>
+        <ElementTooltip element={el} tip={tip} />
       </span>
     );
   }
   return (
-    <button
-      type="button"
-      className="blockr-dock-bar-name blockr-dock-bar-shrinks"
-      aria-label={`Board name: ${board.name}. Rename`}
-      onClick={() => {
-        setRenaming(true);
-      }}
-      {...tip}
-    >
-      <span className="blockr-dock-bar-label">{board.name}</span>
-    </button>
+    <>
+      <button
+        ref={setEl}
+        type="button"
+        className="blockr-dock-bar-name blockr-dock-bar-shrinks"
+        aria-label={`Board name: ${name}. Rename`}
+        onClick={onRename}
+      >
+        <span className="blockr-dock-bar-label">{name}</span>
+      </button>
+      <ElementTooltip element={el} tip={tip} focus />
+    </>
   );
 }
 
 // The storage controls that no storage item places apart, in the storage
 // plugin's order, or a warning in their place where controls() threw.
-function StorageControls({ storage, apart }: { readonly storage: Drawn | undefined; readonly apart: ReadonlySet<string> }): ReactElement | null {
+function StorageControls({
+  storage,
+  apart,
+  mac,
+}: {
+  readonly storage: Drawn | undefined;
+  readonly apart: ReadonlySet<string>;
+  readonly mac: boolean;
+}): ReactElement | null {
   if (storage === undefined) return null;
   if (storage.failed !== undefined) {
     return <Warning message={`The storage controls of ${storage.package} failed: ${storage.failed}`} />;
@@ -262,7 +324,7 @@ function StorageControls({ storage, apart }: { readonly storage: Drawn | undefin
   return (
     <div className="blockr-dock-bar-storage blockr-dock-bar-shrinks">
       {shown.map((control) => (
-        <StorageControlView key={control.id} control={control} />
+        <StorageControlView key={control.id} control={control} mac={mac} />
       ))}
     </div>
   );
@@ -273,89 +335,250 @@ function StorageControls({ storage, apart }: { readonly storage: Drawn | undefin
 //   disabled, which runs the control within the click, since the file picker
 //   of core's Open opens only within the user's click.
 // - A menu is a quiet button with its label and the chevron, which opens a
-//   menu that holds its items (./menu.tsx).
+//   menu of blockr.ui that holds its items (StorageMenu below).
 // - A status is text in the muted colour.
-function StorageControlView({ control }: { readonly control: StorageControl }): ReactElement {
-  const { core } = useDock();
-  const tip = control.kind === "menu" || control.tooltip === undefined ? cutTip((cut) => (cut ? labelOf(control) : undefined)) : {};
+// The tooltip of a button and of a status is its own, where it has one, and
+// otherwise its label in full, where the bar cuts the label short, as that of
+// a menu is.
+function StorageControlView({ control, mac }: { readonly control: StorageControl; readonly mac: boolean }): ReactElement {
   switch (control.kind) {
     case "button":
-      return (
-        <Button
-          variant="quiet"
-          className="blockr-dock-bar-button blockr-dock-bar-shrinks"
-          isDisabled={control.disabled === true}
-          render={withAttributes({ title: control.tooltip, "aria-keyshortcuts": ariaShortcuts(control.shortcut) })}
-          onPress={() => {
-            void runButton(core, control);
-          }}
-          {...tip}
-        >
-          <span className="blockr-dock-bar-label">{control.label}</span>
-        </Button>
-      );
+      return <StorageButton control={control} />;
     case "menu":
-      return (
-        <MenuButton
-          label={control.label}
-          entries={storageEntries(core, control.items)}
-          className="blockr-dock-bar-button blockr-dock-bar-shrinks"
-          onTip={(button) => {
-            setTip(button, (cut) => (cut ? control.label : undefined));
-          }}
-        />
-      );
+      return <StorageMenu control={control} mac={mac} />;
     case "status":
-      return (
-        <span className="blockr-dock-bar-status blockr-dock-bar-shrinks" title={control.tooltip} {...tip}>
-          <span className="blockr-dock-bar-label">{control.text}</span>
-        </span>
-      );
+      return <StorageStatus control={control} />;
   }
 }
 
-function labelOf(control: StorageControl): string {
-  return control.kind === "status" ? control.text : control.label;
+// What the tooltip of a control shows: its own tooltip, or its label in full
+// where the bar cuts the label short.
+function controlTip(label: string, tooltip: string | undefined): (el: HTMLElement) => Tip | null {
+  return (el) => tooltip ?? (cutText(el) ? label : null);
 }
 
-// What a storage menu holds, as the menu lists it.
-function storageEntries(core: CoreApi, items: readonly StorageControl[]): MenuEntry[] {
-  return items.map((item): MenuEntry => {
-    switch (item.kind) {
-      case "button":
-        return {
-          kind: "button",
-          id: item.id,
-          label: item.label,
-          ...(item.tooltip === undefined ? {} : { tooltip: item.tooltip }),
-          ...(item.shortcut === undefined ? {} : { shortcut: item.shortcut }),
-          ...(item.disabled === undefined ? {} : { disabled: item.disabled }),
-          run: () => {
-            void runButton(core, item);
-          },
-        };
-      case "menu":
-        return { kind: "menu", id: item.id, label: item.label, entries: storageEntries(core, item.items) };
-      case "status":
-        return { kind: "status", id: item.id, text: item.text, ...(item.tooltip === undefined ? {} : { tooltip: item.tooltip }) };
-    }
-  });
-}
-
-// What a menu of links holds, as the menu lists it.
-function linkEntries(items: readonly (LinkItem | MenuItem)[]): MenuEntry[] {
-  return items.map((item): MenuEntry =>
-    item.kind === "link"
-      ? { kind: "link", id: item.id, label: item.label, href: item.href }
-      : { kind: "menu", id: item.id, label: item.label, entries: linkEntries(item.items) },
+// A button of the storage plugin.
+// A button with a tooltip of its own is the tooltip's trigger, and a button
+// without one shows its label in full, where the bar cuts it short.
+// React Aria shows no tooltip for a disabled button, which takes neither the
+// pointer nor the focus, so the tooltip of a disabled button follows the
+// pointer on a box around it (./tip.tsx), and its own tooltip describes the
+// button to assistive technology.
+function StorageButton({ control }: { readonly control: Extract<StorageControl, { readonly kind: "button" }> }): ReactElement {
+  const { core } = useDock();
+  const [button, setButton] = useState<HTMLButtonElement | null>(null);
+  const [box, setBox] = useState<HTMLSpanElement | null>(null);
+  const reason = useId();
+  const off = control.disabled === true;
+  const tip = controlTip(control.label, control.tooltip);
+  const drawn = (
+    <Button
+      ref={setButton}
+      variant="quiet"
+      className="blockr-dock-bar-button blockr-dock-bar-shrinks"
+      isDisabled={off}
+      aria-describedby={off && control.tooltip !== undefined ? reason : undefined}
+      aria-keyshortcuts={ariaShortcuts(control.shortcut)}
+      onPress={() => {
+        void runButton(core, control);
+      }}
+    >
+      <span className="blockr-dock-bar-label">{control.label}</span>
+    </Button>
+  );
+  if (!off && control.tooltip !== undefined) {
+    return (
+      <TooltipTrigger>
+        {drawn}
+        <Tooltip>{control.tooltip}</Tooltip>
+      </TooltipTrigger>
+    );
+  }
+  if (!off) {
+    return (
+      <>
+        {drawn}
+        <ElementTooltip element={button} tip={tip} focus />
+      </>
+    );
+  }
+  return (
+    <span ref={setBox} className="blockr-dock-bar-disabled blockr-dock-bar-shrinks">
+      {drawn}
+      {control.tooltip === undefined ? null : (
+        <span id={reason} hidden>
+          {control.tooltip}
+        </span>
+      )}
+      <ElementTooltip element={box} tip={tip} />
+    </span>
   );
 }
 
+// A menu of the storage plugin, as a quiet button with its label and the
+// chevron, which opens a menu of blockr.ui that holds its items, as the
+// toolbar of core's basic frontend draws one.
+// The tooltip of the button is its label in full, where the bar cuts the
+// label short.
+function StorageMenu({ control, mac }: { readonly control: Extract<StorageControl, { readonly kind: "menu" }>; readonly mac: boolean }): ReactElement {
+  const { core } = useDock();
+  const [button, setButton] = useState<HTMLButtonElement | null>(null);
+  const tip = <ElementTooltip element={button} tip={controlTip(control.label, undefined)} focus />;
+  return (
+    <BarMenu label={control.label} className="blockr-dock-bar-shrinks" onButton={setButton} tip={tip}>
+      {storageItems(core, control.items, mac)}
+    </BarMenu>
+  );
+}
+
+// A status of the storage plugin, text in the muted colour, which runs
+// nothing.
+// A status with a tooltip of its own takes the focus as the tooltip's trigger,
+// with the role "button", which React Aria asks of the trigger that its
+// Focusable makes, as the toolbar of core's basic frontend draws a status.
+// A screen reader then names the tooltip with it.
+// The tooltip of a status without one is its text in full, where the bar cuts
+// the text short.
+function StorageStatus({ control }: { readonly control: Extract<StorageControl, { readonly kind: "status" }> }): ReactElement {
+  const [el, setEl] = useState<HTMLSpanElement | null>(null);
+  if (control.tooltip !== undefined) {
+    return (
+      <TooltipTrigger>
+        <Focusable>
+          <span role="button" className="blockr-dock-bar-status blockr-dock-bar-shrinks">
+            <span className="blockr-dock-bar-label">{control.text}</span>
+          </span>
+        </Focusable>
+        <Tooltip>{control.tooltip}</Tooltip>
+      </TooltipTrigger>
+    );
+  }
+  return (
+    <span ref={setEl} className="blockr-dock-bar-status blockr-dock-bar-shrinks">
+      <span className="blockr-dock-bar-label">{control.text}</span>
+      <ElementTooltip element={el} tip={controlTip(control.text, undefined)} />
+    </span>
+  );
+}
+
+// What a storage menu holds, as the items of blockr.ui's menu, as the toolbar
+// of core's basic frontend lists them:
+// - A button is an item that runs it, greyed out while it is disabled, with
+//   its tooltip, such as why it is disabled, as the item's description, a
+//   muted line below it, since React Aria's menu items take no tooltip, and
+//   its shortcut at the item's right, in React Aria's Keyboard.
+//   React Aria names the description and the shortcut to assistive technology.
+// - A status is an item that the user cannot pick, with its tooltip as its
+//   description, which the arrow keys pass over.
+// - A menu is an item that opens what it holds beside its row.
+function storageItems(core: CoreApi, items: readonly StorageControl[], mac: boolean): ReactElement[] {
+  return items.map((item) => {
+    if (item.kind === "menu") {
+      return (
+        <SubmenuTrigger key={item.id}>
+          <UiMenuItem id={item.id} textValue={item.label}>
+            {item.label}
+          </UiMenuItem>
+          <Menu aria-label={item.label}>{storageItems(core, item.items, mac)}</Menu>
+        </SubmenuTrigger>
+      );
+    }
+    const label = item.kind === "button" ? item.label : item.text;
+    const shortcut = item.kind === "button" && item.shortcut !== undefined ? shortcutLabel(item.shortcut, mac) : undefined;
+    return (
+      <UiMenuItem
+        key={item.id}
+        id={item.id}
+        textValue={label}
+        isDisabled={item.kind === "status" || item.disabled === true}
+        onAction={
+          item.kind === "button"
+            ? () => {
+                void runButton(core, item);
+              }
+            : undefined
+        }
+      >
+        <Text slot="label">{label}</Text>
+        {item.tooltip === undefined ? null : <Text slot="description">{item.tooltip}</Text>}
+        {shortcut === undefined ? null : <Keyboard>{shortcut}</Keyboard>}
+      </UiMenuItem>
+    );
+  });
+}
+
+// A menu of links, as a quiet button with its label and the chevron, which
+// opens a menu of blockr.ui that holds the links and further menus.
+function LinksMenu({ item }: { readonly item: MenuItem }): ReactElement {
+  return <BarMenu label={item.label}>{linkItems(item.items)}</BarMenu>;
+}
+
+// What a menu of links holds, as the items of blockr.ui's menu: a link is an
+// item that opens its page in a new tab, and a menu is an item that opens what
+// it holds beside its row.
+function linkItems(items: readonly (LinkItem | MenuItem)[]): ReactElement[] {
+  return items.map((item) =>
+    item.kind === "link" ? (
+      <UiMenuItem key={item.id} id={item.id} textValue={item.label} href={item.href} target="_blank" rel="noopener noreferrer">
+        {item.label}
+      </UiMenuItem>
+    ) : (
+      <SubmenuTrigger key={item.id}>
+        <UiMenuItem id={item.id} textValue={item.label}>
+          {item.label}
+        </UiMenuItem>
+        <Menu aria-label={item.label}>{linkItems(item.items)}</Menu>
+      </SubmenuTrigger>
+    ),
+  );
+}
+
+// A menu of the bar: a quiet button with its label and the chevron, which
+// opens a menu of blockr.ui below it that holds the items given, lined up with
+// the button's left edge.
+// React Aria closes the menu as the user picks an item, on Escape and on a
+// press outside it, and gives the focus back to the button.
+function BarMenu({
+  label,
+  className,
+  onButton,
+  tip,
+  children,
+}: {
+  readonly label: string;
+  // Classes of the button besides the bar's look.
+  readonly className?: string;
+  // Takes the button, once it is drawn.
+  readonly onButton?: (button: HTMLButtonElement | null) => void;
+  // The button's tooltip, where it has one.
+  readonly tip?: ReactNode;
+  readonly children: ReactElement[];
+}): ReactElement {
+  return (
+    <>
+      <MenuTrigger placement="bottom start">
+        <Button ref={onButton} variant="quiet" className={`blockr-dock-bar-button ${className ?? ""}`}>
+          <span className="blockr-dock-bar-label">{label}</span>
+          <span className="blockr-dock-chevron">
+            <Icon icon={ChevronDown} size={12} />
+          </span>
+        </Button>
+        <Menu aria-label={label}>
+          {children}
+        </Menu>
+      </MenuTrigger>
+      {tip}
+    </>
+  );
+}
+
+// A link of the bar, the Link of blockr.ui in the look of the bar's buttons,
+// which opens its page in a new tab.
 function Link({ item }: { readonly item: LinkItem }): ReactElement {
   return (
-    <a className="blockr-dock-bar-button" href={item.href} target="_blank" rel="noopener noreferrer">
+    <UiLink variant="secondary" className="blockr-dock-bar-button" href={item.href} target="_blank" rel="noopener noreferrer">
       <span className="blockr-dock-bar-label">{item.label}</span>
-    </a>
+    </UiLink>
   );
 }
 
@@ -372,45 +595,55 @@ function UndoRedo({ mac }: { readonly mac: boolean }): ReactElement {
   };
   return (
     <div className="blockr-dock-bar-steps">
-      <Button
-        variant="quiet"
-        className="blockr-dock-bar-button"
-        isDisabled={!canUndo}
-        render={withAttributes({ title: `Undo (${shortcutLabel("Mod+Z", mac)})`, "aria-keyshortcuts": "Control+Z Meta+Z" })}
-        onPress={() => {
-          step(true);
-        }}
-      >
-        Undo
-      </Button>
-      <Button
-        variant="quiet"
-        className="blockr-dock-bar-button"
-        isDisabled={!canRedo}
-        render={withAttributes({
-          title: `Redo (${shortcutLabel("Mod+Shift+Z", mac)})`,
-          "aria-keyshortcuts": "Control+Shift+Z Meta+Shift+Z Control+Y",
-        })}
-        onPress={() => {
-          step(false);
-        }}
-      >
-        Redo
-      </Button>
+      <TooltipTrigger>
+        <Button
+          variant="quiet"
+          className="blockr-dock-bar-button"
+          isDisabled={!canUndo}
+          aria-keyshortcuts="Control+Z Meta+Z"
+          onPress={() => {
+            step(true);
+          }}
+        >
+          Undo
+        </Button>
+        <Tooltip>{`Undo (${shortcutLabel("Mod+Z", mac)})`}</Tooltip>
+      </TooltipTrigger>
+      <TooltipTrigger>
+        <Button
+          variant="quiet"
+          className="blockr-dock-bar-button"
+          isDisabled={!canRedo}
+          aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+          onPress={() => {
+            step(false);
+          }}
+        >
+          Redo
+        </Button>
+        <Tooltip>{`Redo (${shortcutLabel("Mod+Shift+Z", mac)})`}</Tooltip>
+      </TooltipTrigger>
     </div>
   );
 }
 
 // The read-only pill, with today's label and tooltip, as
 // read_only_navbar_ui() in R/dock-navbar.R has them, at 655e323.
+// The pill takes no focus, so its tooltip follows the pointer on the pill
+// itself (./tip.tsx), and the pill gives a screen reader the tooltip's text as
+// its description.
 function ReadOnlyPill(): ReactElement {
+  const [pill, setPill] = useState<HTMLSpanElement | null>(null);
   return (
-    <span className="blockr-dock-bar-pill" role="status" aria-label="Read-only mode" title="Editing is disabled by this deployment.">
+    <span ref={setPill} className="blockr-dock-bar-pill" role="status" aria-label="Read-only mode" aria-description={WHY_READ_ONLY}>
       <Icon icon={Lock} size={12} />
       <span>Read-only</span>
+      <ElementTooltip element={pill} tip={() => WHY_READ_ONLY} />
     </span>
   );
 }
+
+const WHY_READ_ONLY = "Editing is disabled by this deployment.";
 
 function OptionsButton({ sidebar }: { readonly sidebar: Sidebar }): ReactElement {
   const { open } = useSyncExternalStore(sidebar.subscribe, sidebar.state);
@@ -496,11 +729,19 @@ function navbarModule(exports: unknown): NavbarModule {
 }
 
 // A warning in the place of an item that cannot draw, whose tooltip says why.
+// The warning is an image, which React Aria's Focusable lets take the focus as
+// the tooltip's trigger, and whose label holds the message for a screen
+// reader.
 function Warning({ message }: { readonly message: string }): ReactElement {
   return (
-    <span className="blockr-dock-bar-warning" role="img" aria-label={message} title={message}>
-      <Icon icon={TriangleExclamationPoint} />
-    </span>
+    <TooltipTrigger>
+      <Focusable>
+        <span className="blockr-dock-bar-warning" role="img" aria-label={message}>
+          <Icon icon={TriangleExclamationPoint} />
+        </span>
+      </Focusable>
+      <Tooltip>{message}</Tooltip>
+    </TooltipTrigger>
   );
 }
 

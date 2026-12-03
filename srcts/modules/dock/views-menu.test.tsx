@@ -5,7 +5,7 @@
 import type { CoreApi, Json, JsonBoard } from "@blockr/core";
 import { stubCore } from "@blockr/core/stubs";
 import { Check, ChevronDown, GripVertical, Plus, SlidersHorizontal, X } from "@blockr/ui/icons";
-import { openDialog, openMenu, shownIcon } from "@blockr/ui/stubs";
+import { openDialog, openMenu, shownIcon, shownTip, tipOnFocus } from "@blockr/ui/stubs";
 import { act } from "react";
 import { describe, expect, onTestFinished, test } from "vitest";
 import type { DockState, Folder, FolderId, View } from "../../state/index.ts";
@@ -18,7 +18,9 @@ import {
   offered,
   pressFocused,
   pressOn,
+  TIP_SHOWS,
   typeInto,
+  waitFor,
 } from "./testing.ts";
 
 function view(name: string, folder: FolderId | null, index: string): View {
@@ -297,6 +299,50 @@ describe("the views menu", () => {
     await step("ArrowUp");
     await step("Enter");
     expect(openDialog().getAttribute("aria-label")).toBe("Manage views");
+  });
+
+  test("names the active view in full in its button's tooltip where the bar cuts the name short, and nothing while the menu is open", async () => {
+    const { el } = await startViews();
+    const views = viewsButton(el);
+    const label = views.querySelector<HTMLElement>(".blockr-dock-bar-label");
+    if (label === null) throw new Error("The button shows no name.");
+    Object.defineProperty(label, "scrollWidth", { configurable: true, value: 120 });
+    Object.defineProperty(label, "clientWidth", { configurable: true, value: 40 });
+    const enter = () => {
+      act(() => {
+        views.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+      });
+    };
+
+    enter();
+    await waitFor(() => {
+      expect(shownTip()).toBe("Adverse events");
+    }, TIP_SHOWS);
+    pressOn(document.body, "Escape");
+    await drawn();
+    expect(shownTip()).toBeNull();
+
+    // While the menu is open, none shows, where one would show at once, as
+    // just after another.
+    const menu = await openViews(el);
+    enter();
+    await drawn();
+    expect(shownTip()).toBeNull();
+    pressOn(menu, "Escape");
+    await drawn();
+    expect(document.querySelector('[role="menu"][aria-label="Views"]')).toBeNull();
+
+    enter();
+    await waitFor(() => {
+      expect(shownTip()).toBe("Adverse events");
+    }, TIP_SHOWS);
+    pressOn(document.body, "Escape");
+    await drawn();
+    // The bar shows the name whole.
+    Object.defineProperty(label, "scrollWidth", { configurable: true, value: 40 });
+    enter();
+    await drawn();
+    expect(shownTip()).toBeNull();
   });
 
   test("turns the line of tabs on and off from the row Show views as tabs, whose check shows while it is on", async () => {
@@ -618,6 +664,56 @@ describe("the line of tabs", () => {
     expect(stateOf(core).active).toBe("labs");
     expect(safety.getAttribute("aria-expanded")).toBe("false");
     expect(safety.getAttribute("aria-current")).toBe("true");
+  });
+
+  test("is a toolbar of blockr.ui, through whose tabs the arrow keys move the focus, beside the menu's chevron, whose tooltip names it", async () => {
+    const { el } = await startViews({ tabs: true });
+    const line = bar(el).querySelector<HTMLElement>(".blockr-dock-tabs");
+    if (line === null) throw new Error("The bar draws no line of tabs.");
+    expect(line.getAttribute("role")).toBe("toolbar");
+    expect(line.getAttribute("aria-label")).toBe("Views");
+
+    // React Aria steps back through a tree walker, whose previousNode()
+    // happy-dom does not run as a browser does, so the test steps forward
+    // only.
+    act(() => {
+      button(line, "Overview").focus();
+    });
+    pressFocused("ArrowRight");
+    expect(document.activeElement).toBe(button(line, "Safety"));
+    pressFocused("ArrowRight");
+    expect(document.activeElement).toBe(button(line, "Listing"));
+
+    expect(await tipOnFocus(viewsButton(el))).toBe("Views");
+  });
+
+  test("opens a folder's menu at the end of the page's body, outside the line, so that the menu's arrow keys reach the menu", async () => {
+    const { el } = await startViews({ tabs: true });
+    const line = bar(el).querySelector<HTMLElement>(".blockr-dock-tabs");
+    if (line === null) throw new Error("The bar draws no line of tabs.");
+    const safety = button(line, "Safety");
+
+    act(() => {
+      safety.focus();
+    });
+    pressOn(safety, "ArrowDown");
+    await drawn();
+    const menu = openMenu("Safety");
+    expect(line.contains(menu)).toBe(false);
+    expect(menu.parentElement).toBe(document.body);
+    expect(document.activeElement).toBe(menu);
+    expect(activeRow(menu)).toBe("Adverse events");
+
+    pressOn(menu, "ArrowDown");
+    await drawn();
+    expect(activeRow(menu)).toBe("Nested");
+    pressOn(menu, "ArrowRight");
+    await drawn();
+    expect(treeRows(menu)).toEqual(["Adverse events *", "- Nested", "  Labs"]);
+    pressOn(menu, "ArrowLeft");
+    await drawn();
+    expect(treeRows(menu)).toEqual(["Adverse events *", "+ Nested"]);
+    expect(document.activeElement).toBe(menu);
   });
 
   test("leaves the bar and the dock as they are where the bar holds no views menu", async () => {

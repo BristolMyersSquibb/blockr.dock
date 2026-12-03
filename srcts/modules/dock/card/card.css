@@ -1,14 +1,15 @@
 /*
- * The block's card, its menus and its tooltips (./card.tsx), drawn as
- * today's card is in the first 501 lines of inst/assets/css/blockr-dock.css,
- * at 655e323, and as the design system's header, menus and tooltips are.
+ * The block's card and its menus (./card.tsx), drawn as today's card is in
+ * the first 501 lines of inst/assets/css/blockr-dock.css, at 655e323, and as
+ * the design system's header and menus are.
  * The card draws with the theme variables of blockr.ui, as the dock's other
- * pieces do (../index.css): the card is a card, and its menus and tooltips
- * are popovers.
+ * pieces do (../index.css): the card is a card, and its menus are popovers.
  * Its paddings, margins and gaps, and the heights of its controls, are
  * multiples of --bk-spacing, as the dock's are (../index.css).
- * The block's menu is blockr.ui's, and the "+" menu is the dock's
- * (../menu.tsx), whose rules are the dock's (../index.css).
+ * The block's menu, the "+" menu, the toggles of the header, its folds and
+ * its tooltips are blockr.ui's (./header.tsx, ../picker.tsx, ./section.tsx,
+ * ./notifications.tsx), whose looks these rules override where the card's
+ * look differs.
  */
 
 /*
@@ -149,7 +150,8 @@
  * The tools: the toggles, the padlock and the "…" button, bare, 24px, in
  * muted-foreground, and in accent-foreground on the fill of a hover.
  * A pressed toggle is lighter than primary-text, since the toggles are on in
- * almost every card, and takes primary-text under the pointer.
+ * almost every card, and takes primary-text under the pointer, in place of
+ * the fill of primary that blockr.ui's toggle takes while it is pressed.
  */
 .blockr-card-tools {
   display: flex;
@@ -186,40 +188,52 @@
   box-shadow: var(--blockr-card-focus-ring);
 }
 
-.blockr-card-tool[aria-pressed="true"] {
+.blockr-card-tools > .blockr-card-tool[aria-pressed="true"] {
+  background: transparent;
   color: color-mix(in oklab, var(--bk-color-primary-text) 70%, var(--bk-color-card));
 }
 
-.blockr-card-tool[aria-pressed="true"]:hover {
+.blockr-card-tools > .blockr-card-tool[aria-pressed="true"]:hover,
+.blockr-card-tools > .blockr-card-tool[aria-pressed="true"]:focus-visible {
+  background: var(--bk-color-accent);
   color: var(--bk-color-primary-text);
 }
 
 /*
  * The sections, 12px below the header, inputs above outputs.
- * A section is a grid of one row, whose height the stylesheet moves between
- * 0 and that of what it holds as the section folds, which clips what it
- * holds while it folds.
+ * A section is a disclosure of blockr.ui, whose panel React Aria moves
+ * between a height of 0 and that of what it holds as the section folds, over
+ * 0.22s, as today's section does, unless the reader asks for less motion
+ * (./section.tsx).
+ * The panel clips what it holds only while it moves, in place of always, as
+ * blockr.ui's stylesheet has it.
+ * What a section holds is hidden once the section has folded.
  */
 .blockr-card-sections {
   margin-top: calc(var(--bk-spacing) * 3);
 }
 
-.blockr-card-section {
-  display: grid;
-  grid-template-rows: 1fr;
+.blockr-card-section-panel {
+  overflow: visible;
 }
 
-.blockr-card-section[data-open="false"] {
-  grid-template-rows: 0fr;
+@media (prefers-reduced-motion: no-preference) {
+  .blockr-card-section-panel {
+    transition-duration: 0.22s;
+    transition-timing-function: ease;
+  }
 }
 
-.blockr-card-section[hidden] {
-  display: none;
+.blockr-card-section[data-moving] > .blockr-card-section-panel {
+  overflow: clip;
 }
 
 .blockr-card-section-body {
-  min-height: 0;
   min-width: 0;
+}
+
+.blockr-card-section-body[hidden] {
+  display: none;
 }
 
 /*
@@ -236,24 +250,16 @@
   margin: 0 calc(-1 * var(--blockr-card-inset));
 }
 
-.blockr-card-section[data-section="outputs"] > .blockr-card-section-body {
+.blockr-card-section[data-section="outputs"] .blockr-card-section-body {
   padding: 0 var(--blockr-card-inset);
   overflow-x: auto;
 }
 
-.blockr-card-section[data-section="inputs"][data-open="true"] + .blockr-card-section[data-section="outputs"] > .blockr-card-section-body {
+.blockr-card-section[data-section="inputs"][data-expanded]:not([data-empty])
+  + .blockr-card-section[data-section="outputs"]
+  .blockr-card-section-body {
   padding-top: calc(var(--blockr-card-inset) * 2 + 1px);
   background: linear-gradient(var(--bk-color-border), var(--bk-color-border)) 0 var(--blockr-card-inset) / 100% 1px no-repeat;
-}
-
-.blockr-card-section[data-folding] > .blockr-card-section-body {
-  overflow: hidden;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .blockr-card-section[data-folding] {
-    transition: grid-template-rows 0.22s ease;
-  }
 }
 
 /* The output's height, as core's card gives it, at which a plot is drawn. */
@@ -335,44 +341,39 @@
 
 /*
  * The warnings and the messages fold under the output behind their count,
- * which reads as meta text, takes the fill of a hover, and turns its chevron up
- * while they show, as today's card has it.
+ * which reads as meta text and takes the fill of a hover, as today's card has
+ * it.
+ * The fold is a disclosure of blockr.ui, whose header is a heading that holds
+ * its button, with blockr.ui's chevron before the count, which points down
+ * while they show (./notifications.tsx).
  */
 .blockr-card-messages {
   margin-top: calc(var(--bk-spacing) * 3);
 }
 
 .blockr-card-messages-count {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  font-size: var(--bk-text-sm);
+  font-weight: normal;
+  color: var(--bk-color-muted-foreground);
+}
+
+.blockr-card-messages-count > button {
+  box-sizing: border-box;
   padding: calc(var(--bk-spacing) * 2) calc(var(--bk-spacing) * 3);
   border-radius: calc(var(--bk-radius) * 0.8);
-  list-style: none;
-  font-size: var(--bk-text-sm);
-  color: var(--bk-color-muted-foreground);
-  cursor: pointer;
   transition: background-color 0.15s ease;
 }
 
-.blockr-card-messages-count::-webkit-details-marker {
-  display: none;
-}
-
-.blockr-card-messages-count:hover {
+.blockr-card-messages-count > button:hover {
   background-color: var(--bk-color-accent);
 }
 
-.blockr-card-messages-count:focus-visible {
+.blockr-card-messages-count > button:focus-visible {
   outline: none;
   box-shadow: var(--blockr-card-focus-ring);
 }
 
-.blockr-card-messages[open] .blockr-dock-chevron {
-  transform: rotate(180deg);
-}
-
-.blockr-card-messages > .blockr-card-notifications {
+.blockr-card-messages-panel .blockr-card-notifications {
   padding-top: calc(var(--bk-spacing) * 2);
 }
 
@@ -467,36 +468,4 @@
 
 .blockr-card-menu-danger:is([data-focused], [data-hovered]) .blockr-card-menu-lead svg {
   color: inherit;
-}
-
-/*
- * The tooltip: a small popover, with a 1px border, shadow-md, the large
- * radius, the popover's text in the extra small size, and 4px 8px of padding,
- * which the pointer passes through.
- * It is a popover in the top layer, which script places in the window.
- */
-.blockr-card-tooltip {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  pointer-events: none;
-  box-sizing: border-box;
-  max-width: 320px;
-  padding: calc(var(--bk-spacing) * 1) calc(var(--bk-spacing) * 2);
-  border: 1px solid var(--bk-color-border);
-  border-radius: var(--bk-radius);
-  background: var(--bk-color-popover);
-  box-shadow: var(--bk-shadow-md);
-  font-size: var(--bk-text-xs);
-  line-height: 1.4;
-  color: var(--bk-color-popover-foreground);
-  overflow-wrap: anywhere;
-}
-
-.blockr-card-tooltip-line + .blockr-card-tooltip-line {
-  margin-top: calc(var(--bk-spacing) * 0.5);
-}
-
-.blockr-card-tooltip-line[data-muted] {
-  color: var(--bk-color-muted-foreground);
 }

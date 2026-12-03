@@ -58,6 +58,11 @@ export function click(target: Element | null | undefined): void {
   });
 }
 
+// How long a test waits for a tooltip that follows the pointer to show, in
+// milliseconds: React Aria's delay of 500 milliseconds, with room for a busy
+// machine.
+export const TIP_SHOWS = 2000;
+
 // Lets the page run until what the last step set off has drawn, which takes
 // a turn of the event loop after React's render.
 export async function drawn(): Promise<void> {
@@ -67,14 +72,15 @@ export async function drawn(): Promise<void> {
 }
 
 // Tries the check until it passes, as Vitest's vi.waitFor() does, for up to a
-// second, and gives what it returns.
+// second unless `within` gives another time in milliseconds, and gives what it
+// returns.
 // Before each try, the page runs inside act(), first for a turn of the event
 // loop, so that what the last step set off runs inside act() too, and then
 // for 10ms at a time.
 // A try runs outside act(), since React draws what it set off inside an act()
 // only as the act() ends.
-export async function waitFor<T>(check: () => T): Promise<T> {
-  const ends = Date.now() + 1000;
+export async function waitFor<T>(check: () => T, within = 1000): Promise<T> {
+  const ends = Date.now() + within;
   for (let ms = 0; ; ms = 10) {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, ms));
@@ -88,7 +94,8 @@ export async function waitFor<T>(check: () => T): Promise<T> {
 }
 
 // The tests run on happy-dom, which has no Popover API, with which the dock
-// shows its menus and tooltips in the top layer and hides them again.
+// shows the views menu's own menus in the top layer and hides them again
+// (./menu.tsx).
 // So the tests give every element a showPopover() and a hidePopover() that do
 // nothing, and read what the dock draws.
 for (const method of ["showPopover", "hidePopover"]) {

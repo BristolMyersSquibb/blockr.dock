@@ -6,14 +6,14 @@
 import type { BlockId, JsonBoard, RegistryEntry } from "@blockr/core";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
 import type { StubCoreOptions } from "@blockr/core/stubs";
-import { ChevronDown, Ellipsis, Eye, Lock, LockOpen, SlidersHorizontal, Trash } from "@blockr/ui/icons";
-import { shownIcon, tipOnFocus } from "@blockr/ui/stubs";
+import { ChevronRight, Ellipsis, Eye, Lock, LockOpen, SlidersHorizontal, Trash } from "@blockr/ui/icons";
+import { pointTo, shownIcon, tipOnFocus } from "@blockr/ui/stubs";
 import { act } from "react";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import type { DockState } from "../../../state/index.ts";
-import { DOCK, hello, modules, offered, pressOn, typeInto, waitFor } from "../testing.ts";
+import { click, DOCK, hello, modules, offered, pressOn, TIP_SHOWS, typeInto, waitFor } from "../testing.ts";
 import { matches } from "../picker.tsx";
-import { menuSpot, tooltipSpot } from "../place.ts";
+import { menuSpot } from "../place.ts";
 import { classGroups } from "./classes.tsx";
 
 // The dock's state with one view, which shows Iris (a), Head (b), in front of
@@ -126,6 +126,11 @@ function blockIconOf(card: HTMLElement): HTMLElement {
 
 function sectionOf(card: HTMLElement, name: string): HTMLElement | null {
   return card.querySelector<HTMLElement>(`.blockr-card-section[data-section="${name}"]`);
+}
+
+// What a section holds, which is hidden while the section shows nothing.
+function bodyOf(card: HTMLElement, name: string): HTMLElement | null {
+  return sectionOf(card, name)?.querySelector<HTMLElement>(".blockr-card-section-body") ?? null;
 }
 
 // The block's menu that is open, which React Aria draws in a portal at the end
@@ -265,22 +270,22 @@ describe("a block's card", () => {
 
     const card = cardOf(el, "Bind");
     expect(tools(card)).toEqual(["Preview", "Locked for readers", "More actions"]);
-    expect(sectionOf(card, "inputs")?.hidden).toBe(true);
-    expect(sectionOf(card, "outputs")?.hidden).toBe(false);
+    expect(bodyOf(card, "inputs")?.hidden).toBe(true);
+    expect(bodyOf(card, "outputs")?.hidden).toBe(false);
   });
 
   test("shows the sections as the dock's visible says, both where it holds no entry for the block", async () => {
     const { el } = await startCards(boardWith({ ...shown, visible: { b: ["outputs"] } }));
 
     const head = cardOf(el, "Head");
-    expect(sectionOf(head, "inputs")?.hidden).toBe(true);
-    expect(sectionOf(head, "outputs")?.hidden).toBe(false);
+    expect(bodyOf(head, "inputs")?.hidden).toBe(true);
+    expect(bodyOf(head, "outputs")?.hidden).toBe(false);
     expect(toolOf(head, "Controls").getAttribute("aria-pressed")).toBe("false");
     expect(toolOf(head, "Preview").getAttribute("aria-pressed")).toBe("true");
 
     const iris = cardOf(el, "Iris");
-    expect(sectionOf(iris, "inputs")?.hidden).toBe(false);
-    expect(sectionOf(iris, "outputs")?.hidden).toBe(false);
+    expect(bodyOf(iris, "inputs")?.hidden).toBe(false);
+    expect(bodyOf(iris, "outputs")?.hidden).toBe(false);
   });
 
   test("sets the sections with set_sections as a toggle is clicked, as one undo step", async () => {
@@ -294,8 +299,8 @@ describe("a block's card", () => {
     });
     await settled();
     expect(visibleOf(core)).toEqual({ b: ["inputs"] });
-    expect(sectionOf(card, "outputs")?.hidden).toBe(true);
-    expect(sectionOf(card, "inputs")?.getAttribute("data-open")).toBe("true");
+    expect(bodyOf(card, "outputs")?.hidden).toBe(true);
+    expect(sectionOf(card, "inputs")?.hasAttribute("data-expanded")).toBe(true);
     expect(toolOf(card, "Preview").getAttribute("aria-pressed")).toBe("false");
 
     act(() => {
@@ -303,35 +308,39 @@ describe("a block's card", () => {
     });
     await settled();
     expect(visibleOf(core)).toEqual({ b: [] });
-    expect(sectionOf(card, "inputs")?.hidden).toBe(true);
+    expect(bodyOf(card, "inputs")?.hidden).toBe(true);
 
     act(() => {
       core.store.undo();
     });
     await settled();
     expect(visibleOf(core)).toEqual({ b: ["inputs"] });
-    expect(sectionOf(card, "inputs")?.hidden).toBe(false);
+    expect(bodyOf(card, "inputs")?.hidden).toBe(false);
   });
 
-  test("folds a closing section before it hides it, and keeps it where it opens again before the fold ends", async () => {
+  test("folds a closing section before it hides what it holds, and keeps it where it opens again before the fold ends", async () => {
     const { el, settled } = await startCards();
 
     const card = cardOf(el, "Head");
     const outputs = sectionOf(card, "outputs");
-    if (outputs === null) throw new Error("The card has no outputs.");
+    const body = bodyOf(card, "outputs");
+    // The panel of the section's disclosure, whose height React Aria moves.
+    const panel = body?.parentElement;
+    if (outputs === null || body === null || panel === null || panel === undefined) throw new Error("The card has no outputs.");
+    expect(panel.getAttribute("aria-label")).toBe("Preview");
     // The transitions of two folds, which end as the test says.
     const closing = Promise.withResolvers<undefined>();
     const opening = Promise.withResolvers<undefined>();
-    const transition = (finished: Promise<undefined>) => ({ transitionProperty: "grid-template-rows", finished }) as unknown as Animation;
-    const animations = vi.spyOn(outputs, "getAnimations").mockReturnValue([transition(closing.promise)]);
+    const transition = (finished: Promise<undefined>) => ({ transitionProperty: "height", finished }) as unknown as Animation;
+    const animations = vi.spyOn(panel, "getAnimations").mockReturnValue([transition(closing.promise)]);
 
     act(() => {
       toolOf(card, "Preview").click();
     });
     await settled();
-    expect(outputs.getAttribute("data-open")).toBe("false");
-    expect(outputs.hasAttribute("data-folding")).toBe(true);
-    expect(outputs.hidden).toBe(false);
+    expect(outputs.hasAttribute("data-expanded")).toBe(false);
+    expect(outputs.hasAttribute("data-moving")).toBe(true);
+    expect(body.hidden).toBe(false);
 
     animations.mockReturnValue([transition(opening.promise)]);
     act(() => {
@@ -340,21 +349,22 @@ describe("a block's card", () => {
     await settled();
     closing.resolve(undefined);
     await settled();
-    expect(outputs.getAttribute("data-open")).toBe("true");
-    expect(outputs.hidden).toBe(false);
+    expect(outputs.hasAttribute("data-expanded")).toBe(true);
+    expect(outputs.hasAttribute("data-moving")).toBe(true);
+    expect(body.hidden).toBe(false);
 
     opening.resolve(undefined);
     await settled();
-    expect(outputs.hasAttribute("data-folding")).toBe(false);
-    expect(outputs.hidden).toBe(false);
+    expect(outputs.hasAttribute("data-moving")).toBe(false);
+    expect(body.hidden).toBe(false);
 
     animations.mockReturnValue([]);
     act(() => {
       toolOf(card, "Preview").click();
     });
     await settled();
-    expect(outputs.hidden).toBe(true);
-    expect(outputs.hasAttribute("data-folding")).toBe(false);
+    expect(body.hidden).toBe(true);
+    expect(outputs.hasAttribute("data-moving")).toBe(false);
   });
 
   test("shows the padlock closed while the block follows the board lock, and opens it with change_block", async () => {
@@ -464,7 +474,7 @@ const listed = (list: Element | null): [string | null, string][] =>
     item.textContent,
   ]);
 const errors = (card: HTMLElement) => listed(card.querySelector('[aria-label="Errors"]'));
-const foldOf = (card: HTMLElement) => sectionOf(card, "outputs")?.querySelector("details") ?? null;
+const foldOf = (card: HTMLElement) => sectionOf(card, "outputs")?.querySelector<HTMLElement>(".blockr-card-messages") ?? null;
 
 // A condition of R's reply to an evaluation of a block.
 const condition = (severity: "error" | "warning" | "message", message: string) => ({
@@ -536,7 +546,7 @@ describe("a block's status on its card", () => {
     ]);
     expect(outputOf(head)?.hidden).toBe(true);
     // Nothing else shows in the outputs, which then take no room.
-    expect(sectionOf(head, "outputs")?.hidden).toBe(true);
+    expect(bodyOf(head, "outputs")?.hidden).toBe(true);
   });
 
   test("hides the output of an invalid block and of the blocks waiting on it, with the status note in its place", async () => {
@@ -549,7 +559,7 @@ describe("a block's status on its card", () => {
     expect(dotOf(head)?.hasAttribute("data-ring")).toBe(false);
     expect(outputOf(head)?.hidden).toBe(true);
     expect(noteOf(head)).toBe("Choose how many rows.");
-    expect(sectionOf(head, "outputs")?.hidden).toBe(false);
+    expect(bodyOf(head, "outputs")?.hidden).toBe(false);
 
     // Bind reads Head.
     const bind = cardOf(el, "Bind");
@@ -596,14 +606,22 @@ describe("the notifications on a block's card", () => {
     expect(errors(head)).toEqual([]);
     expect(dotOf(head)?.getAttribute("data-status")).toBe("ready");
     const fold = foldOf(head);
-    expect(fold?.open).toBe(false);
-    expect(fold?.querySelector("summary")?.textContent).toBe("1 warning, 2 messages");
-    expect(shownIcon(fold?.querySelector("summary .blockr-dock-chevron"))).toEqual(ChevronDown);
+    // The fold is blockr.ui's disclosure, whose header's button holds the
+    // count after blockr.ui's chevron.
+    const count = fold?.querySelector<HTMLElement>(".blockr-card-messages-count button") ?? null;
+    expect(fold?.hasAttribute("data-expanded")).toBe(false);
+    expect(count?.getAttribute("aria-expanded")).toBe("false");
+    expect(count?.textContent).toBe("1 warning, 2 messages");
+    expect(shownIcon(count)).toEqual(ChevronRight);
     expect(listed(fold)).toEqual([
       ["warning", "Dropped 2 rows."],
       ["message", "Reading iris."],
       ["message", "Done."],
     ]);
+
+    click(count);
+    expect(fold?.hasAttribute("data-expanded")).toBe(true);
+    expect(count?.getAttribute("aria-expanded")).toBe("true");
   });
 
   test("leave the card as core withdraws them", async () => {
@@ -634,7 +652,7 @@ describe("the notifications on a block's card", () => {
     );
     await settled();
     expect(errors(cardOf(el, "Head"))).toEqual([["error", "The edit was refused."]]);
-    expect(el.querySelector(".blockr-dock-toast")).toBeNull();
+    expect(document.querySelector(".blockr-dock-toast")).toBeNull();
 
     act(() => {
       withdraw();
@@ -959,48 +977,116 @@ describe("the card on a locked board", () => {
     const { el } = await startCards(boardWith({ ...shown, visible: { a: ["outputs"] } }, { a: false, b: false }), true);
 
     expect(sectionOf(cardOf(el, "Head"), "inputs")?.textContent).toBe("The block's controls");
-    expect(sectionOf(cardOf(el, "Iris"), "inputs")?.hidden).toBe(true);
+    expect(bodyOf(cardOf(el, "Iris"), "inputs")?.hidden).toBe(true);
     expect(sectionOf(cardOf(el, "Bind"), "inputs")).toBeNull();
-    expect(sectionOf(cardOf(el, "Bind"), "outputs")?.hidden).toBe(false);
+    expect(bodyOf(cardOf(el, "Bind"), "outputs")?.hidden).toBe(false);
   });
 });
 
 describe("the card's tooltips", () => {
-  const wait = (ms: number) =>
-    act(
-      () =>
-        new Promise((resolve) => {
-          setTimeout(resolve, ms);
-        }),
-    );
-  const tooltip = (el: HTMLElement) => el.querySelector('[role="tooltip"]');
+  // The tooltip that shows, which blockr.ui draws at the end of the page's
+  // body, or null where none shows.
+  const tooltip = () => document.querySelector('[role="tooltip"]');
+  // The lines of the tooltip of a block's name, or null where none shows.
+  const lines = () => {
+    const shown = tooltip();
+    return shown === null ? null : [...shown.querySelectorAll(".blockr-dock-tip-line")].map((line) => [line.textContent, line.hasAttribute("data-muted")]);
+  };
 
-  test("show a tool's name after the pointer rests 300ms, and leave as the pointer does", async () => {
-    const { el, settled } = await startCards();
+  test("are blockr.ui's on the toggles, the padlock and the \u2026 button, which show their names as the pointer rests on them and leave as it does", async () => {
+    const { el } = await startCards();
 
     const preview = toolOf(cardOf(el, "Head"), "Preview");
-    pointer(preview, "pointerover");
-    await wait(100);
-    expect(tooltip(el)).toBeNull();
-    await wait(300);
-    expect(tooltip(el)?.textContent).toBe("Preview");
+    expect(preview.hasAttribute("data-rac")).toBe(true);
+    act(() => {
+      pointTo(preview);
+    });
+    await waitFor(() => {
+      expect(tooltip()?.textContent).toBe("Preview");
+    }, TIP_SHOWS);
 
     pointer(preview, "pointerout");
-    await settled();
-    expect(tooltip(el)).toBeNull();
+    await waitFor(() => {
+      expect(tooltip()).toBeNull();
+    }, TIP_SHOWS);
   });
 
   test("show at once on the keyboard's focus, and leave on Escape", async () => {
     const { el, settled } = await startCards();
 
-    act(() => {
-      toolOf(cardOf(el, "Head"), "More actions").focus();
-    });
-    await settled();
-    expect(tooltip(el)?.textContent).toBe("More actions");
+    expect(await tipOnFocus(toolOf(cardOf(el, "Head"), "More actions"))).toBe("More actions");
     pressOn(document.body, "Escape");
     await settled();
-    expect(tooltip(el)).toBeNull();
+    expect(tooltip()).toBeNull();
+  });
+
+  test("of the name name the gesture that renames it, muted after the whole name where the header cuts the name off, as the pointer rests on it", async () => {
+    const { el, settled } = await startCards();
+
+    const name = cardOf(el, "Head").querySelector<HTMLElement>(".blockr-card-name");
+    if (name === null) throw new Error("The card shows no name.");
+    const enter = (pointerType: string) => {
+      act(() => {
+        name.dispatchEvent(new PointerEvent("pointerenter", { pointerType }));
+      });
+    };
+    enter("mouse");
+    await waitFor(() => {
+      expect(lines()).toEqual([["Double-click to edit", false]]);
+    }, TIP_SHOWS);
+    // A press hides it.
+    act(() => {
+      name.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse" }));
+    });
+    await settled();
+    expect(tooltip()).toBeNull();
+
+    // The header cuts the name off, and a tooltip shows at once just after
+    // another.
+    vi.spyOn(name, "scrollHeight", "get").mockReturnValue(80);
+    enter("mouse");
+    await waitFor(() => {
+      expect(lines()).toEqual([
+        ["Head", false],
+        ["Double-click to edit", true],
+      ]);
+    });
+    pressOn(document.body, "Escape");
+    await settled();
+    expect(tooltip()).toBeNull();
+    // A touch, which has no hover, shows none, though one would show at once.
+    enter("touch");
+    await settled();
+    expect(tooltip()).toBeNull();
+  });
+
+  test("of the name show only the whole name on a locked board, where the header cuts it off", async () => {
+    const { el, settled } = await startCards(boardWith(shown), true);
+
+    const card = cardOf(el, "Head");
+    const name = card.querySelector<HTMLElement>(".blockr-card-name");
+    if (name === null) throw new Error("The card shows no name.");
+    // Core's block icon shows its tooltip at once on the focus, after which
+    // the name's would show at once too.
+    await tipOnFocus(blockIconOf(card));
+    pressOn(document.body, "Escape");
+    await settled();
+    act(() => {
+      name.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+    });
+    await settled();
+    expect(tooltip()).toBeNull();
+    act(() => {
+      name.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+    });
+
+    vi.spyOn(name, "scrollWidth", "get").mockReturnValue(400);
+    act(() => {
+      name.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+    });
+    await waitFor(() => {
+      expect(lines()).toEqual([["Head", false]]);
+    }, TIP_SHOWS);
   });
 
   test("of the block icon and the status dot are core's, which show as the keyboard's focus reaches them", async () => {
@@ -1016,7 +1102,7 @@ describe("the card's tooltips", () => {
   });
 });
 
-describe("the placement of a menu and of a tooltip", () => {
+describe("the placement of a menu", () => {
   const view = { width: 800, height: 600 };
   const trigger = { left: 700, top: 100, right: 726, bottom: 126, width: 26 };
 
@@ -1038,12 +1124,6 @@ describe("the placement of a menu and of a tooltip", () => {
     const left = { left: 10, top: 100, right: 36, bottom: 126, width: 26 };
     expect(menuSpot(left, { width: 200, height: 150 }, view, "end").left).toBe(8);
     expect(menuSpot(trigger, { width: 200, height: 150 }, view).left).toBe(592);
-  });
-
-  test("puts a tooltip 6px above its element, centred on it, and below where there is no room above", () => {
-    expect(tooltipSpot(trigger, { width: 60, height: 24 }, view)).toEqual({ left: 683, top: 70 });
-    const top = { ...trigger, top: 10, bottom: 36 };
-    expect(tooltipSpot(top, { width: 60, height: 24 }, view).top).toBe(42);
   });
 });
 
