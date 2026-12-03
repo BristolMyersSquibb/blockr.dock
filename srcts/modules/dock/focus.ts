@@ -2,8 +2,8 @@
 // (./options-sidebar.tsx), which keeps the focus inside it.
 
 // What Tab moves the focus to, as today's options sidebar finds it, at
-// 655e323 (inst/assets/js/options-sidebar.js), and the summary of a `details`
-// element, such as a category of the options sidebar.
+// 655e323 (inst/assets/js/options-sidebar.js). The button of a category's
+// header is a button among them.
 export const FOCUSABLE = [
   "a[href]",
   "button:not([disabled])",
@@ -11,7 +11,6 @@ export const FOCUSABLE = [
   "select:not([disabled])",
   "textarea:not([disabled])",
   '[tabindex]:not([tabindex="-1"])',
-  "details > summary:first-of-type",
 ].join(", ");
 
 // Keeps the focus in `root` where Tab or Shift+Tab would take it out, by

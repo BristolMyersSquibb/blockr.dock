@@ -4942,8 +4942,7 @@ var FOCUSABLE = [
   'input:not([disabled]):not([type="hidden"])',
   "select:not([disabled])",
   "textarea:not([disabled])",
-  '[tabindex]:not([tabindex="-1"])',
-  "details > summary:first-of-type"
+  '[tabindex]:not([tabindex="-1"])'
 ].join(", ");
 function keepFocus(root, event) {
   const focusable = [...root.querySelectorAll(FOCUSABLE)].filter(
