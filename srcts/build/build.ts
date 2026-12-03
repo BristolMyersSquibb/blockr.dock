@@ -33,6 +33,18 @@
 //   that blockr.ui ships in `@blockr/ui/build`. It fails the build where one
 //   of those files would hold code from node_modules. A source that imported
 //   dockview-core, rather than dockview-react, would fail it.
+// - The licenses of what the vendor files hold go into LICENSES beside them,
+//   by licenses() of `@blockr/ui/build`, as blockr.ui's build writes its own.
+//   It has a line for each npm package whose code reached a vendor file, with
+//   its version, its author where its package.json names one, and the files
+//   that hold its code.
+//   The text of each license follows the lines that share it.
+//   The build reads the packages of each vendor file from the metafile of its
+//   build, with bundledPackages() of `@blockr/ui/build`.
+//   The vendor check keeps the code of npm packages out of the dock's other
+//   files.
+//   The build fails for a package that npm installs without a license file,
+//   so that no code ships without its license.
 // - The dock writes plain CSS and runs no Tailwind, so it runs the check of
 //   the Tailwind half of blockr.ui's preset, themeCheck() of
 //   `@blockr/ui/build`, on the stylesheets that the build writes for its
@@ -76,7 +88,8 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { preset, typeSchemas } from "@blockr/core/build";
-import { staticImports, themeCheck, vendorCheck } from "@blockr/ui/build";
+import { bundledPackages, licenses, staticImports, themeCheck, vendorCheck } from "@blockr/ui/build";
+import type { BundledPackage } from "@blockr/ui/build";
 import * as esbuild from "esbuild";
 
 interface Entry {
@@ -207,25 +220,36 @@ export async function build(root: string): Promise<string[]> {
     code: await sources(join(root, "srcts")),
   });
 
+  // The vendor check keeps code from node_modules out of the dock's other
+  // files, so the licenses are those of the vendor files' packages.
+  const listed = await licenses(
+    out,
+    new Map<string, readonly BundledPackage[]>(vendors.map((vendor) => [join(out, vendor.file), vendor.packages])),
+  );
+
   return [
     ...results.flatMap((result) => Object.keys(result.metafile.outputs)),
     ...vendors.map((vendor) => relative(root, join(out, vendor.file))),
+    ...(listed === undefined ? [] : [relative(root, listed)]),
     ...schemas,
     ...(await optionSchemas(root, out)),
     await preloadList(root, out, results.map((result) => result.metafile), vendors),
   ].sort();
 }
 
-// A vendor file that vendorBundle() wrote: its name, and what it imports up
-// front, as staticImports() lists it.
+// A vendor file that vendorBundle() wrote: its name, what it imports up
+// front, as staticImports() lists it, and the npm packages whose code it
+// holds, as bundledPackages() gives them.
 interface Vendor {
   readonly file: string;
   readonly imports: readonly string[];
+  readonly packages: readonly BundledPackage[];
 }
 
 // Bundles what the lines of a script or a stylesheet import from the vendored
 // packages, minified, into a vendor file in `out`. It gives the file's name and
 // what the file imports up front, as the script imports React.
+// It gives the npm packages whose code the file holds as well.
 // The name holds a hash of the file's content, as vendor-3f2a9c1d.js. A script
 // takes the build preset, so that dockview's imports of React stay imports.
 async function vendorBundle(
@@ -252,8 +276,12 @@ async function vendorBundle(
   await writeFile(join(out, file), text);
   // The build has no path for its output, so its metafile names it after
   // stdin, as stdin.js.
-  // The file's imports go under the file's name instead.
-  return { file, imports: Object.values(staticImports([result.metafile])).flat() };
+  // The file's imports and packages go under the file's name instead.
+  return {
+    file,
+    imports: Object.values(staticImports([result.metafile])).flat(),
+    packages: [...bundledPackages(result.metafile, root).values()].flat(),
+  };
 }
 
 // Writes what the files in `out` import up front into `out`, as preload.json,
