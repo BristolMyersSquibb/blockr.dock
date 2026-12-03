@@ -1,11 +1,12 @@
-// The dock's menus, drawn as the design system's menus are
+// The views menu's own menus, drawn as the design system's menus are
 // (https://github.com/BristolMyersSquibb/blockr.ui/blob/e14e8310481e98b156871bf96669b41cb88c8435/vignettes/articles/design-system.Rmd#L1062-L1165):
-// the menus of the bar (./navbar.tsx) and the views menu (./views-menu.tsx).
+// the views menu and the menu of a folder's tab (./views-menu.tsx).
 // The dock draws them itself, as it did before blockr.ui gave the client
 // menus, until it draws them as a tree of blockr.ui
 // (https://github.com/BristolMyersSquibb/blockr.dock/issues/647).
-// The block's menu of a card and the dock's pickers are blockr.ui's instead
-// (./card/header.tsx, ./picker.tsx).
+// Every other menu of the dock is blockr.ui's: the block's menu of a card,
+// the dock's pickers and the menus of the bar (./card/header.tsx,
+// ./picker.tsx, ./navbar.tsx).
 //
 // A menu is a popover, which the browser draws in the top layer, so that
 // nothing on the page clips it, and which it closes as the user clicks
@@ -13,25 +14,18 @@
 // CSS anchor positioning places it 4px below the button that opened it, lined
 // up with the button's left edge, or with its right edge for a button at the
 // end of a row, and above the button where the window has no room below.
-// A menu inside a menu sits 4px beside the row that opened it, and flips to
-// its other side where the window has no room.
 // In a browser without anchor positioning, script places it so (./place.ts).
 //
 // A menu has rows in groups.
 // Where a menu has no row to list at all, a note says why in place of its
 // rows.
 // A row is one of these:
-// - An action, which runs as the user picks it, and which is greyed out while
-//   it is disabled, with the reason as its tooltip.
-//   An action may be the current pick of a set, as the active view in the
-//   views menu, set in weight 600, or a toggle, which ends on a check while it
-//   is on, as the design system's rows show them.
-// - A link, which opens in a new tab.
-// - A status, text in the muted colour, which runs nothing, and which the
-//   arrows pass over.
-// - A menu, which opens beside the row that holds it.
+// - An action, which runs as the user picks it.
+//   An action may be the current pick of a set, as the active view, set in
+//   weight 600, or a toggle, which ends on a check while it is on, as the
+//   design system's rows show them.
 // - A fold, which opens and closes in place as the user picks it, as a folder
-//   in the views menu does (./views-menu.tsx).
+//   does.
 //   The rows that it holds follow it while it is open, one level deeper.
 //   Its chevron points right while it is closed and down while it is open,
 //   and every row of a group that has a fold leaves room for that chevron, so
@@ -43,53 +37,31 @@
 //   Space pick it, as a click does.
 // - Home and End jump to the first and the last row.
 // - The pointer moves the same row.
-// - ArrowRight, Enter or a click opens the menu of a row that holds one, and
-//   ArrowLeft or Escape closes it again, with the focus back on the menu that
-//   holds the row.
 // - ArrowRight opens a closed fold, or moves into an open one, and ArrowLeft
 //   closes an open fold, or moves from a row inside a fold to the fold.
 //   Enter, Space and a click open and close a fold.
 // - A menu that the keyboard opened starts on its current pick, where it has
 //   one, and on its first row where not.
-// - Escape closes a menu that a button opened, and the focus goes back to the
-//   button.
-// - Tab closes every menu, and the focus moves on from the button.
-// - A pick closes the menu and the menus that it opened from, the focus goes
-//   back to the button, without a ring after a click, and then the row runs.
+// - Escape closes the menu, and the focus goes back to the button.
+// - Tab closes the menu, and the focus moves on from the button.
+// - A pick closes the menu, the focus goes back to the button, without a ring
+//   after a click, and then the row runs.
 
 import { Icon } from "@blockr/ui";
-import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactElement, ReactNode, RefObject, SyntheticEvent } from "react";
-import { Check, ChevronDown, ChevronRight } from "../../icons/index.ts";
+import { Check, ChevronDown } from "../../icons/index.ts";
 import { useFloating, usePopover } from "./floating.ts";
-import { besideSpot, menuSpot } from "./place.ts";
+import { menuSpot } from "./place.ts";
 import type { Align, Box, Size } from "./place.ts";
-import { ariaShortcuts } from "./shortcuts.ts";
 
 export interface MenuRow {
   readonly key: string;
   readonly label: string;
   // What comes before the label, as an icon.
   readonly lead?: ReactNode;
-  // Text after the label in a monospaced face, as the id of a block.
-  readonly meta?: string;
-  // Whether the row destroys something, which it shows as the active row.
-  readonly danger?: boolean;
   // Whether a divider comes before the row.
   readonly divided?: boolean;
-  // The row's tooltip, as why a disabled row is disabled.
-  readonly tooltip?: string;
-  // The shortcut that runs the row from anywhere on the page, which a screen
-  // reader announces (./shortcuts.ts).
-  readonly shortcut?: string;
-  // Whether the row is listed, but runs nothing.
-  readonly disabled?: boolean;
-  // A link, which opens in a new tab.
-  readonly href?: string;
-  // A status, which runs nothing.
-  readonly status?: boolean;
-  // A menu, which opens beside the row.
-  readonly rows?: readonly MenuRow[];
   // Whether an action is the current pick of a set, where it is one of a set.
   readonly current?: boolean;
   // Whether a toggle is on, where the action is one.
@@ -110,16 +82,15 @@ export interface MenuGroup {
   readonly rows: readonly MenuRow[];
 }
 
-// How a menu closes: whether the focus goes back to its button, or to the
-// menu that holds its row, and whether a click closed it, after which the
-// focus shows no ring.
+// How a menu closes: whether the focus goes back to its button, and whether a
+// click closed it, after which the focus shows no ring.
 export interface Closing {
   readonly restore: boolean;
   readonly pointer: boolean;
 }
 
 export interface MenuProps {
-  // The button that opened the menu, or the row for a menu inside a menu.
+  // The button that opened the menu.
   readonly anchor: HTMLElement;
   // The menu's name, which its list takes.
   readonly label: string;
@@ -129,21 +100,8 @@ export interface MenuProps {
   readonly note?: string;
   // Whether the keyboard opened the menu.
   readonly keyboard: boolean;
-  // How deep the menu sits: 0 for a menu that a button opened, 1 for a menu
-  // inside it, and so on.
-  readonly depth?: number;
-  // Closes this menu.
+  // Closes the menu.
   readonly onClose: (how: Closing) => void;
-  // Closes every menu from the one that the button opened, as a pick does.
-  readonly onCloseAll?: (how: Closing) => void;
-}
-
-// The menu of a row that is open, with the row, and whether the keyboard
-// opened it.
-interface Sub {
-  readonly key: string;
-  readonly row: HTMLElement;
-  readonly keyboard: boolean;
 }
 
 // The index of the row after `at`, or before it for a step of -1, from the
@@ -154,8 +112,8 @@ export function stepped(at: number | null, step: 1 | -1, count: number): number 
   return (at + step + count) % count;
 }
 
-// The index of the fold that holds the row at `at`, among the rows that the
-// arrows stop on, or -1 where no fold holds it.
+// The index of the fold that holds the row at `at`, or -1 where no fold holds
+// it.
 function foldOf(rows: readonly MenuRow[], at: number): number {
   const depth = rows[at]?.depth ?? 0;
   for (let i = at - 1; i >= 0 && depth > 0; i -= 1) {
@@ -169,16 +127,10 @@ function anchored(doc: Document): boolean {
   return doc.defaultView?.CSS.supports("position-area", "block-end") === true;
 }
 
-// The anchor name that the button or the row which opened a menu takes, by
-// which CSS places the menu.
-// One menu of each depth shows at a time, since showing one closes every other
-// but those that it opens from.
-function anchorName(depth: number): string {
-  return `--blockr-dock-menu-${String(depth)}`;
-}
-
-// Whether the arrows stop on a row, as on every row but a status.
-const reachable = (row: MenuRow) => row.status !== true;
+// The anchor name that the button which opened a menu takes, by which CSS
+// places the menu.
+// One menu shows at a time, since showing one closes every other.
+const ANCHOR = "--blockr-dock-menu";
 
 // Closes a menu as a click or the focus lands outside it and its button, as
 // the browser closes a popover by a click outside it.
@@ -205,66 +157,58 @@ function useDismiss(menu: RefObject<HTMLElement | null>, anchor: HTMLElement, cl
 }
 
 export interface MenuSurface {
-  // How deep the menu sits: 0 for a menu that a button opened.
-  readonly depth: number;
   readonly align: Align;
   // Whether the keyboard opened the menu.
   readonly keyboard: boolean;
   readonly onClose: (how: Closing) => void;
 }
 
-// Shows the element of the ref as the popover of a menu, by the button or the
-// row that opened it, from before the browser paints it on, and closes it as
-// a click or the focus lands outside it and its button.
-// The button or the row takes the anchor name of the menu's depth, by which
-// CSS anchor positioning places the popover, and script places it where the
-// browser has no anchor positioning (./place.ts).
+// Shows the element of the ref as the popover of a menu, by the button that
+// opened it, from before the browser paints it on, and closes it as a click or
+// the focus lands outside it and its button.
+// The button takes the menu's anchor name, by which CSS anchor positioning
+// places the popover, and script places it where the browser has no anchor
+// positioning (./place.ts).
 // Safari does not focus a button that the user clicks, so the menu does, and
 // the browser gives the focus back to the button as the menu closes.
 // A popover of the views menu that is no menu, its manage mode, shows the same
 // way (./views-menu.tsx).
-export function useMenuSurface(ref: RefObject<HTMLElement | null>, anchor: HTMLElement, { depth, align, keyboard, onClose }: MenuSurface): void {
+export function useMenuSurface(ref: RefObject<HTMLElement | null>, anchor: HTMLElement, { align, keyboard, onClose }: MenuSurface): void {
   const [placement] = useState(() => {
     if (anchored(anchor.ownerDocument)) return null;
-    return depth === 0 ? (trigger: Box, size: Size, view: Size) => menuSpot(trigger, size, view, align) : besideSpot;
+    return (trigger: Box, size: Size, view: Size) => menuSpot(trigger, size, view, align);
   });
   useLayoutEffect(() => {
-    const name = anchorName(depth);
-    if (depth === 0 && !keyboard) anchor.focus({ preventScroll: true, focusVisible: false });
-    anchor.style.setProperty("anchor-name", name);
-    ref.current?.style.setProperty("position-anchor", name);
+    if (!keyboard) anchor.focus({ preventScroll: true, focusVisible: false });
+    anchor.style.setProperty("anchor-name", ANCHOR);
+    ref.current?.style.setProperty("position-anchor", ANCHOR);
     return () => {
       anchor.style.removeProperty("anchor-name");
     };
-  }, [ref, anchor, keyboard, depth]);
+  }, [ref, anchor, keyboard]);
   usePopover(ref, anchor);
   useFloating(ref, anchor, placement);
   useDismiss(ref, anchor, onClose);
 }
 
-export function Menu({ anchor, label, align = "start", groups, note, keyboard, depth = 0, onClose, onCloseAll }: MenuProps): ReactElement {
+export function Menu({ anchor, label, align = "start", groups, note, keyboard, onClose }: MenuProps): ReactElement {
   const ref = useRef<HTMLDivElement>(null);
   const id = useId();
-  const closeAll = onCloseAll ?? onClose;
   const [active, setActive] = useState<number | null>(() => {
     if (!keyboard) return null;
     return Math.max(
       0,
-      groups
-        .flatMap((group) => group.rows)
-        .filter(reachable)
-        .findIndex((row) => row.current === true),
+      groups.flatMap((group) => group.rows).findIndex((row) => row.current === true),
     );
   });
-  const [sub, setSub] = useState<Sub | null>(null);
 
   const listed = groups.some((group) => group.rows.length > 0);
   const shown = useMemo(() => groups.filter((group) => group.rows.length > 0), [groups]);
-  const rows = shown.flatMap((group) => group.rows).filter(reachable);
+  const rows = shown.flatMap((group) => group.rows);
   const rowId = (i: number) => `${id}-row-${String(i)}`;
   const activeId = active !== null && active < rows.length ? rowId(active) : undefined;
 
-  useMenuSurface(ref, anchor, { depth, align, keyboard, onClose });
+  useMenuSurface(ref, anchor, { align, keyboard, onClose });
   useLayoutEffect(() => {
     ref.current?.focus({ preventScroll: true });
   }, []);
@@ -274,37 +218,13 @@ export function Menu({ anchor, label, align = "start", groups, note, keyboard, d
     if (activeId !== undefined) ref.current?.querySelector(`[id="${activeId}"]`)?.scrollIntoView({ block: "nearest" });
   }, [activeId]);
 
-  // Closes the menu of a row, and gives the focus back to this menu, where the
-  // row stays the active one.
-  const closeSub = useCallback((how: Closing) => {
-    setSub(null);
-    if (how.restore) ref.current?.focus({ preventScroll: true });
-  }, []);
-
-  // The element of the row of the index given.
-  const rowElement = (i: number) => ref.current?.querySelector<HTMLElement>(`[id="${rowId(i)}"]`) ?? null;
-
   const pick = (row: MenuRow, i: number, pointer: boolean) => {
-    if (row.disabled === true) return;
     if (row.fold !== undefined) {
       setActive(i);
       row.fold.onToggle(!row.fold.open);
       return;
     }
-    if (row.rows !== undefined) {
-      const element = rowElement(i);
-      if (element !== null) {
-        setActive(i);
-        setSub({ key: row.key, row: element, keyboard: !pointer });
-      }
-      return;
-    }
-    if (row.href !== undefined) {
-      // The link opens as the browser follows it, which a click on it does.
-      rowElement(i)?.click();
-      return;
-    }
-    closeAll({ restore: true, pointer });
+    onClose({ restore: true, pointer });
     row.onSelect?.();
   };
 
@@ -321,22 +241,16 @@ export function Menu({ anchor, label, align = "start", groups, note, keyboard, d
         setActive(event.key === "Home" ? 0 : rows.length - 1);
         break;
       case "ArrowRight":
-        if (row === undefined || active === null) return;
-        if (row.fold !== undefined) {
-          // An open fold holds the row after it, where it holds any.
-          if (!row.fold.open) row.fold.onToggle(true);
-          else if ((rows[active + 1]?.depth ?? 0) > (row.depth ?? 0)) setActive(active + 1);
-          break;
-        }
-        if (row.rows === undefined) return;
-        pick(row, active, false);
+        if (row?.fold === undefined || active === null) return;
+        // An open fold holds the row after it, where it holds any.
+        if (!row.fold.open) row.fold.onToggle(true);
+        else if ((rows[active + 1]?.depth ?? 0) > (row.depth ?? 0)) setActive(active + 1);
         break;
       case "ArrowLeft": {
         const fold = active === null ? -1 : foldOf(rows, active);
         if (row?.fold?.open === true) row.fold.onToggle(false);
         else if (fold >= 0) setActive(fold);
-        else if (depth === 0) return;
-        else onClose({ restore: true, pointer: false });
+        else return;
         break;
       }
       case " ":
@@ -347,9 +261,9 @@ export function Menu({ anchor, label, align = "start", groups, note, keyboard, d
         onClose({ restore: true, pointer: false });
         break;
       case "Tab":
-        // The focus moves on from the button that opened the menus, as Tab
+        // The focus moves on from the button that opened the menu, as Tab
         // goes on from there.
-        closeAll({ restore: true, pointer: false });
+        onClose({ restore: true, pointer: false });
         return;
       default:
         return;
@@ -358,149 +272,68 @@ export function Menu({ anchor, label, align = "start", groups, note, keyboard, d
     event.stopPropagation();
   };
 
-  // The index of the first reachable row of each group among the rows shown.
-  const starts = shown.map((_, g) =>
-    shown.slice(0, g).reduce((count, group) => count + group.rows.filter(reachable).length, 0),
-  );
+  // The index of the first row of each group among the rows shown.
+  const starts = shown.map((_, g) => shown.slice(0, g).reduce((count, group) => count + group.rows.length, 0));
 
   // Draws a row, which leaves room for the chevron of a fold where its group
   // has a fold.
-  const drawRow = (row: MenuRow, i: number, folds: boolean) => {
-    const common = {
-      id: rowId(i),
-      className: "blockr-dock-menu-row",
-      style: row.depth === undefined ? undefined : ({ "--depth": row.depth } as CSSProperties),
-      "data-active": i === active ? "" : undefined,
-      "data-danger": row.danger === true ? "" : undefined,
-      title: row.tooltip,
+  const drawRow = (row: MenuRow, i: number, folds: boolean) => (
+    <button
+      id={rowId(i)}
+      type="button"
+      className="blockr-dock-menu-row"
+      style={row.depth === undefined ? undefined : ({ "--depth": row.depth } as CSSProperties)}
+      data-active={i === active ? "" : undefined}
+      role={row.current !== undefined ? "menuitemradio" : row.checked !== undefined ? "menuitemcheckbox" : "menuitem"}
+      tabIndex={-1}
+      aria-checked={row.current ?? row.checked}
+      aria-expanded={row.fold?.open}
       // The focus stays in the menu.
-      onPointerDown: (event: SyntheticEvent) => {
+      onPointerDown={(event: SyntheticEvent) => {
         event.preventDefault();
-      },
-      onPointerMove: () => {
+      }}
+      onPointerMove={() => {
         if (active !== i) setActive(i);
-      },
-    };
-    const content = (
-      <>
-        {row.fold !== undefined ? (
-          <span className="blockr-dock-menu-fold" aria-hidden="true">
-            <span className="blockr-dock-chevron">
-              <Icon icon={ChevronDown} size={12} />
-            </span>
+      }}
+      onClick={(event: MouseEvent) => {
+        pick(row, i, event.detail !== 0);
+      }}
+    >
+      {row.fold !== undefined ? (
+        <span className="blockr-dock-menu-fold" aria-hidden="true">
+          <span className="blockr-dock-chevron">
+            <Icon icon={ChevronDown} size={12} />
           </span>
-        ) : folds ? (
-          <span className="blockr-dock-menu-fold" aria-hidden="true" />
-        ) : null}
-        {row.lead === undefined ? null : (
-          <span className="blockr-dock-menu-lead" aria-hidden="true">
-            {row.lead}
-          </span>
-        )}
-        <span className="blockr-dock-menu-label">{row.label}</span>
-        {row.meta === undefined ? null : <span className="blockr-dock-menu-meta">{row.meta}</span>}
-        {row.checked === true ? (
-          <span className="blockr-dock-check">
-            <Icon icon={Check} />
-          </span>
-        ) : null}
-      </>
-    );
-    if (row.href !== undefined) {
-      return (
-        <a
-          {...common}
-          role="menuitem"
-          tabIndex={-1}
-          href={row.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={(event: MouseEvent) => {
-            // The menus close once the browser has followed the link, which it
-            // does only from a link that is still on the page.
-            const pointer = event.detail !== 0;
-            setTimeout(() => {
-              closeAll({ restore: true, pointer });
-            }, 0);
-          }}
-        >
-          {content}
-        </a>
-      );
-    }
-    if (row.rows !== undefined) {
-      const open = sub?.key === row.key;
-      return (
-        <div role="none">
-          <button
-            {...common}
-            type="button"
-            role="menuitem"
-            tabIndex={-1}
-            aria-haspopup="menu"
-            aria-expanded={open}
-            onClick={(event: MouseEvent) => {
-              if (open) closeSub({ restore: false, pointer: true });
-              else pick(row, i, event.detail !== 0);
-            }}
-          >
-            {content}
-            <span className="blockr-dock-chevron">
-              <Icon icon={ChevronRight} size={12} />
-            </span>
-          </button>
-          {open ? (
-            <Menu
-              anchor={sub.row}
-              label={row.label}
-              groups={[{ key: row.key, rows: row.rows }]}
-              keyboard={sub.keyboard}
-              depth={depth + 1}
-              onClose={closeSub}
-              onCloseAll={closeAll}
-            />
-          ) : null}
-        </div>
-      );
-    }
-    return (
-      <button
-        {...common}
-        type="button"
-        role={row.current !== undefined ? "menuitemradio" : row.checked !== undefined ? "menuitemcheckbox" : "menuitem"}
-        tabIndex={-1}
-        aria-checked={row.current ?? row.checked}
-        aria-expanded={row.fold?.open}
-        aria-disabled={row.disabled === true ? true : undefined}
-        aria-keyshortcuts={ariaShortcuts(row.shortcut)}
-        onClick={(event: MouseEvent) => {
-          pick(row, i, event.detail !== 0);
-        }}
-      >
-        {content}
-      </button>
-    );
-  };
+        </span>
+      ) : folds ? (
+        <span className="blockr-dock-menu-fold" aria-hidden="true" />
+      ) : null}
+      {row.lead === undefined ? null : (
+        <span className="blockr-dock-menu-lead" aria-hidden="true">
+          {row.lead}
+        </span>
+      )}
+      <span className="blockr-dock-menu-label">{row.label}</span>
+      {row.checked === true ? (
+        <span className="blockr-dock-check">
+          <Icon icon={Check} />
+        </span>
+      ) : null}
+    </button>
+  );
 
   const drawGroup = (group: MenuGroup, g: number) => {
     const folds = group.rows.some((row) => row.fold !== undefined);
-    const drawn = group.rows.map((row, r) => {
-      const element =
-        row.status === true ? (
-          <div role="none" className="blockr-dock-menu-status" title={row.tooltip}>
-            {row.label}
-          </div>
-        ) : (
-          drawRow(row, (starts[g] ?? 0) + group.rows.slice(0, r).filter(reachable).length, folds)
-        );
-      return (
-        <Fragment key={row.key}>
-          {row.divided === true ? <hr className="blockr-dock-menu-divider" /> : null}
-          {element}
-        </Fragment>
-      );
-    });
-    return <Fragment key={group.key}>{drawn}</Fragment>;
+    return (
+      <Fragment key={group.key}>
+        {group.rows.map((row, r) => (
+          <Fragment key={row.key}>
+            {row.divided === true ? <hr className="blockr-dock-menu-divider" /> : null}
+            {drawRow(row, (starts[g] ?? 0) + r, folds)}
+          </Fragment>
+        ))}
+      </Fragment>
+    );
   };
 
   return (
@@ -509,7 +342,6 @@ export function Menu({ anchor, label, align = "start", groups, note, keyboard, d
       popover="auto"
       className="blockr-dock-menu"
       data-align={align}
-      data-depth={depth}
       tabIndex={-1}
       onKeyDown={onKeyDown}
       onToggle={(event) => {
@@ -551,96 +383,4 @@ export function useMenuButton(open: boolean, show: (button: HTMLElement, keyboar
       show(event.currentTarget, true);
     },
   } as const;
-}
-
-// What a menu of the bar holds, as ./navbar.tsx gives it: links, buttons,
-// statuses and menus inside the menu.
-export type MenuEntry =
-  | { readonly kind: "link"; readonly id: string; readonly label: string; readonly href: string }
-  | {
-      readonly kind: "button";
-      readonly id: string;
-      readonly label: string;
-      readonly tooltip?: string;
-      readonly shortcut?: string;
-      readonly disabled?: boolean;
-      readonly run: () => void;
-    }
-  | { readonly kind: "status"; readonly id: string; readonly text: string; readonly tooltip?: string }
-  | { readonly kind: "menu"; readonly id: string; readonly label: string; readonly entries: readonly MenuEntry[] };
-
-// The rows of the entries of a menu of the bar.
-function entryRows(entries: readonly MenuEntry[]): MenuRow[] {
-  return entries.map((entry): MenuRow => {
-    switch (entry.kind) {
-      case "link":
-        return { key: entry.id, label: entry.label, href: entry.href };
-      case "button":
-        return {
-          key: entry.id,
-          label: entry.label,
-          ...(entry.tooltip === undefined ? {} : { tooltip: entry.tooltip }),
-          ...(entry.shortcut === undefined ? {} : { shortcut: entry.shortcut }),
-          ...(entry.disabled === true ? { disabled: true } : {}),
-          onSelect: entry.run,
-        };
-      case "status":
-        return { key: entry.id, label: entry.text, status: true, ...(entry.tooltip === undefined ? {} : { tooltip: entry.tooltip }) };
-      case "menu":
-        return { key: entry.id, label: entry.label, rows: entryRows(entry.entries) };
-    }
-  });
-}
-
-export interface MenuButtonProps {
-  readonly label: string;
-  readonly entries: readonly MenuEntry[];
-  // The class of the button, which draws it as the bar's other buttons.
-  readonly className: string;
-  // Sets the button's tooltip as the pointer comes onto it or the focus moves
-  // into it, such as the label in full where it is cut short.
-  readonly onTip?: (button: HTMLElement) => void;
-}
-
-// A menu of the bar, as a quiet button with its label and the design system's
-// chevron, which opens one of the dock's menus.
-export function MenuButton({ label, entries, className, onTip }: MenuButtonProps): ReactElement {
-  const [open, setOpen] = useState<{ readonly anchor: HTMLElement; readonly keyboard: boolean } | null>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const props = useMenuButton(
-    open !== null,
-    (anchor, keyboard) => {
-      setOpen({ anchor, keyboard });
-    },
-    () => {
-      setOpen(null);
-    },
-  );
-  const close = useCallback((how: Closing) => {
-    setOpen(null);
-    if (how.restore) button.current?.focus({ preventScroll: true, focusVisible: !how.pointer });
-  }, []);
-  const tip = (event: SyntheticEvent<HTMLElement>) => {
-    onTip?.(event.currentTarget);
-  };
-
-  return (
-    <>
-      <button ref={button} type="button" className={className} {...props} onPointerEnter={tip} onFocus={tip}>
-        <span className="blockr-dock-bar-label">{label}</span>
-        <span className="blockr-dock-chevron">
-          <Icon icon={ChevronDown} size={12} />
-        </span>
-      </button>
-      {open === null ? null : (
-        <Menu
-          anchor={open.anchor}
-          label={label}
-          groups={[{ key: "entries", rows: entryRows(entries) }]}
-          keyboard={open.keyboard}
-          onClose={close}
-        />
-      )}
-    </>
-  );
 }

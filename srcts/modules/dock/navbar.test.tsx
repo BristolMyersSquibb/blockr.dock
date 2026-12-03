@@ -11,14 +11,14 @@
 import type { CoreApi, Json, LogLine, PluginClass, StorageControl } from "@blockr/core";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
 import { ChevronDown, ChevronRight, Lock, TriangleExclamationPoint } from "@blockr/ui/icons";
-import { expectedErrors, shownIcon } from "@blockr/ui/stubs";
+import { expectedErrors, menuItem, menuItems, openMenu, pointerPress, shownIcon, shownTip, tipOnFocus } from "@blockr/ui/stubs";
 import { act } from "react";
-import { beforeAll, describe, expect, onTestFinished, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
 import * as compactOption from "../compact-option/index.ts";
 import * as syncRailsOption from "../sync-rails-option/index.ts";
 import * as viewTabsOption from "../view-tabs-option/index.ts";
 import * as dock from "./index.tsx";
-import { click, drawn, modules, pressOn, typeInto } from "./testing.ts";
+import { click, drawn, modules, pressOn, TIP_SHOWS, typeInto, waitFor } from "./testing.ts";
 
 // The classes of the dock, of core's basic frontend, which the dock takes the
 // place of, of core's storage plugin and of the test's, by their Ids.
@@ -142,15 +142,31 @@ function button(root: ParentNode, name: string): HTMLButtonElement {
   return found;
 }
 
-// The rows of the open menu whose label is given, as their text.
-function menuRows(el: HTMLElement, label: string): string[] {
-  const menu = el.querySelector<HTMLElement>(`[role="menu"][aria-label="${label}"]`);
-  if (menu === null) throw new Error(`No menu "${label}".`);
-  return [...menu.querySelectorAll<HTMLElement>(':scope > [role="menuitem"], :scope > [role="none"]')].map((row) =>
-    row.getAttribute("role") === "none" && row.querySelector('[role="menuitem"]') !== null
-      ? `${row.querySelector('[role="menuitem"]')?.textContent ?? ""} >`
-      : row.textContent,
-  );
+// The lines of the tooltip that shows, which blockr.ui draws at the end of the
+// page's body, each of them a line of the dock's tooltips.
+function tipLines(): string[] {
+  return [...document.querySelectorAll('[role="tooltip"] .blockr-dock-tip-line')].map((line) => line.textContent);
+}
+
+// Moves the pointer onto the element, as the dock's tooltips that follow the
+// pointer hear it (./tip.tsx).
+function pointerOn(el: Element): void {
+  act(() => {
+    el.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+  });
+}
+
+// Hides the tooltip that shows at once, as Escape does, where React Aria
+// would hide it only after its delay as the pointer leaves.
+function hideTip(): void {
+  pressOn(document.body, "Escape");
+}
+
+// What the bar shows of each storage control, its label, but for the text
+// that only a screen reader hears.
+function shownText(el: Element): string {
+  const label = el.querySelector(".blockr-dock-bar-label");
+  return label === null ? el.textContent : label.textContent;
 }
 
 // A storage plugin class whose controls hold every kind, a menu inside a menu
@@ -229,22 +245,33 @@ describe("the bar", () => {
     const { el } = await startBar({ navbar });
 
     expect(barItems(el)).toEqual(["logo", "a:Docs", "button:Help", "options"]);
+    // A link is blockr.ui's, in the look of the bar's buttons.
     const link = dockBar(el).querySelector("a");
+    expect(link?.hasAttribute("data-rac")).toBe(true);
+    expect(link?.classList).toContain("blockr-dock-bar-button");
     expect(link?.getAttribute("href")).toBe("https://example.org/docs");
     expect(link?.getAttribute("target")).toBe("_blank");
     expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
 
+    // A menu is blockr.ui's, which opens at the end of the page's body.
     const help = button(dockBar(el), "Help");
-    expect(help.getAttribute("aria-haspopup")).toBe("menu");
-    click(help);
-    await drawn();
+    expect(help.hasAttribute("data-rac")).toBe(true);
+    expect(shownIcon(help.querySelector(".blockr-dock-chevron"))).toEqual(ChevronDown);
+    await pointerPress(help);
     expect(help.getAttribute("aria-expanded")).toBe("true");
-    expect(menuRows(el, "Help")).toEqual(["Report an issue", "More >"]);
-    expect(el.querySelector('[role="menu"][aria-label="Help"] a')?.getAttribute("target")).toBe("_blank");
+    const menu = openMenu("Help");
+    expect(el.contains(menu)).toBe(false);
+    expect(menuItems(menu)).toEqual(["Report an issue", "More"]);
+    const issues = menuItem(menu, "Report an issue");
+    expect(issues.tagName).toBe("A");
+    expect(issues.getAttribute("href")).toBe("https://example.org/issues");
+    expect(issues.getAttribute("target")).toBe("_blank");
+    expect(issues.getAttribute("rel")).toBe("noopener noreferrer");
 
-    click(button(el, "More"));
-    await drawn();
-    expect(menuRows(el, "More")).toEqual(["FAQ"]);
+    const more = menuItem(menu, "More");
+    expect(more.getAttribute("aria-haspopup")).toBe("menu");
+    await pointerPress(more);
+    expect(menuItems(openMenu("More"))).toEqual(["FAQ"]);
   });
 
   test("fails to draw, naming the item, where R sends a navbar item that the dock cannot draw", async () => {
@@ -265,13 +292,7 @@ describe("the storage plugin's controls on the bar", () => {
 
     const storage = el.querySelector<HTMLElement>(".blockr-dock-bar-storage");
     if (storage === null) throw new Error("No storage controls.");
-    expect([...storage.children].filter((c) => c.getAttribute("popover") === null).map((c) => c.textContent)).toEqual([
-      "Workflow one",
-      "Not saved",
-      "Save",
-      "Share",
-      "NJ",
-    ]);
+    expect([...storage.children].map(shownText)).toEqual(["Workflow one", "Not saved", "Save", "Share", "NJ"]);
 
     // A button is a quiet button, the Button of blockr.ui, greyed out
     // while it is disabled, with its tooltip where it has one.
@@ -279,26 +300,46 @@ describe("the storage plugin's controls on the bar", () => {
     expect(share.classList).toContain("blockr-dock-bar-button");
     expect(share.hasAttribute("data-rac")).toBe(true);
     expect(share.disabled).toBe(true);
-    expect(share.title).toBe("Save first");
     expect(button(storage, "Save").getAttribute("aria-keyshortcuts")).toBe("Control+S Meta+S");
+    // React Aria shows no tooltip for a disabled button, so the tooltip
+    // follows the pointer on the box around it, and describes the button.
+    const box = share.parentElement;
+    if (box === null) throw new Error("The button sits in no box.");
+    expect(box.classList).toContain("blockr-dock-bar-disabled");
+    expect(document.getElementById(share.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Save first");
+    pointerOn(box);
+    await waitFor(() => {
+      expect(shownTip()).toBe("Save first");
+    }, TIP_SHOWS);
+    hideTip();
+    expect(shownTip()).toBeNull();
 
-    // A status is text in the muted colour, with its tooltip.
+    // A status is text in the muted colour, with its tooltip, which takes the
+    // focus as the trigger of its tooltip.
     const saved = storage.querySelector<HTMLElement>(".blockr-dock-bar-status");
     expect(saved?.textContent).toBe("Not saved");
-    expect(saved?.title).toBe("When the board was saved");
+    expect(saved?.getAttribute("role")).toBe("button");
+    if (saved === null) throw new Error("No status.");
+    expect(await tipOnFocus(saved)).toBe("When the board was saved");
 
-    // A menu opens a menu that holds its items, and a menu among those opens
-    // beside it.
+    // A menu opens a menu of blockr.ui that holds its items, in which a
+    // status is an item that the user cannot pick, and a menu among those
+    // opens beside it.
     const menu = button(storage, "Workflow one");
     expect(shownIcon(menu.querySelector(".blockr-dock-chevron"))).toEqual(ChevronDown);
-    click(menu);
-    await drawn();
-    expect(menuRows(el, "Workflow one")).toEqual(["New", "Owned by you", "Recent >"]);
-    expect(shownIcon(button(el, "Recent").querySelector(".blockr-dock-chevron"))).toEqual(ChevronRight);
-    click(button(el, "Recent"));
-    await drawn();
-    expect(menuRows(el, "Recent")).toEqual(["Open A"]);
-    expect(el.querySelector('[role="menu"][aria-label="Recent"]')?.getAttribute("data-depth")).toBe("1");
+    await pointerPress(menu);
+    const opened = openMenu("Workflow one");
+    expect(menuItems(opened)).toEqual(["New", "Owned by you", "Recent"]);
+    expect(menuItem(opened, "Owned by you").getAttribute("aria-disabled")).toBe("true");
+    const recent = menuItem(opened, "Recent");
+    expect(recent.getAttribute("aria-haspopup")).toBe("menu");
+    expect(shownIcon(recent)).toEqual(ChevronRight);
+    await pointerPress(recent);
+    const inner = openMenu("Recent");
+    expect(menuItems(inner)).toEqual(["Open A"]);
+    // A button's shortcut shows at the item's right, in React Aria's
+    // Keyboard.
+    expect(menuItem(inner, "Open A").querySelector("kbd")?.textContent).toMatch(/^(Ctrl\+O|⌘O)$/);
   });
 
   test("run a button as the user picks it, and a pick closes the menus it opened from", async () => {
@@ -313,24 +354,20 @@ describe("the storage plugin's controls on the bar", () => {
     click(button(storage, "Share"));
     expect(runs).toEqual(["save"]);
 
-    click(button(storage, "Workflow one"));
-    await drawn();
-    click(button(el, "Recent"));
-    await drawn();
-    click(button(el, "Open A"));
+    await pointerPress(button(storage, "Workflow one"));
+    await pointerPress(menuItem(openMenu("Workflow one"), "Recent"));
+    await pointerPress(menuItem(openMenu("Recent"), "Open A"));
     await drawn();
     expect(runs).toEqual(["save", "open-a"]);
-    expect(el.querySelector('[role="menu"][aria-label="Workflow one"] [role="menuitem"]')).toBeNull();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
     expect(button(storage, "Workflow one").getAttribute("aria-expanded")).toBe("false");
   });
 
-  test("keep the focus on a menu while the arrows move its row past a status, and open a menu inside it by ArrowRight", async () => {
+  test("move the focus through a menu's items past a status by the arrows, and open a menu inside it by ArrowRight", async () => {
     const { storageClass } = everyKind();
     const { el } = await startBar({ storage: "test", storageClass });
     const storage = el.querySelector<HTMLElement>(".blockr-dock-bar-storage");
     if (storage === null) throw new Error("No storage controls.");
-    // The row that a menu names as its active descendant.
-    const active = (menu: Element | null) => document.getElementById(menu?.getAttribute("aria-activedescendant") ?? "")?.textContent;
 
     const opener = button(storage, "Workflow one");
     act(() => {
@@ -338,27 +375,25 @@ describe("the storage plugin's controls on the bar", () => {
     });
     pressOn(opener, "ArrowDown");
     await drawn();
-    const menu = el.querySelector('[role="menu"][aria-label="Workflow one"]');
-    expect(document.activeElement).toBe(menu);
-    expect(active(menu)).toBe("New");
+    const menu = openMenu("Workflow one");
+    expect(document.activeElement).toBe(menuItem(menu, "New"));
 
     // The arrows pass over the status "Owned by you".
-    pressOn(menu, "ArrowDown");
+    pressOn(document.activeElement, "ArrowDown");
     await drawn();
-    expect(active(menu)).toBe("Recent");
-    pressOn(menu, "ArrowRight");
+    expect(document.activeElement).toBe(menuItem(menu, "Recent"));
+    pressOn(document.activeElement, "ArrowRight");
     await drawn();
-    const recent = el.querySelector('[role="menu"][aria-label="Recent"]');
-    expect(document.activeElement).toBe(recent);
-    expect(active(recent)).toBe("Open A");
+    const recent = openMenu("Recent");
+    expect(document.activeElement).toBe(menuItem(recent, "Open A"));
 
-    pressOn(recent, "ArrowLeft");
+    pressOn(document.activeElement, "ArrowLeft");
     await drawn();
-    expect(el.querySelector('[role="menu"][aria-label="Recent"]')).toBeNull();
-    expect(document.activeElement).toBe(menu);
-    pressOn(menu, "Escape");
+    expect(document.querySelector('[role="menu"][aria-label="Recent"]')).toBeNull();
+    expect(document.activeElement).toBe(menuItem(menu, "Recent"));
+    pressOn(document.activeElement, "Escape");
     await drawn();
-    expect(el.querySelector('[role="menu"][aria-label="Workflow one"]')).toBeNull();
+    expect(document.querySelector('[role="menu"][aria-label="Workflow one"]')).toBeNull();
     expect(document.activeElement).toBe(opener);
   });
 
@@ -462,9 +497,14 @@ describe("the storage plugin's controls on the bar", () => {
     const s = await startBar({ storage: "test", storageClass });
 
     const warning = s.el.querySelector<HTMLElement>(".blockr-dock-bar-warning");
+    if (warning === null) throw new Error("No warning.");
     expect(shownIcon(warning)).toEqual(TriangleExclamationPoint);
-    expect(warning?.title).toContain("blockr.test");
-    expect(warning?.title).toContain("No token.");
+    // The warning takes the focus as the trigger of its tooltip, and its label
+    // holds the message for a screen reader.
+    const tip = await tipOnFocus(warning);
+    expect(tip).toContain("blockr.test");
+    expect(tip).toContain("No token.");
+    expect(warning.getAttribute("aria-label")).toBe(tip);
     expect(barItems(s.el)).toEqual(["logo", "name", "warning", "undo_redo", "spacer", "views", "options"]);
     expect(errors(s.logged, "blockr.dock").filter((m) => m.includes("No token."))).toHaveLength(1);
     expect(taken).toHaveLength(1);
@@ -499,19 +539,33 @@ describe("the storage plugin's controls on the bar", () => {
     const storage = el.querySelector<HTMLElement>(".blockr-dock-bar-storage");
     if (storage === null) throw new Error("No storage controls.");
     const menu = button(storage, "Workflow one");
+    const save = button(storage, "Save");
     const avatar = [...storage.querySelectorAll<HTMLElement>(".blockr-dock-bar-status")].find((s) => s.textContent === "NJ");
     const saved = storage.querySelector<HTMLElement>(".blockr-dock-bar-status");
-    for (const control of [menu, avatar, saved]) {
-      if (control === undefined || control === null) throw new Error("No control.");
+    if (avatar === undefined || saved === null) throw new Error("No status.");
+    // A status with a tooltip of its own keeps it, where the bar cuts it
+    // short too.
+    cutShort(saved);
+    expect(await tipOnFocus(saved)).toBe("When the board was saved");
+    hideTip();
+    // A label that the bar shows whole has no tooltip, where one would show
+    // at once, as just after another.
+    pointerOn(avatar);
+    await drawn();
+    expect(shownTip()).toBeNull();
+
+    for (const [control, label] of [
+      [menu, "Workflow one"],
+      [save, "Save"],
+      [avatar, "NJ"],
+    ] as const) {
       cutShort(control);
-      act(() => {
-        control.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-      });
+      pointerOn(control);
+      await waitFor(() => {
+        expect(shownTip()).toBe(label);
+      }, TIP_SHOWS);
+      hideTip();
     }
-    expect(menu.title).toBe("Workflow one");
-    expect(avatar?.title).toBe("NJ");
-    // A status with a tooltip of its own keeps it.
-    expect(saved?.title).toBe("When the board was saved");
   });
 });
 
@@ -580,12 +634,17 @@ describe("a module on the bar", () => {
     await drawn();
 
     expect(barItems(s.el)).toEqual(["logo", "warning", "warning", "warning", "options"]);
-    const titles = [...s.el.querySelectorAll<HTMLElement>(".blockr-dock-bar-warning")].map((w) => w.title);
+    const warnings = [...s.el.querySelectorAll<HTMLElement>(".blockr-dock-bar-warning")];
+    const titles = warnings.map((w) => w.getAttribute("aria-label") ?? "");
     expect(titles[0]).toContain('The navbar item "missing" cannot draw its module missing of blockr.test');
     expect(titles[1]).toContain("newer of blockr.test");
     expect(titles[1]).toContain("major 2");
     expect(titles[2]).toContain("broken of blockr.test");
     expect(titles[2]).toContain("No canvas.");
+    // Each tooltip says what the warning's label says.
+    const [first] = warnings;
+    if (first === undefined) throw new Error("No warning.");
+    expect(await tipOnFocus(first)).toBe(titles[0]);
     expect(errors(s.logged, "blockr.dock")).toHaveLength(3);
 
     click(button(dockBar(s.el), "Options"));
@@ -651,19 +710,28 @@ describe("the dock's own parts", () => {
     expect([undo.hasAttribute("data-rac"), redo.hasAttribute("data-rac")]).toEqual([true, true]);
     expect(undo.disabled).toBe(true);
     expect(redo.disabled).toBe(true);
-    expect(undo.title).toMatch(/^Undo \((Ctrl\+Z|⌘Z)\)$/);
-    expect(redo.title).toMatch(/^Redo \((Ctrl\+Shift\+Z|⌘⇧Z)\)$/);
     expect(undo.getAttribute("aria-keyshortcuts")).toBe("Control+Z Meta+Z");
     expect(redo.getAttribute("aria-keyshortcuts")).toBe("Control+Shift+Z Meta+Shift+Z Control+Y");
 
     await act(() => core.commands.run(id("blockr.core", "change_board"), { name: "Renamed" }));
     await drawn();
     expect(undo.disabled).toBe(false);
+    // Each tooltip names its shortcut.
+    // The focus leaves each button again before the button turns disabled,
+    // which React Aria hears through an observer that runs outside act().
+    expect(await tipOnFocus(undo)).toMatch(/^Undo \((Ctrl\+Z|⌘Z)\)$/);
+    act(() => {
+      undo.blur();
+    });
 
     click(undo);
     await drawn();
     expect(core.store.board().name).toBe(before);
     expect(redo.disabled).toBe(false);
+    expect(await tipOnFocus(redo)).toMatch(/^Redo \((Ctrl\+Shift\+Z|⌘⇧Z)\)$/);
+    act(() => {
+      redo.blur();
+    });
 
     pressOn(document.body, "z", { ctrlKey: true, shiftKey: true });
     expect(core.store.board().name).toBe("Renamed");
@@ -691,9 +759,16 @@ describe("the dock's own parts", () => {
     expect(dockBar(el).querySelector("input")).toBeNull();
 
     const pill = dockBar(el).querySelector<HTMLElement>(".blockr-dock-bar-pill");
-    expect(pill?.textContent).toBe("Read-only");
-    expect(pill?.title).toBe("Editing is disabled by this deployment.");
+    if (pill === null) throw new Error("No pill.");
+    expect(pill.textContent).toBe("Read-only");
     expect(shownIcon(pill)).toEqual(Lock);
+    // The pill takes no focus, so its tooltip follows the pointer, and a
+    // screen reader hears the tooltip's text as the pill's description.
+    expect(pill.getAttribute("aria-description")).toBe("Editing is disabled by this deployment.");
+    pointerOn(pill);
+    await waitFor(() => {
+      expect(shownTip()).toBe("Editing is disabled by this deployment.");
+    }, TIP_SHOWS);
     // Core's storage plugin keeps Save under the board lock.
     expect(el.querySelector(".blockr-dock-bar-storage")?.textContent).toBe("SaveOpen");
   });
@@ -726,34 +801,18 @@ describe("the dock's own parts", () => {
     const name = dockBar(el).querySelector<HTMLElement>("button.blockr-dock-bar-name");
     if (name === null) throw new Error("No name.");
 
-    act(() => {
-      name.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-    });
-    expect(name.title).toBe("Click to rename");
+    pointerOn(name);
+    await waitFor(() => {
+      expect(tipLines()).toEqual(["Click to rename"]);
+    }, TIP_SHOWS);
+    hideTip();
     cutShort(name);
-    act(() => {
-      name.dispatchEvent(new PointerEvent("pointerout", { bubbles: true }));
-    });
-    act(() => {
-      name.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-    });
-    expect(name.title).toBe(`${core.store.board().name}\nClick to rename`);
+    pointerOn(name);
+    await waitFor(() => {
+      expect(tipLines()).toEqual([core.store.board().name, "Click to rename"]);
+    }, TIP_SHOWS);
   });
 });
-
-// The tests run on happy-dom, which has no Popover API, with which the bar's
-// menus show in the top layer and hide again.
-// So the tests give every element a showPopover() and a hidePopover() that do
-// nothing, and read what the menus draw.
-beforeAll(() => {
-  for (const method of ["showPopover", "hidePopover"]) {
-    if (!(method in HTMLElement.prototype)) {
-      Object.defineProperty(HTMLElement.prototype, method, { configurable: true, value: () => undefined });
-    }
-  }
-});
-
-
 
 // Has the element's label measure wider than the room that it has, as where
 // the bar cuts it short.

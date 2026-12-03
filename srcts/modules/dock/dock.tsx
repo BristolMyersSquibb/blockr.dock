@@ -32,7 +32,8 @@
 // focus moves onto it, and a screen reader reads the messages as the tab's
 // description.
 // The tab's element is dockview's, which it draws around the dock's tab, so
-// the dock gives that element the tooltip and the description.
+// the dock gives that element the description, and blockr.ui's tooltip
+// follows the pointer and the focus on that element (./tip.tsx).
 //
 // The header of each tab group holds a "+", which opens the panel picker
 // (./panel-picker.tsx).
@@ -69,7 +70,7 @@ import { PANEL_COMPONENT, panelFromId } from "../../layout/index.ts";
 import type { PanelParams } from "../../layout/index.ts";
 import { gridPanels } from "../../state/index.ts";
 import type { Panel } from "../../state/index.ts";
-import { bindTip, BlockCard, createTooltips, useTooltip } from "./card/index.ts";
+import { BlockCard } from "./card/index.ts";
 import { DockContext, giveFocus, panelClass, useDock } from "./context.ts";
 import { drawDock } from "./drawing.ts";
 import { Mounted } from "./mounted.tsx";
@@ -78,6 +79,7 @@ import type { Narrow } from "./narrow.ts";
 import { PanelPicker, usePickerButton } from "./panel-picker.tsx";
 import type { Settings } from "./settings.ts";
 import type { Sidebar } from "./sidebar.ts";
+import { ElementTooltip } from "./tip.tsx";
 import { useViewTabs } from "./views-menu.tsx";
 
 // The frame of a panel, which names the block or the plugin whose panel it
@@ -133,26 +135,28 @@ function PluginTab({ plugin, ...props }: IDockviewPanelHeaderProps<PanelParams> 
   const messages = told.map((notification) => notification.message);
   // A message of several lines takes a line of the tooltip for each.
   const lines = messages.flatMap((message) => message.split("\n")).map((text) => ({ text }));
-  const { props: tip, tooltip } = useTooltip(lines.length === 0 ? null : lines);
   const frame = useRef<HTMLDivElement>(null);
+  // The tab's element, which dockview draws around the frame.
+  const [tab, setTab] = useState<HTMLElement | null>(null);
   const description = messages.join("\n");
 
   useEffect(() => {
-    const tab = frame.current?.closest<HTMLElement>('[role="tab"]');
-    if (tab === null || tab === undefined) return undefined;
-    const unbind = bindTip(tab, tip);
+    setTab(frame.current?.closest<HTMLElement>('[role="tab"]') ?? null);
+  }, []);
+
+  useEffect(() => {
+    if (tab === null) return undefined;
     if (description === "") tab.removeAttribute("aria-description");
     else tab.setAttribute("aria-description", description);
     return () => {
-      unbind();
       tab.removeAttribute("aria-description");
     };
-  }, [tip, description]);
+  }, [tab, description]);
 
   return (
     <div ref={frame} className="blockr-dock-tab-frame" data-notified={told[0]?.severity}>
       <DockviewDefaultTab {...props} hideClose={core.lock.board} />
-      {tooltip}
+      <ElementTooltip element={tab} tip={() => (lines.length === 0 ? null : lines)} focus />
     </div>
   );
 }
@@ -227,8 +231,7 @@ export interface DockProps {
 export function Dock({ core, plugin, settings, narrow, drawn, viewsMenu, sidebar }: DockProps): ReactElement {
   const root = useRef<HTMLDivElement>(null);
   const stop = useRef<(() => void) | undefined>(undefined);
-  const [tooltips] = useState(createTooltips);
-  const shared = useMemo(() => ({ core, plugin, drawn, tooltips }), [core, plugin, drawn, tooltips]);
+  const shared = useMemo(() => ({ core, plugin, drawn }), [core, plugin, drawn]);
   const locked = core.lock.board;
   const tabs = useViewTabs(core) && viewsMenu;
   const { pinned } = useSyncExternalStore(sidebar.subscribe, sidebar.state);

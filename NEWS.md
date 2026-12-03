@@ -1,5 +1,41 @@
 # blockr.dock 0.2.1
 
+* The dock draws its tooltips, the bar's menus and links, its folds, its
+  toggles, the line of views as tabs and its toasts with blockr.ui's
+  components (#646).
+  React Aria opens each overlay among them in a portal at the end of the
+  page's body, rather than in the browser's top layer.
+  So an overlay of blockr.ui that opens from one of them shows above it.
+  - Each tooltip is blockr.ui's, which shows after its delay of 500 ms.
+    The tooltip of what takes no focus, such as a block's name on its card,
+    the logo and the read-only pill, follows the pointer on it.
+    So does a tooltip that names a label in full where the bar cuts it short.
+  - The bar's menus, among them the storage plugin's, are blockr.ui's menus.
+    A link in them opens in a tab of its own, and a menu in them opens beside
+    its row.
+    A button's shortcut shows at the item's right, its tooltip, such as why
+    it is disabled, shows as a muted line below it, and the arrows pass over
+    a status.
+  - A card's sections and the fold of its warnings and messages are
+    disclosures of blockr.ui, and so are the categories of the options
+    sidebar, of which several may be expanded at once.
+    A folded section still hides what it holds, so that core asks R for no
+    output there.
+  - The card's toggles and padlock and the sidebar's pin are toggle buttons
+    of blockr.ui.
+  - A link of the bar is blockr.ui's link, and the line of views as tabs is a
+    toolbar of blockr.ui, through which the arrow keys move the focus.
+  - The toasts are blockr.ui's, which sit above every other overlay, so that
+    a modal that a plugin opens covers none.
+    React Aria pauses the five seconds of every message's toast while the
+    pointer rests on the toasts or the keyboard's focus is in them.
+  The views menu, the menus of the folders' tabs and the views menu's manage
+  mode stay the dock's own, in the top layer, until the dock draws them as a
+  tree of blockr.ui (#647).
+  The vignette "How a plugin uses the dock's panels" now tells a plugin to
+  open what needs more room in an overlay of blockr.ui, rather than in the
+  top layer.
+
 * The dock draws its icons with blockr.ui's `Icon`, from Lucide's icons that
   `@blockr/ui/icons` offers, in place of SVG of its own (#674).
   Each icon is Lucide's shape, drawn in the stroke of blockr.ui's icons.

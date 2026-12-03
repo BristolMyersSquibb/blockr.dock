@@ -6,6 +6,8 @@
 // - The warnings and the messages fold under the output behind their count by
 //   severity, as "1 warning, 2 messages", which opens and closes them, as
 //   today's card folds them, and they start closed.
+//   The fold is a Disclosure of blockr.ui, whose header's button holds the
+//   count, after blockr.ui's chevron, as a heading under the card's name.
 //   The warnings come first, in the amber set of the message style, and the
 //   messages after them.
 // Each shows its message as text, in the order that the notifications of its
@@ -14,9 +16,8 @@
 // whatever its severity.
 
 import type { Notification } from "@blockr/core";
-import { Icon } from "@blockr/ui";
+import { Disclosure, DisclosureHeader, DisclosurePanel } from "@blockr/ui";
 import type { ReactElement } from "react";
-import { ChevronDown } from "../../../icons/index.ts";
 
 // The errors, or nothing while there are none.
 export function Errors({ notifications }: { notifications: readonly Notification[] }): ReactElement | null {
@@ -32,15 +33,14 @@ export function WarningsAndMessages({ notifications }: { notifications: readonly
   if (warnings.length + messages.length === 0) return null;
   const count = [counted(warnings.length, "warning"), counted(messages.length, "message")].filter((part) => part !== null);
   return (
-    <details className="blockr-card-messages">
-      <summary className="blockr-card-messages-count">
+    <Disclosure className="blockr-card-messages">
+      <DisclosureHeader level={4} className="blockr-card-messages-count">
         {count.join(", ")}
-        <span className="blockr-dock-chevron">
-          <Icon icon={ChevronDown} size={12} />
-        </span>
-      </summary>
-      <Listed notifications={[...warnings, ...messages]} />
-    </details>
+      </DisclosureHeader>
+      <DisclosurePanel className="blockr-card-messages-panel">
+        <Listed notifications={[...warnings, ...messages]} />
+      </DisclosurePanel>
+    </Disclosure>
   );
 }
 

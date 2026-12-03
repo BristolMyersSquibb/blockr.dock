@@ -17,9 +17,17 @@
 //    Enter or a click elsewhere runs core's command change_block with the new
 //    name, Escape keeps the name, and an empty name, or one of spaces alone,
 //    is refused on Enter and dropped on a click elsewhere.
+//    Its tooltip names the gesture that renames it, after the whole name where
+//    the header cuts it off, as the design system's "Renaming in place" has
+//    it.
+//    The name takes no focus, so its tooltip follows the pointer on the name
+//    itself (../tip.tsx), and a screen reader reads the whole name as the
+//    heading's text.
 // 3. The Controls toggle, once the block's UI has drawn anything, the
 //    Preview toggle and the padlock, each a bare 24px tool with its name as
 //    its tooltip and label.
+//    Each is the ToggleButton of blockr.ui, in the header's look (./card.css),
+//    with the Tooltip of blockr.ui.
 //    A toggle runs the dock's command set_sections with the block's new set of
 //    sections, and is pressed while its section shows.
 //    The padlock shows whether the board lock leaves the block open to
@@ -33,6 +41,9 @@
 //    MenuItem and MenuSection, and React Aria draws the menu in a portal
 //    at the end of the page's body, below the button and lined up with its
 //    right end.
+//    The button's tooltip, "More actions", is blockr.ui's too, which React
+//    Aria hides as the button is pressed and as the focus moves into the
+//    menu.
 //    The menu holds Rename, Append block, Copy block ID, with the id as meta
 //    text, and, after a divider, Remove block, with the bin icon.
 //    React Aria closes the menu as the user picks an item, on Escape and on a
@@ -60,7 +71,7 @@
 
 import type { Block, BlockId, RegistryEntry } from "@blockr/core";
 import { BlockIcon, StatusDot } from "@blockr/core/components";
-import { Button, Icon, Menu, MenuItem, MenuSection, MenuTrigger, Text } from "@blockr/ui";
+import { Button, Icon, Menu, MenuItem, MenuSection, MenuTrigger, Text, ToggleButton, Tooltip, TooltipTrigger } from "@blockr/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { SECTIONS } from "../../../commands/index.ts";
@@ -68,9 +79,9 @@ import { Ellipsis, Eye, Lock, LockOpen, SlidersHorizontal, Trash } from "../../.
 import type { Section } from "../../../state/index.ts";
 import { runEdit, useDock } from "../context.ts";
 import { Picker } from "../picker.tsx";
+import { ElementTooltip } from "../tip.tsx";
 import { classGroups } from "./classes.tsx";
 import { copyText } from "./clipboard.ts";
-import { useTooltip } from "./tooltip.tsx";
 
 const GESTURE = "Double-click to edit";
 
@@ -137,7 +148,7 @@ export function Header({
               <Tool
                 label="Controls"
                 pressed={sections.includes("inputs")}
-                onClick={() => {
+                onPress={() => {
                   toggle("inputs");
                 }}
               >
@@ -147,7 +158,7 @@ export function Header({
             <Tool
               label="Preview"
               pressed={sections.includes("outputs")}
-              onClick={() => {
+              onPress={() => {
                 toggle("outputs");
               }}
             >
@@ -156,7 +167,7 @@ export function Header({
             <Tool
               label={open ? "Open to readers" : "Locked for readers"}
               pressed={open}
-              onClick={() => {
+              onPress={() => {
                 runEdit(core, core.id("blockr.core", "change_block"), { id, locked: open ? null : false });
               }}
             >
@@ -175,21 +186,24 @@ function cutOff(el: HTMLElement): boolean {
   return el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
 }
 
-// The name, whose tooltip names the gesture that renames it, after the whole
-// name where the header cuts it off, as the design system's "Renaming in
-// place" has it.
+// The name, with its tooltip, as the comment at the top of this file says.
+// Under the board lock, the tooltip shows only the whole name, where the
+// header cuts it off.
 function Name({ name, editable, onRename }: { name: string; editable: boolean; onRename: () => void }): ReactElement {
-  const { props, tooltip } = useTooltip((el) => {
-    const cut = cutOff(el);
-    if (!editable) return cut ? name : null;
-    return cut ? [{ text: name }, { text: GESTURE, muted: true }] : GESTURE;
-  });
+  const [heading, setHeading] = useState<HTMLHeadingElement | null>(null);
   return (
     <>
-      <h3 className="blockr-card-name" data-editable={editable ? "" : undefined} onDoubleClick={editable ? onRename : undefined} {...props}>
+      <h3 ref={setHeading} className="blockr-card-name" data-editable={editable ? "" : undefined} onDoubleClick={editable ? onRename : undefined}>
         {name}
       </h3>
-      {tooltip}
+      <ElementTooltip
+        element={heading}
+        tip={(el) => {
+          const cut = cutOff(el);
+          if (!editable) return cut ? name : null;
+          return cut ? [{ text: name }, { text: GESTURE, muted: true }] : GESTURE;
+        }}
+      />
     </>
   );
 }
@@ -265,25 +279,26 @@ function NameField({
   );
 }
 
+// A toggle of the header, pressed while `pressed`, whose press runs `onPress`
+// rather than turning it itself, since the board says whether it is pressed.
 function Tool({
   label,
   pressed,
-  onClick,
+  onPress,
   children,
 }: {
   label: string;
   pressed: boolean;
-  onClick: () => void;
+  onPress: () => void;
   children: ReactNode;
 }): ReactElement {
-  const { props, tooltip } = useTooltip(label);
   return (
-    <>
-      <button type="button" className="blockr-card-tool" aria-label={label} aria-pressed={pressed} onClick={onClick} {...props}>
+    <TooltipTrigger>
+      <ToggleButton className="blockr-card-tool" aria-label={label} isSelected={pressed} onChange={onPress}>
         {children}
-      </button>
-      {tooltip}
-    </>
+      </ToggleButton>
+      <Tooltip>{label}</Tooltip>
+    </TooltipTrigger>
   );
 }
 
@@ -307,7 +322,6 @@ function MenuButton({
   const [open, setOpen] = useState(false);
   // Whether the "+" menu is open.
   const [plus, setPlus] = useState(false);
-  const { props: tip, tooltip } = useTooltip(open || plus ? null : "More actions");
 
   const copy = () => {
     void copyText(button?.ownerDocument ?? document, id).then((copied) => {
@@ -392,27 +406,24 @@ function MenuButton({
   return (
     <>
       <MenuTrigger placement="bottom end" isOpen={open} onOpenChange={setOpen}>
-        <Button
-          variant="quiet"
-          className="blockr-card-tool"
-          aria-label="More actions"
-          // The button says it is expanded while the "+" menu that it opened
-          // is open too, as React Aria says it while the block's menu is.
-          aria-expanded={plus ? true : undefined}
-          ref={onButton}
-          {...tip}
-          onFocus={(event) => {
-            // React Aria's focus event names the button as an Element.
-            if (event.currentTarget instanceof HTMLElement) tip.onFocus({ currentTarget: event.currentTarget });
-          }}
-        >
-          <Icon icon={Ellipsis} />
-        </Button>
+        <TooltipTrigger>
+          <Button
+            variant="quiet"
+            className="blockr-card-tool"
+            aria-label="More actions"
+            // The button says it is expanded while the "+" menu that it opened
+            // is open too, as React Aria says it while the block's menu is.
+            aria-expanded={plus ? true : undefined}
+            ref={onButton}
+          >
+            <Icon icon={Ellipsis} />
+          </Button>
+          <Tooltip>More actions</Tooltip>
+        </TooltipTrigger>
         <Menu aria-label="More actions" className="blockr-card-menu">
           {sections}
         </Menu>
       </MenuTrigger>
-      {tooltip}
       {plus && button !== null ? (
         <Picker
           button={button}

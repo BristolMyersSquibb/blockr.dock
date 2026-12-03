@@ -14,14 +14,17 @@
 // options open
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.1.11#board-options-on-a-locked-board).
 //
-// The sidebar lists the categories as an accordion of `details` elements, in
-// alphabetical order, of which the user may expand several at once. It draws
-// each category as a card, as core's Edit board plugin draws its sections:
+// The sidebar lists the categories in alphabetical order, as the
+// DisclosureGroup of blockr.ui, of which the user may expand several at once.
+// Each category is a Disclosure of blockr.ui, whose header's button expands
+// and collapses it, and which the sidebar draws as a card, as core's Edit
+// board plugin draws its sections:
 // 1. A click on a category expands it in place. Core mounts the UI of each of
 //    its board options with mountOption(), in the alphabetical order of their
 //    labels, each on a row of its own, which a rule parts from the next.
 // 2. Another click collapses it. Core ends those mounts once the category has
-//    folded shut.
+//    folded shut, so that a category mounts its board options only while it
+//    is expanded.
 // The categories that the user expanded stay expanded as the sidebar closes
 // (./sidebar.ts). A button in the header expands every category, or collapses
 // them all once every one is expanded. While the body scrolls, the summary of
@@ -51,7 +54,8 @@
 //   window to its bottom, with a header as high as the bar.
 // - Unpinned, it lies over the bar and the dock. Escape and a press outside it
 //   close it. A press on the options button, which toggles it, does not count
-//   as outside, and neither does a press on a toast, which lies over it.
+//   as outside, and neither does a press on a toast or a tooltip, which lie
+//   over it.
 // - The pin button pins it. Pinned, it is part of the page: the bar and the
 //   dock make room for it, and only its close button closes it, as blockr.ui's
 //   design system has a side panel
@@ -76,12 +80,18 @@
 // - A select of blockr.ui keeps the focus in its field, in the sidebar, and
 //   prevents the default of the Escape that closes its list, so that the key
 //   closes nothing else, and the sidebar leaves such a key alone.
-// The close button, Expand all and Reset are the Button of blockr.ui, in the
+// The close button, Expand all and Reset are the Button of blockr.ui, and the
+// pin is its ToggleButton, pressed while the sidebar is pinned, each in the
 // sidebar's look (./index.css).
-// The close button and Reset keep their tooltips as the browser's
-// (./attributes.tsx).
-// The pin stays the dock's own button until the dock draws it as a toggle of
-// blockr.ui (https://github.com/BristolMyersSquibb/blockr.dock/issues/646).
+// The pin, the close button and Reset have the Tooltip of blockr.ui.
+//
+// The sidebar stays the dock's own, pinned or not, rather than blockr.ui's
+// Sheet while it is unpinned.
+// A sheet is modal: it darkens the page behind it and makes the page inert.
+// The user then could not watch what a board option changes on the board, as
+// while they turn on compact headers.
+// The sidebar would also be two components, which would swap as the user pins
+// or unpins it.
 // Today's sidebar ends its list with the code export. That row goes, since
 // code export becomes blockr.code's plugin. The sidebar shows no field for the
 // board's name either, since the board's name is on the bar.
@@ -89,13 +99,23 @@
 import type { Board, CoreApi, Json, Option, OptionId } from "@blockr/core";
 import { idText } from "@blockr/core/ids";
 import { useBoard } from "@blockr/core/react";
-import { Button, Icon } from "@blockr/ui";
+import {
+  Button,
+  Disclosure,
+  DisclosureGroup,
+  DisclosureHeader,
+  DisclosurePanel,
+  Icon,
+  ToggleButton,
+  Tooltip,
+  TooltipTrigger,
+} from "@blockr/ui";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
-import { ChevronDown, Pin, X } from "../../icons/index.ts";
+import { Pin, X } from "../../icons/index.ts";
 import { sameJson } from "../../state/index.ts";
-import { withAttributes } from "./attributes.tsx";
 import { runEdit, useDock } from "./context.ts";
+import { useFold } from "./fold.ts";
 import { FOCUSABLE, keepFocus } from "./focus.ts";
 import { Mounted } from "./mounted.tsx";
 import type { Sidebar } from "./sidebar.ts";
@@ -167,46 +187,49 @@ export function OptionsSidebar({ sidebar }: { readonly sidebar: Sidebar }): Reac
           {TITLE}
         </h2>
         {grouped.size === 0 ? null : <ExpandAll categories={[...grouped.keys()]} expanded={expanded} sidebar={sidebar} />}
-        <button
-          type="button"
-          className="blockr-dock-sidebar-button blockr-dock-sidebar-pin"
-          aria-label="Pin sidebar"
-          aria-pressed={pinned}
-          title="Pin"
-          onClick={() => {
-            sidebar.pin(!pinned);
-          }}
-        >
-          <Icon icon={Pin} size={12} />
-        </button>
-        <Button
-          variant="quiet"
-          className="blockr-dock-sidebar-button"
-          aria-label="Close sidebar"
-          render={withAttributes({ title: "Close" })}
-          onPress={() => {
-            sidebar.set(false);
-          }}
-        >
-          <Icon icon={X} size={10} />
-        </Button>
+        <TooltipTrigger>
+          <ToggleButton
+            className="blockr-dock-sidebar-button blockr-dock-sidebar-pin"
+            aria-label="Pin sidebar"
+            isSelected={pinned}
+            onChange={(pin) => {
+              sidebar.pin(pin);
+            }}
+          >
+            <Icon icon={Pin} size={12} />
+          </ToggleButton>
+          <Tooltip>Pin</Tooltip>
+        </TooltipTrigger>
+        <TooltipTrigger>
+          <Button
+            variant="quiet"
+            className="blockr-dock-sidebar-button"
+            aria-label="Close sidebar"
+            onPress={() => {
+              sidebar.set(false);
+            }}
+          >
+            <Icon icon={X} size={10} />
+          </Button>
+          <Tooltip>Close</Tooltip>
+        </TooltipTrigger>
       </header>
       <div className="blockr-dock-sidebar-body">
         {grouped.size === 0 ? (
           <p className="blockr-dock-sidebar-note">The board holds no board options.</p>
         ) : (
-          <div className="blockr-dock-sidebar-categories">
+          <DisclosureGroup
+            className="blockr-dock-sidebar-categories"
+            allowsMultipleExpanded
+            expandedKeys={expanded}
+            onExpandedChange={(keys) => {
+              for (const category of grouped.keys()) sidebar.expand(category, keys.has(category));
+            }}
+          >
             {[...grouped].map(([category, ids]) => (
-              <Category
-                key={category}
-                category={category}
-                ids={ids}
-                expanded={expanded.includes(category)}
-                changed={changed}
-                sidebar={sidebar}
-              />
+              <Category key={category} category={category} ids={ids} expanded={expanded.includes(category)} changed={changed} />
             ))}
-          </div>
+          </DisclosureGroup>
         )}
       </div>
     </div>
@@ -246,50 +269,29 @@ interface CategoryProps {
   readonly expanded: boolean;
   // The default of each board option whose value differs from it, by id.
   readonly changed: ReadonlyMap<OptionId, Json>;
-  readonly sidebar: Sidebar;
 }
 
-// A category, whose content holds the UI of each of its board options while
-// the category is expanded, and while it folds shut.
-function Category({ category, ids, expanded, changed, sidebar }: CategoryProps): ReactElement {
-  // Whether the category folds shut, while which its content holds the UIs
-  // still.
-  const [folding, setFolding] = useState(false);
-  // How many times the category has collapsed, so that a fold that the user
-  // cut short by expanding and collapsing it again ends with the last one.
-  const folds = useRef(0);
-
+// A category, whose panel holds the UI of each of its board options while the
+// category is expanded, and while it folds shut (./fold.ts).
+function Category({ category, ids, expanded, changed }: CategoryProps): ReactElement {
+  const options = useRef<HTMLDivElement>(null);
+  const folding = useFold(expanded, options) === "folding";
   return (
-    <details
-      className="blockr-dock-sidebar-category"
-      open={expanded}
-      onToggle={(event) => {
-        const details = event.currentTarget;
-        sidebar.expand(category, details.open);
-        if (details.open) return;
-        folds.current += 1;
-        const fold = folds.current;
-        setFolding(true);
-        void folded(details).then(() => {
-          if (folds.current === fold) setFolding(false);
-        });
-      }}
-    >
-      <summary className="blockr-dock-sidebar-summary">
+    <Disclosure id={category} className="blockr-dock-sidebar-category">
+      <DisclosureHeader className="blockr-dock-sidebar-summary">
         <span className="blockr-dock-sidebar-summary-name">{category}</span>
         <Count n={ids.length} />
-        <span className="blockr-dock-chevron">
-          <Icon icon={ChevronDown} size={12} />
-        </span>
-      </summary>
-      {expanded || folding ? (
-        <div className="blockr-dock-sidebar-options">
-          {ids.map((id) => (
-            <OptionLine key={idText(id)} option={id} reset={changed.get(id)} />
-          ))}
-        </div>
-      ) : null}
-    </details>
+      </DisclosureHeader>
+      <DisclosurePanel className="blockr-dock-sidebar-panel">
+        {expanded || folding ? (
+          <div ref={options} className="blockr-dock-sidebar-options">
+            {ids.map((id) => (
+              <OptionLine key={idText(id)} option={id} reset={changed.get(id)} />
+            ))}
+          </div>
+        ) : null}
+      </DisclosurePanel>
+    </Disclosure>
   );
 }
 
@@ -302,35 +304,6 @@ function Count({ n }: { readonly n: number }): ReactElement {
       <span className="blockr-dock-visually-hidden">{n === 1 ? ", 1 board option" : `, ${String(n)} board options`}</span>
     </span>
   );
-}
-
-// Resolves once the category's content has folded shut, which takes as long
-// as the longest transition that the content's style gives, or at once where
-// it gives none, as under reduced motion.
-// The browser lists no animation of the content, its ::details-content, in
-// getAnimations(), and fires no transition event for it, so the style is all
-// that says how long the fold takes.
-async function folded(el: HTMLElement): Promise<void> {
-  const style = el.ownerDocument.defaultView?.getComputedStyle(el, "::details-content");
-  const ms = style === undefined ? 0 : longest(style.transitionDuration, style.transitionDelay);
-  await new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
-
-// The longest transition, in milliseconds, of those whose durations and delays
-// a computed style lists, such as "0.22s, 0.22s" and "0s".
-// A list shorter than the other repeats, as CSS repeats it.
-function longest(durations: string, delays: string): number {
-  const ms = (list: string): number[] =>
-    list.split(",").map((item) => {
-      const time = Number.parseFloat(item);
-      if (!Number.isFinite(time)) return 0;
-      return item.trim().endsWith("ms") ? time : time * 1000;
-    });
-  const duration = ms(durations);
-  const delay = ms(delays);
-  return Math.max(0, ...duration.map((d, i) => d + (delay[i % delay.length] ?? 0)));
 }
 
 // A board option of an expanded category: the element in which core mounts
@@ -349,18 +322,20 @@ function OptionLine({ option, reset }: { readonly option: OptionId; readonly res
     <div ref={line} className="blockr-dock-sidebar-option" data-option={idText(option)}>
       <Mounted mount={mount} className="blockr-dock-sidebar-option-ui" />
       {reset === undefined ? null : (
-        <Button
-          variant="quiet"
-          className="blockr-dock-sidebar-reset"
-          aria-label={`Reset ${label} to its default`}
-          render={withAttributes({ title: "Reset to the default" })}
-          onPress={() => {
-            line.current?.querySelector(".blockr-dock-sidebar-option-ui")?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-            runEdit(core, core.id("blockr.core", "set_option"), { id: option, value: reset });
-          }}
-        >
-          Reset
-        </Button>
+        <TooltipTrigger>
+          <Button
+            variant="quiet"
+            className="blockr-dock-sidebar-reset"
+            aria-label={`Reset ${label} to its default`}
+            onPress={() => {
+              line.current?.querySelector(".blockr-dock-sidebar-option-ui")?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+              runEdit(core, core.id("blockr.core", "set_option"), { id: option, value: reset });
+            }}
+          >
+            Reset
+          </Button>
+          <Tooltip>Reset to the default</Tooltip>
+        </TooltipTrigger>
       )}
     </div>
   );
@@ -459,8 +434,8 @@ function overlayOpen(root: HTMLElement): boolean {
 }
 
 // Closes the sidebar on a press outside it, while `armed`.
-// A press on the options button, which names the sidebar in aria-controls, or
-// on a toast, does not count as outside.
+// A press on the options button, which names the sidebar in aria-controls, on
+// a toast or on a tooltip, does not count as outside.
 // Neither does a press outside the element that the dock draws in, while an
 // overlay of the sidebar is open, as the comment at the top of this file says.
 // The sidebar is a child of that element.
@@ -473,7 +448,7 @@ function usePressOutside(ref: { readonly current: HTMLElement | null }, sidebar:
     const onPress = (event: PointerEvent): void => {
       const target = event.target;
       if (!(target instanceof Element) || root.contains(target)) return;
-      if (target.closest(`[aria-controls="${sidebar.id}"], .blockr-dock-toasts`) !== null) return;
+      if (target.closest(`[aria-controls="${sidebar.id}"], .blockr-dock-toasts, [role="tooltip"]`) !== null) return;
       if (!page.contains(target) && overlayOpen(root)) return;
       sidebar.set(false);
     };

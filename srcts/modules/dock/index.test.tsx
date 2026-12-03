@@ -10,7 +10,7 @@ import { idText } from "@blockr/core/ids";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
 import { themeVariables } from "@blockr/ui/build";
 import { CirclePlus, Lock, Plus } from "@blockr/ui/icons";
-import { expectedErrors, shownIcon } from "@blockr/ui/stubs";
+import { expectedErrors, pointTo, shownIcon } from "@blockr/ui/stubs";
 import { themeLightSpaced } from "dockview-react";
 import { act } from "react";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
@@ -18,7 +18,7 @@ import { defaultState } from "../../state/index.ts";
 import type { DockState, Grid, Panel } from "../../state/index.ts";
 import * as dock from "./index.tsx";
 import { DOCK, click, drawn, hello, modules, offered, pressFocused, startDock, typeInto, waitFor } from "./testing.ts";
-import { FADES_FOR, SHOWN_FOR } from "./toasts.tsx";
+import { SHOWN_FOR } from "./toasts.tsx";
 // The fixture of a board that R writes for a dock app script is a file of the
 // R package, which R's suite checks too.
 // eslint-disable-next-line no-restricted-imports
@@ -691,10 +691,11 @@ function dotOn(el: HTMLElement, name: string): string | null {
   return tabNamed(el, name).querySelector(".blockr-dock-tab-frame")?.getAttribute("data-notified") ?? null;
 }
 
-// The lines of the tooltip that shows, or null where none shows.
-function tooltipLines(el: HTMLElement): string[] | null {
-  const tooltip = el.querySelector('[role="tooltip"]');
-  return tooltip === null ? null : [...tooltip.querySelectorAll(".blockr-card-tooltip-line")].map((line) => line.textContent);
+// The lines of the tooltip that shows, which blockr.ui draws at the end of the
+// page's body, or null where none shows.
+function tooltipLines(): string[] | null {
+  const tooltip = document.querySelector('[role="tooltip"]');
+  return tooltip === null ? null : [...tooltip.querySelectorAll(".blockr-dock-tip-line")].map((line) => line.textContent);
 }
 
 // What the notes plugin raises about itself.
@@ -767,26 +768,26 @@ describe("the tab of a plugin's panel", () => {
       tab.focus();
     });
     await waitFor(() => {
-      expect(tooltipLines(el)).toEqual(["Lost the draft:", "- intro", "Saving is slow."]);
+      expect(tooltipLines()).toEqual(["Lost the draft:", "- intro", "Saving is slow."]);
     });
     act(() => {
       tab.blur();
     });
     await waitFor(() => {
-      expect(tooltipLines(el)).toBeNull();
+      expect(tooltipLines()).toBeNull();
     });
 
     act(() => {
       tab.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
     });
     await waitFor(() => {
-      expect(tooltipLines(el)).toEqual(["Lost the draft:", "- intro", "Saving is slow."]);
+      expect(tooltipLines()).toEqual(["Lost the draft:", "- intro", "Saving is slow."]);
     });
     act(() => {
       tab.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
     });
     await waitFor(() => {
-      expect(tooltipLines(el)).toBeNull();
+      expect(tooltipLines()).toBeNull();
     });
 
     act(() => {
@@ -807,7 +808,7 @@ describe("the tab of a plugin's panel", () => {
       tabNamed(el, "Notes").focus();
     });
     await drawn();
-    expect(tooltipLines(el)).toBeNull();
+    expect(tooltipLines()).toBeNull();
     expect(tabNamed(el, "Notes").hasAttribute("aria-description")).toBe(false);
     s.stop();
   });
@@ -1317,8 +1318,10 @@ describe("the dock's stylesheet", () => {
       if (property === "font-family") expect(value, at).toMatch(/^var\(--bk-font-(?:sans|mono)\)$/);
       if (property === "font") expect(value, at).toBe("inherit");
       if (property === "font-size") expect(value, at).toMatch(/^var\(--bk-text-(?:xs|sm|base|lg)\)$/);
-      // A pill and a dot keep their round ends under any radius.
-      if (property.endsWith("radius") && !["50%", "999px"].includes(value)) expect(value, at).toMatch(/var\(--bk-radius\)/);
+      // A pill and a dot keep their round ends under any radius, and a square
+      // corner, as of the header of a category in the options sidebar, has
+      // none.
+      if (property.endsWith("radius") && !["0", "50%", "999px"].includes(value)) expect(value, at).toMatch(/var\(--bk-radius\)/);
     }
   });
 
@@ -1449,10 +1452,20 @@ describe("the bridge from the theme variables to dockview's theme", () => {
   });
 });
 
-// The toasts that the page shows, in order.
-const toastsIn = (el: ParentNode): HTMLElement[] => [
-  ...el.querySelectorAll<HTMLElement>('section[aria-label="Notifications"] > [data-severity]'),
-];
+// The toasts that the page of the element shows, top to bottom, in the
+// region of blockr.ui's toasts at the end of the page's body, which holds the
+// latest first and lays it out lowest.
+function toastsIn(el: ParentNode): HTMLElement[] {
+  const doc = el instanceof Document ? el : (el.ownerDocument ?? document);
+  return [...doc.querySelectorAll<HTMLElement>('.blockr-dock-toasts [role="alertdialog"][data-severity]')].reverse();
+}
+
+// The role of what a toast says, which a screen reader reads out: "status"
+// or "alert".
+const said = (toast: HTMLElement): string | null => toast.querySelector('[aria-atomic="true"]')?.getAttribute("role") ?? null;
+
+// The link of a toast that shows a plugin's panel, or null where it has none.
+const panelLink = (toast: HTMLElement): HTMLElement | null => toast.querySelector<HTMLElement>('[role="link"].blockr-dock-toast-link');
 
 // The severity, the first line and the message of each toast that the page
 // shows, in order.
@@ -1505,9 +1518,10 @@ describe("the toasts", () => {
       ["warning", "Board · blockr.dock", "The view is crowded."],
       ["error", "Board · blockr.dock", "Not shared."],
     ]);
-    expect(toastsIn(el).map((toast) => toast.getAttribute("role"))).toEqual(["status", "alert", "alert"]);
-    // The toasts sit beside the dock's root, outside it.
-    expect(el.querySelector(".blockr-dock .blockr-dock-toasts")).toBeNull();
+    expect(toastsIn(el).map(said)).toEqual(["status", "alert", "alert"]);
+    // The toasts sit at the end of the page's body, outside the dock's element.
+    expect(el.querySelector(".blockr-dock-toasts")).toBeNull();
+    expect(toastsIn(el)[0]?.closest(".blockr-dock-toasts")?.parentElement).toBe(document.body);
 
     act(() => {
       closeButton(toastWithMessage(el, "Not shared.")).click();
@@ -1535,7 +1549,7 @@ describe("the toasts", () => {
       ["error", 'Plugin "Notes" · blockr.test', "Lost the draft."],
       ["message", 'Plugin "Notes" · blockr.test', "Saved."],
     ]);
-    const link = toastWithMessage(el, "Lost the draft.").querySelector("button.blockr-dock-toast-link");
+    const link = panelLink(toastWithMessage(el, "Lost the draft."));
     expect(link?.textContent).toBe("Show panel");
     expect(s.core.store.canUndo()).toBe(false);
 
@@ -1563,7 +1577,7 @@ describe("the toasts", () => {
     act(() => {
       s.core.notifications.notify(NOTES, lost);
     });
-    click(toastWithMessage(el, "Lost the draft.").querySelector("button.blockr-dock-toast-link"));
+    click(panelLink(toastWithMessage(el, "Lost the draft.")));
     await s.settled();
 
     expect(mainGrid(s.core)).toMatchObject({ children: [{ panels: [{ block: "a" }, NOTES_PANEL], active: NOTES_PANEL }] });
@@ -1579,7 +1593,7 @@ describe("the toasts", () => {
       s.core.notifications.notify(NOTES, lost);
     });
     expect(messages(el)).toEqual(["Lost the draft."]);
-    expect(toastWithMessage(el, "Lost the draft.").querySelector("button.blockr-dock-toast-link")).toBeNull();
+    expect(panelLink(toastWithMessage(el, "Lost the draft."))).toBeNull();
     s.stop();
 
     const other = document.createElement("div");
@@ -1587,7 +1601,7 @@ describe("the toasts", () => {
     act(() => {
       t.core.notifications.notify(NOTES, lost);
     });
-    click(toastWithMessage(other, "Lost the draft.").querySelector("button.blockr-dock-toast-link"));
+    click(panelLink(toastWithMessage(other, "Lost the draft.")));
     await t.settled();
     expect((t.core.store.board().plugins[DOCK.package]?.[DOCK.id] as DockState).active).toBe("side");
     expect(toasts(other)).toEqual([]);
@@ -1618,43 +1632,40 @@ describe("the toasts", () => {
     stop();
   });
 
-  test("fade from a message's toast after five seconds, but not while the pointer rests on it or the keyboard's focus is in it", async () => {
-    const el = document.createElement("div");
-    // The button of a toast takes the focus only in the document.
-    document.body.append(el);
+  test("take a message's toast away after five seconds, but not while the pointer rests on the toasts, and keep an error's", async () => {
+    const el = attached();
     const { core, settled, stop } = await startDock(el);
     await settled();
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.useFakeTimers();
     try {
       act(() => {
         core.notifications.notify(DOCK, { severity: "message", code: "saved", message: "Saved." });
         core.notifications.notify(DOCK, { severity: "error", code: "share_failed", message: "Not shared." });
       });
-      const saved = toastWithMessage(el, "Saved.");
+      const region = toastWithMessage(el, "Saved.").closest<HTMLElement>(".blockr-dock-toasts");
+      if (region === null) throw new Error("The toasts sit in no region.");
       act(() => {
-        saved.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-        vi.advanceTimersByTime(60_000);
-      });
-      act(() => {
-        closeButton(saved).focus();
-        saved.dispatchEvent(new PointerEvent("pointerout", { bubbles: true }));
+        pointTo(region);
         vi.advanceTimersByTime(60_000);
       });
       expect(messages(el)).toEqual(["Saved.", "Not shared."]);
 
       act(() => {
-        closeButton(saved).blur();
-        vi.advanceTimersByTime(SHOWN_FOR);
+        region.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse", relatedTarget: document.body }));
+        vi.advanceTimersByTime(SHOWN_FOR - 1);
       });
-      expect(toastWithMessage(el, "Saved.").hasAttribute("data-fading")).toBe(true);
+      expect(messages(el)).toEqual(["Saved.", "Not shared."]);
       act(() => {
-        vi.advanceTimersByTime(FADES_FOR);
+        vi.advanceTimersByTime(1);
+      });
+      expect(messages(el)).toEqual(["Not shared."]);
+      act(() => {
+        vi.advanceTimersByTime(60_000);
       });
       expect(messages(el)).toEqual(["Not shared."]);
     } finally {
       vi.useRealTimers();
       stop();
-      el.remove();
     }
   });
 
@@ -1677,28 +1688,27 @@ describe("the toasts", () => {
       cleanup?.();
     });
     expect(el.childElementCount).toBe(0);
+    expect(messages(el)).toEqual([]);
     act(() => {
       s.core.notifications.notify(DOCK, { severity: "error", code: "failed", message: "Failed again." });
     });
     expect(el.childElementCount).toBe(0);
+    expect(messages(el)).toEqual([]);
     s.stop();
   });
 });
 
 describe("the stylesheet of the toasts", () => {
   // The declarations of the rules of the toasts, by the rules' selector, as
-  // the cascade gives them where two rules share a selector, as the rule that
-  // drops the transition under reduced motion shares the toast's.
+  // the cascade gives them where two rules share a selector.
   const rules = new Map<string, Map<string, string>>();
   for (const [, selector = "", body = ""] of read("./index.css").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const key = selector.trim();
     if (key.includes(".blockr-dock-toast")) rules.set(key, new Map([...(rules.get(key) ?? []), ...declarations(body)]));
   }
 
-  test("draws a message's toast as a popover, and an error's and a warning's in the colours of destructive and warning, tinted over the popover", () => {
-    const toast = rules.get(".blockr-dock-toast");
-    expect(toast?.get("background-color")).toBe("var(--bk-color-popover)");
-    expect(toast?.get("color")).toBe("var(--bk-color-popover-foreground)");
+  test("leaves a message's toast to blockr.ui, a popover, and draws an error's and a warning's in the colours of destructive and warning, tinted over the popover", () => {
+    expect(rules.has(".blockr-dock-toast")).toBe(false);
     const error = rules.get('.blockr-dock-toast[data-severity="error"]');
     expect(error?.get("color")).toBe("var(--bk-color-destructive-text)");
     expect(error?.get("background-image")).toMatch(/^linear-gradient\(\s*color-mix\(in oklab, var\(--bk-color-destructive\) 10%, transparent\)/);

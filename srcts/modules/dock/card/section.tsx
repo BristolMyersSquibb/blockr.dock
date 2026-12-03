@@ -2,20 +2,38 @@
 // element in which core mounts the block's UI or its output (../mounted.tsx)
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.2.7#sections).
 //
+// A section is a Disclosure of blockr.ui, expanded while `visible` shows it,
+// without a header of its own, since the toggles of the card's header show
+// and hide it (./header.tsx).
+// Its panel names the section by the toggle that shows it, "Controls" or
+// "Preview".
 // A section folds as it closes and unfolds as it opens, whoever changed
 // `visible`, as today's section-toggle.js does, at 655e323:
-// - The stylesheet moves its row's height between 0 and the height of what
-//   it holds over 0.22s, unless the user's system asks for reduced motion, as
-//   no browser but Chromium yet moves a height to its content's own.
-// - A closed section is hidden once it has folded, so that it takes no room
-//   and an output in it measures 0 by 0, for which core asks R for no output.
+// - React Aria moves the panel's height between 0 and the height of what it
+//   holds, over 0.22s, unless the user's system asks for reduced motion
+//   (./card.css).
+//   The panel clips what it holds only while it moves, which the section says
+//   in `data-moving`, so that the focus outline of a field at the section's
+//   edge shows whole while it rests.
+// - What a closed section holds is hidden once it has folded (../fold.ts), so
+//   that it takes no room and an output in it measures 0 by 0, for which core
+//   asks R for no output.
+//   React Aria marks a collapsed panel `hidden="until-found"`, which a browser
+//   that supports it draws as `content-visibility: hidden` rather than
+//   leaving out of the layout, so the section hides what it holds itself.
 // - It stays mounted, so that the block's UI keeps what it holds on screen.
 // - A section whose content draws nothing, as the inputs of a block whose UI
-//   is empty, is hidden at once, and shows at once as it draws.
+//   is empty, is hidden at once, and shows at once as it draws. It says so in
+//   `data-empty`, so that no rule parts it from the outputs (./card.css).
 
-import { useLayoutEffect, useRef } from "react";
+import { Disclosure, DisclosurePanel } from "@blockr/ui";
+import { useRef } from "react";
 import type { ReactElement, ReactNode } from "react";
 import type { Section as Name } from "../../../state/index.ts";
+import { useFold } from "../fold.ts";
+
+// The name of each section's panel, after the toggle that shows it.
+const LABELS: Readonly<Record<Name, string>> = { inputs: "Controls", outputs: "Preview" };
 
 export function Section({
   name,
@@ -30,54 +48,21 @@ export function Section({
   empty?: boolean;
   children: ReactNode;
 }): ReactElement {
-  const ref = useRef<HTMLElement>(null);
-  const was = useRef<boolean | null>(null);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (el === null) return;
-    const before = was.current;
-    was.current = open;
-    if (before === null || before === open || empty) {
-      settle(el, open && !empty);
-      return;
-    }
-    return fold(el, open);
-  }, [open, empty]);
-
+  const body = useRef<HTMLDivElement>(null);
+  const fold = useFold(open, body);
   return (
-    <section ref={ref} className="blockr-card-section" data-section={name}>
-      <div className="blockr-card-section-body">{children}</div>
-    </section>
+    <Disclosure
+      isExpanded={open}
+      className="blockr-card-section"
+      data-section={name}
+      data-moving={fold === null ? undefined : ""}
+      data-empty={empty ? "" : undefined}
+    >
+      <DisclosurePanel className="blockr-card-section-panel" aria-label={LABELS[name]}>
+        <div ref={body} className="blockr-card-section-body" hidden={empty || (!open && fold !== "folding")}>
+          {children}
+        </div>
+      </DisclosurePanel>
+    </Disclosure>
   );
-}
-
-// Shows or hides a section at once.
-function settle(el: HTMLElement, shows: boolean): void {
-  delete el.dataset.folding;
-  el.dataset.open = String(shows);
-  el.hidden = !shows;
-}
-
-// Folds a section closed or open, and gives the function that leaves it where
-// it is, as where it folds back before it has finished.
-function fold(el: HTMLElement, open: boolean): () => void {
-  let current = true;
-  el.dataset.folding = "";
-  if (open) {
-    el.hidden = false;
-    // The closed section's rows apply before the open ones, so that the
-    // browser moves between them.
-    el.getBoundingClientRect();
-  }
-  el.dataset.open = String(open);
-  const transitions = el.getAnimations().filter((animation) => "transitionProperty" in animation);
-  void Promise.allSettled(transitions.map((transition) => transition.finished)).then(() => {
-    if (!current) return;
-    delete el.dataset.folding;
-    if (!open) el.hidden = true;
-  });
-  return () => {
-    current = false;
-  };
 }
