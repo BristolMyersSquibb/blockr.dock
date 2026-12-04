@@ -111,6 +111,8 @@ for (const method of ["showPopover", "hidePopover"]) {
 // its id, and where R serves the class's module.
 // It names the board options as the method of R's plugin_options() for the
 // class does.
+// Its `frontend` says that R runs the dock as the app's frontend.
+// R says so because the dock's class extends frontend_plugin in R.
 // The reply also says where R serves the modules of the dock's board options,
 // under blockr.dock, beside core's.
 export const hello = {
@@ -129,6 +131,7 @@ export const hello = {
         { package: "blockr.dock", id: "sync_rails" },
         { package: "blockr.core", id: "dark_mode" },
       ],
+      frontend: true as const,
       module: "blockr.dock/js/dock.js",
     },
   ],
