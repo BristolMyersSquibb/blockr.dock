@@ -1,5 +1,6 @@
-// Which folders are open in the views menu and in the menus of the line of
-// tabs (./views-menu.tsx), which a click on a folder's row sets
+// Which folders are open in the views menu and in the popovers of the
+// folders' tabs (./views-menu.tsx), which a folder's item sets as the user
+// expands or collapses it
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.2.1#views-and-folders).
 // Only this screen needs them, so the dock holds them for the page, outside
 // the board, and nothing saves or undoes them.

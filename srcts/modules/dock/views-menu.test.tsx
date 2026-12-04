@@ -4,8 +4,8 @@
 
 import type { CoreApi, Json, JsonBoard } from "@blockr/core";
 import { stubCore } from "@blockr/core/stubs";
-import { Check, ChevronDown, GripVertical, Plus, SlidersHorizontal, X } from "@blockr/ui/icons";
-import { openDialog, openMenu, shownIcon, shownTip, tipOnFocus } from "@blockr/ui/stubs";
+import { Check, ChevronDown, ChevronRight, GripVertical, Plus, SlidersHorizontal, X } from "@blockr/ui/icons";
+import { pressAndRelease, rowOf, rows, shownIcon, shownTip, step, tipOnFocus } from "@blockr/ui/stubs";
 import { act } from "react";
 import { describe, expect, onTestFinished, test } from "vitest";
 import type { DockState, Folder, FolderId, View } from "../../state/index.ts";
@@ -16,7 +16,6 @@ import {
   hello as dockHello,
   modules,
   offered,
-  pressFocused,
   pressOn,
   TIP_SHOWS,
   typeInto,
@@ -109,41 +108,32 @@ function viewsButton(el: HTMLElement): HTMLButtonElement {
   return found;
 }
 
-// The rows of the views and folders of a menu, each as its name, indented by
-// two spaces for each folder that holds it, with a folder's name after "+"
-// while it is closed and "-" while it is open, and "*" after the active
-// view's.
-function treeRows(menu: HTMLElement): string[] {
-  const rows = [...menu.querySelectorAll<HTMLElement>(".blockr-dock-menu-row")];
-  return rows.filter((row) => row.style.getPropertyValue("--depth") !== "").map((row) => {
-    const depth = Number(row.style.getPropertyValue("--depth"));
-    const fold = row.getAttribute("aria-expanded");
-    const mark = fold === null ? "" : fold === "true" ? "- " : "+ ";
-    const active = row.getAttribute("aria-checked") === "true" ? " *" : "";
-    return `${"  ".repeat(depth)}${mark}${row.textContent}${active}`;
-  });
-}
-
-// The rows of the menu in manage mode, each as its name, indented by two
-// spaces for each folder that holds it.
-function managedRows(menu: HTMLElement): string[] {
-  return [...menu.querySelectorAll<HTMLElement>(".blockr-dock-views-managed")].map((row) => {
-    const depth = Number(row.style.getPropertyValue("--depth"));
-    return `${"  ".repeat(depth)}${row.textContent}`;
-  });
-}
-
-// The row of a menu whose text is given.
-function row(menu: HTMLElement, text: string): HTMLElement {
-  const found = [...menu.querySelectorAll<HTMLElement>(".blockr-dock-menu-row")].find((candidate) => candidate.textContent === text);
-  if (found === undefined) throw new Error(`No row "${text}".`);
+// The dialog of a popover of the views menu that is open, by its name: "Views"
+// for the menu, "Manage views" for manage mode, and a folder's name for the
+// popover of the folder's tab.
+function dialog(label: string): HTMLElement {
+  const found = document.querySelector<HTMLElement>(`[role="dialog"][aria-label="${label}"]`);
+  if (found === null) throw new Error(`No dialog "${label}" is open.`);
   return found;
 }
 
-// The text of the row that the keyboard is on, the menu's active descendant.
-function activeRow(menu: HTMLElement): string | undefined {
-  const id = menu.getAttribute("aria-activedescendant");
-  return id === null ? undefined : (menu.querySelector(`[id="${id}"]`)?.textContent ?? undefined);
+// The items of a dialog's tree, each as its name, indented by two spaces for
+// each folder that holds it, with a folder's name after "+" while it is
+// collapsed and "-" while it is expanded, and "*" after the active view's.
+function treeRows(root: HTMLElement): string[] {
+  return rows(root).map((item) => {
+    const depth = Number(item.getAttribute("aria-level")) - 1;
+    const fold = item.getAttribute("aria-expanded");
+    const mark = fold === null ? "" : fold === "true" ? "- " : "+ ";
+    const active = item.dataset.current === undefined ? "" : " *";
+    return `${"  ".repeat(depth)}${mark}${item.textContent}${active}`;
+  });
+}
+
+// The items of manage mode, each as its name, indented by two spaces for each
+// folder that holds it.
+function managedRows(root: HTMLElement): string[] {
+  return rows(root).map((item) => `${"  ".repeat(Number(item.getAttribute("aria-level")) - 1)}${item.textContent}`);
 }
 
 // The button inside the element whose label or text is given.
@@ -155,29 +145,61 @@ function button(root: ParentNode, name: string): HTMLButtonElement {
   return found;
 }
 
-// The menu's row in manage mode of the view or folder whose name is given.
-function managed(menu: HTMLElement, name: string): HTMLElement {
-  const found = [...menu.querySelectorAll<HTMLElement>(".blockr-dock-views-managed")].find(
-    (candidate) => candidate.querySelector(".blockr-dock-views-name")?.textContent === name,
-  );
-  if (found === undefined) throw new Error(`No row "${name}".`);
+// The item of manage mode of the view or folder whose name is given.
+function managed(root: HTMLElement, name: string): HTMLElement {
+  const found = rows(root).find((item) => item.querySelector(".blockr-dock-views-name")?.textContent === name);
+  if (found === undefined) throw new Error(`No item "${name}".`);
   return found;
 }
 
-// Opens the views menu with a click, and gives the menu, as blockr.ui's
-// openMenu() finds it by its label.
-async function openViews(el: HTMLElement): Promise<HTMLElement> {
-  click(viewsButton(el));
-  await drawn();
-  return openMenu("Views");
+// The name of a view or a folder in manage mode, which renames it on a press.
+function nameOf(item: HTMLElement): HTMLElement {
+  const found = item.querySelector<HTMLElement>(".blockr-dock-views-name");
+  if (found === null) throw new Error("The item shows no name.");
+  return found;
 }
 
-// Opens the views menu and turns it to manage mode, a dialog.
+// The field that renames a view or a folder in manage mode.
+function field(root: HTMLElement): HTMLInputElement {
+  const found = root.querySelector<HTMLInputElement>(".blockr-dock-views-field");
+  if (found === null) throw new Error("No field shows.");
+  return found;
+}
+
+// Opens the views menu with a click, and gives its dialog.
+// The button takes the focus first, as a browser's click gives it, and as
+// React Aria gives it back as the popover closes.
+async function openViews(el: HTMLElement): Promise<HTMLElement> {
+  act(() => {
+    viewsButton(el).focus();
+  });
+  click(viewsButton(el));
+  await drawn();
+  return dialog("Views");
+}
+
+// Opens the views menu and turns it to manage mode, and gives its dialog.
 async function openManage(el: HTMLElement): Promise<HTMLElement> {
   const menu = await openViews(el);
-  click(row(menu, "Manage views"));
+  click(button(menu, "Manage views"));
   await drawn();
-  return openDialog();
+  return dialog("Manage views");
+}
+
+// Presses a key on the element that has the focus and lets it go, as React
+// Aria runs a button or a tree's key as the key goes up, and lets the page
+// draw.
+async function key(name: string): Promise<void> {
+  await step(() => {
+    pressAndRelease(document.activeElement as HTMLElement, name);
+  });
+  await drawn();
+}
+
+// The text of the element that has the focus, or its label where it has one.
+function focused(): string {
+  const active = document.activeElement;
+  return active?.getAttribute("aria-label") ?? active?.textContent ?? "";
 }
 
 describe("the views menu", () => {
@@ -187,29 +209,35 @@ describe("the views menu", () => {
     const views = viewsButton(el);
     expect(views.textContent).toBe("Adverse events");
     expect(views.getAttribute("aria-label")).toBe("Views: Adverse events");
-    expect(views.getAttribute("aria-haspopup")).toBe("menu");
+    expect(views.getAttribute("aria-expanded")).toBe("false");
     expect(shownIcon(views.querySelector(".blockr-dock-chevron"))).toEqual(ChevronDown);
     expect(views.parentElement?.lastElementChild?.className).toBe("blockr-dock-bar-rule");
     expect(bar(el).dataset.tabs).toBeUndefined();
   });
 
-  test("lists the views and folders in the order of the navigation, with the folders that hold the active view open", async () => {
+  test("lists the views and folders in a tree in a popover, in the order of the navigation, with the folders that hold the active view open", async () => {
     const { el } = await startViews();
     const menu = await openViews(el);
 
-    expect(menu.getAttribute("role")).toBe("menu");
+    expect(viewsButton(el).getAttribute("aria-expanded")).toBe("true");
+    // The popover sits at the end of the page's body, outside the dock.
+    expect(el.contains(menu)).toBe(false);
+    expect(menu.closest(".blockr-dock-views-popover")).not.toBeNull();
+    expect(menu.querySelector('[role="treegrid"]')?.getAttribute("aria-label")).toBe("Views");
     expect(treeRows(menu)).toEqual(["Overview", "- Safety", "  Adverse events *", "  + Nested", "Listing"]);
-    expect(row(menu, "Adverse events").getAttribute("role")).toBe("menuitemradio");
-    // Every row of the views leaves room for a folder's chevron, so that the
-    // names line up, while the rows after them leave none.
-    expect(row(menu, "Overview").querySelector(".blockr-dock-menu-fold")).not.toBeNull();
-    expect(row(menu, "Manage views").querySelector(".blockr-dock-menu-fold")).toBeNull();
-    // A folder's row starts on its chevron, and Manage views on its sliders.
-    expect(shownIcon(row(menu, "Safety").querySelector(".blockr-dock-menu-fold"))).toEqual(ChevronDown);
-    expect(shownIcon(row(menu, "Manage views"))).toEqual(SlidersHorizontal);
-    const rows = [...menu.querySelectorAll(".blockr-dock-menu-row")].map((r) => r.textContent);
-    expect(rows.slice(-2)).toEqual(["Manage views", "Show views as tabs"]);
-    expect(row(menu, "Manage views").previousElementSibling?.className).toBe("blockr-dock-menu-divider");
+    // The active view's item takes the focus, and a folder's item starts on
+    // its chevron.
+    expect(document.activeElement).toBe(rowOf(menu, "Adverse events"));
+    expect(shownIcon(rowOf(menu, "Safety").querySelector('[slot="chevron"]'))).toEqual(ChevronRight);
+    // A screen reader hears the active view's item as the active view.
+    expect(rowOf(menu, "Adverse events").getAttribute("aria-label")).toBe("Adverse events, active view");
+    expect(rowOf(menu, "Listing").getAttribute("aria-label")).toBe("Listing");
+    // Below the tree, after a rule, the buttons that manage the views and
+    // show them as tabs.
+    const actions = [...menu.querySelectorAll(".blockr-dock-views-action")];
+    expect(actions.map((action) => action.textContent)).toEqual(["Manage views", "Show views as tabs"]);
+    expect(actions[0]?.previousElementSibling?.getAttribute("role")).toBe("separator");
+    expect(shownIcon(button(menu, "Manage views"))).toEqual(SlidersHorizontal);
   });
 
   test("opens and closes a folder in place, and keeps which folders are open on the screen, out of the board", async () => {
@@ -217,13 +245,13 @@ describe("the views menu", () => {
     const before = core.store.board();
     let menu = await openViews(el);
 
-    click(row(menu, "Nested"));
+    click(rowOf(menu, "Nested"));
     await drawn();
     expect(treeRows(menu)).toEqual(["Overview", "- Safety", "  Adverse events *", "  - Nested", "    Labs", "Listing"]);
     // The menu stays open.
     expect(viewsButton(el).getAttribute("aria-expanded")).toBe("true");
 
-    click(row(menu, "Safety"));
+    click(rowOf(menu, "Safety").querySelector('[slot="chevron"]'));
     await drawn();
     expect(treeRows(menu)).toEqual(["Overview", "+ Safety", "Listing"]);
 
@@ -231,6 +259,7 @@ describe("the views menu", () => {
     // and Nested still open inside Safety.
     click(viewsButton(el));
     await drawn();
+    expect(document.querySelector('[role="dialog"][aria-label="Views"]')).toBeNull();
     menu = await openViews(el);
     expect(treeRows(menu)).toEqual(["Overview", "- Safety", "  Adverse events *", "  - Nested", "    Labs", "Listing"]);
 
@@ -238,67 +267,75 @@ describe("the views menu", () => {
     expect(core.store.canUndo()).toBe(false);
   });
 
-  test("switches views on a pick, with no undo step, and closes", async () => {
+  test("switches views on a press of a view's item, with no undo step, and closes", async () => {
     const { el, core } = await startViews();
     const menu = await openViews(el);
 
-    click(row(menu, "Listing"));
+    click(rowOf(menu, "Listing"));
     await drawn();
     expect(stateOf(core).active).toBe("listing");
     expect(core.store.canUndo()).toBe(false);
     expect(viewsButton(el).getAttribute("aria-expanded")).toBe("false");
+    expect(document.querySelector('[role="dialog"][aria-label="Views"]')).toBeNull();
     expect(viewsButton(el).textContent).toBe("Listing");
   });
 
-  test("switches views under the board lock, which leaves out managing them and the row of the tabs", async () => {
+  test("switches views under the board lock, which leaves out managing them and showing them as tabs", async () => {
     const { el, core } = await startViews({ locked: true });
     const menu = await openViews(el);
 
     expect(treeRows(menu)).toEqual(["Overview", "- Safety", "  Adverse events *", "  + Nested", "Listing"]);
     expect(menu.textContent).not.toContain("Manage views");
     expect(menu.textContent).not.toContain("Show views as tabs");
-    click(row(menu, "Overview"));
+    expect(menu.querySelector('[role="separator"]')).toBeNull();
+    click(rowOf(menu, "Overview"));
     await drawn();
     expect(stateOf(core).active).toBe("overview");
   });
 
-  test("moves through its rows with the keys of a menu, and opens and closes a folder with ArrowRight and ArrowLeft", async () => {
+  test("opens from the keyboard on the active view, through whose tree the arrow keys move and open and close folders, and Tab moves on to the buttons below it", async () => {
+    const { el, core } = await startViews();
+    act(() => {
+      viewsButton(el).focus();
+    });
+    await key("Enter");
+    const menu = dialog("Views");
+
+    expect(document.activeElement).toBe(rowOf(menu, "Adverse events"));
+    await key("ArrowDown");
+    expect(focused()).toBe("Nested");
+    await key("ArrowRight");
+    expect(treeRows(menu)).toContain("    Labs");
+    await key("ArrowLeft");
+    expect(treeRows(menu)).not.toContain("    Labs");
+    await key("ArrowLeft");
+    expect(focused()).toBe("Safety");
+    await key("Home");
+    expect(focused()).toBe("Overview");
+    await key("End");
+    expect(focused()).toBe("Listing");
+    await key("Tab");
+    expect(focused()).toBe("Manage views");
+    await key("Tab");
+    expect(focused()).toBe("Show views as tabs");
+    // The focus stays in the popover.
+    await key("Tab");
+    expect(focused()).toBe("Listing");
+    await key("Enter");
+    expect(stateOf(core).active).toBe("listing");
+    expect(document.activeElement).toBe(viewsButton(el));
+  });
+
+  test("closes on Escape, and the focus goes back to its button", async () => {
     const { el } = await startViews();
     act(() => {
       viewsButton(el).focus();
     });
-    pressFocused("ArrowDown");
-    await drawn();
-    const menu = openMenu("Views");
-
-    // The keyboard opens the menu on the active view, while the focus stays on
-    // the menu.
-    expect(document.activeElement).toBe(menu);
-    expect(activeRow(menu)).toBe("Adverse events");
-    const step = async (key: string) => {
-      pressFocused(key);
-      await drawn();
-    };
-    await step("ArrowDown");
-    expect(activeRow(menu)).toBe("Nested");
-    await step("ArrowRight");
-    expect(treeRows(menu)).toContain("    Labs");
-    expect(activeRow(menu)).toBe("Nested");
-    await step("ArrowRight");
-    expect(activeRow(menu)).toBe("Labs");
-    await step("ArrowLeft");
-    expect(activeRow(menu)).toBe("Nested");
-    await step("ArrowLeft");
-    expect(treeRows(menu)).not.toContain("    Labs");
-    await step("ArrowLeft");
-    expect(activeRow(menu)).toBe("Safety");
-    await step("Home");
-    expect(activeRow(menu)).toBe("Overview");
-    await step("ArrowUp");
-    expect(activeRow(menu)).toBe("Show views as tabs");
-    await step("ArrowUp");
-    await step("Enter");
-    expect(openDialog().getAttribute("aria-label")).toBe("Manage views");
+    await key("Enter");
+    expect(focused()).toBe("Adverse events, active view");
+    await key("Escape");
+    expect(document.querySelector('[role="dialog"][aria-label="Views"]')).toBeNull();
+    expect(document.activeElement).toBe(viewsButton(el));
   });
 
   test("names the active view in full in its button's tooltip where the bar cuts the name short, and nothing while the menu is open", async () => {
@@ -330,7 +367,7 @@ describe("the views menu", () => {
     expect(shownTip()).toBeNull();
     pressOn(menu, "Escape");
     await drawn();
-    expect(document.querySelector('[role="menu"][aria-label="Views"]')).toBeNull();
+    expect(document.querySelector('[role="dialog"][aria-label="Views"]')).toBeNull();
 
     enter();
     await waitFor(() => {
@@ -345,12 +382,11 @@ describe("the views menu", () => {
     expect(shownTip()).toBeNull();
   });
 
-  test("turns the line of tabs on and off from the row Show views as tabs, whose check shows while it is on", async () => {
+  test("turns the line of tabs on and off from the toggle Show views as tabs, which ends on a check while it is on, and closes", async () => {
     const { el, core } = await startViews();
     let menu = await openViews(el);
-    const toggle = row(menu, "Show views as tabs");
-    expect(toggle.getAttribute("role")).toBe("menuitemcheckbox");
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    const toggle = button(menu, "Show views as tabs");
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
     expect(toggle.querySelector(".blockr-dock-check")).toBeNull();
 
     click(toggle);
@@ -359,56 +395,56 @@ describe("the views menu", () => {
     expect(viewsButton(el).getAttribute("aria-expanded")).toBe("false");
 
     menu = await openViews(el);
-    expect(row(menu, "Show views as tabs").getAttribute("aria-checked")).toBe("true");
-    expect(shownIcon(row(menu, "Show views as tabs").querySelector(".blockr-dock-check"))).toEqual(Check);
-    click(row(menu, "Show views as tabs"));
+    expect(button(menu, "Show views as tabs").getAttribute("aria-pressed")).toBe("true");
+    expect(shownIcon(button(menu, "Show views as tabs").querySelector(".blockr-dock-check"))).toEqual(Check);
+    click(button(menu, "Show views as tabs"));
     await drawn();
     expect(core.store.board().options["blockr.dock"]?.view_tabs).toBe(false);
   });
 });
 
 describe("the views menu in manage mode", () => {
-  test("turns on from Manage views, and back to the list on Done or as the menu closes", async () => {
+  test("turns on from Manage views, and back to the tree on Done or as the popover closes", async () => {
     const { el } = await startViews();
     let menu = await openManage(el);
 
-    expect(menu.getAttribute("role")).toBe("dialog");
     expect(managedRows(menu)).toEqual(["Overview", "Safety", "  Adverse events", "  Nested", "Listing"]);
-    expect(document.activeElement).toBe(menu);
+    // The active view's item takes the focus.
+    expect(document.activeElement).toBe(managed(menu, "Adverse events"));
     expect([...menu.querySelectorAll(".blockr-dock-views-foot button")].map((b) => b.textContent)).toEqual([
       "New view",
       "New folder",
       "Done",
     ]);
-    // A row holds its grip, a folder's chevron and its cross, and the buttons
-    // that add start on a plus.
+    // An item starts on the button that drags it, a folder's on its chevron
+    // too, and ends on its cross, while the buttons that add start on a plus.
     const safety = managed(menu, "Safety");
-    expect(shownIcon(safety.querySelector(".blockr-dock-views-grip"))).toEqual(GripVertical);
-    expect(shownIcon(safety.querySelector(".blockr-dock-views-fold"))).toEqual(ChevronDown);
+    expect(shownIcon(button(safety, "Drag Safety"))).toEqual(GripVertical);
+    expect(shownIcon(safety.querySelector('[slot="chevron"]'))).toEqual(ChevronRight);
     expect(shownIcon(button(safety, "Remove Safety"))).toEqual(X);
     expect(shownIcon(button(menu, "New view"))).toEqual(Plus);
     expect(shownIcon(button(menu, "New folder"))).toEqual(Plus);
 
     click(button(menu, "Done"));
     await drawn();
-    menu = openMenu("Views");
-    expect(menu.getAttribute("role")).toBe("menu");
+    menu = dialog("Views");
     expect(treeRows(menu)).toContain("Overview");
 
-    click(row(menu, "Manage views"));
+    click(button(menu, "Manage views"));
     await drawn();
-    expect(openDialog().getAttribute("aria-label")).toBe("Manage views");
+    dialog("Manage views");
     click(viewsButton(el));
     await drawn();
+    expect(document.querySelector('[role="dialog"][aria-label="Manage views"]')).toBeNull();
     menu = await openViews(el);
-    expect(menu.getAttribute("role")).toBe("menu");
+    expect(treeRows(menu)).toContain("Overview");
 
     // Escape closes manage mode, and the focus goes back to the button.
-    click(row(menu, "Manage views"));
+    click(button(menu, "Manage views"));
     await drawn();
-    pressOn(openDialog(), "Escape");
+    pressOn(dialog("Manage views"), "Escape");
     await drawn();
-    expect(el.querySelector('[aria-label="Manage views"]')).toBeNull();
+    expect(document.querySelector('[role="dialog"][aria-label="Manage views"]')).toBeNull();
     expect(document.activeElement).toBe(viewsButton(el));
   });
 
@@ -422,20 +458,19 @@ describe("the views menu in manage mode", () => {
     const added = state.active ?? "";
     expect(state.views[added]).toMatchObject({ name: "View 5", folder: null });
     expect(managedRows(menu).at(-1)).toBe("");
-    const field = menu.querySelector<HTMLInputElement>(".blockr-dock-views-field");
-    expect(field?.value).toBe("View 5");
-    expect(document.activeElement).toBe(field);
+    const name = field(menu);
+    expect(name.value).toBe("View 5");
+    expect(document.activeElement).toBe(name);
 
-    if (field === null) throw new Error("No field.");
-    typeInto(field, "Demographics");
-    // Enter's default goes, since the keypress that follows would click the
+    typeInto(name, "Demographics");
+    // Enter's default goes, since the keypress that follows would press the
     // name, which takes the focus back, and open the field again.
-    expect(pressOn(field, "Enter")).toBe(true);
+    expect(pressOn(name, "Enter")).toBe(true);
     await drawn();
     expect(stateOf(core).views[added]?.name).toBe("Demographics");
     expect(managedRows(menu).at(-1)).toBe("Demographics");
-    // The keyboard stays on the row.
-    expect(document.activeElement?.textContent).toBe("Demographics");
+    // The keyboard stays on the item.
+    expect(document.activeElement).toBe(nameOf(managed(menu, "Demographics")));
     expect(viewsButton(el).textContent).toBe("Demographics");
   });
 
@@ -447,73 +482,89 @@ describe("the views menu in manage mode", () => {
     await drawn();
     const added = Object.keys(stateOf(core).folders).find((id) => id !== "safety" && id !== "nested") ?? "";
     expect(stateOf(core).folders[added]).toMatchObject({ name: "Folder 3", folder: null });
-    const field = menu.querySelector<HTMLInputElement>(".blockr-dock-views-field");
-    expect(field?.value).toBe("Folder 3");
-    if (field === null) throw new Error("No field.");
-    typeInto(field, "Efficacy");
+    const name = field(menu);
+    expect(name.value).toBe("Folder 3");
+    typeInto(name, "Efficacy");
     act(() => {
-      field.blur();
+      name.blur();
     });
     await drawn();
     expect(stateOf(core).folders[added]?.name).toBe("Efficacy");
     expect(stateOf(core).active).toBe("ae");
   });
 
-  test("renames a view or a folder on a click on its name, and gives up on Escape or an empty name, while the menu stays open", async () => {
+  test("renames a view or a folder on a press of its name, and gives up on Escape or an empty name, while the popover stays open", async () => {
     const { el, core } = await startViews();
     const menu = await openManage(el);
-    const name = managed(menu, "Safety").querySelector<HTMLElement>(".blockr-dock-views-name");
+    // The keyboard moves on to the name from its item.
     act(() => {
-      name?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+      managed(menu, "Safety").focus();
     });
-    expect(name?.title).toBe("Click to rename");
+    expect(await tipOnFocus(nameOf(managed(menu, "Safety")))).toBe("Click to rename");
 
-    click(name);
+    click(nameOf(managed(menu, "Safety")));
     await drawn();
-    let field = menu.querySelector<HTMLInputElement>(".blockr-dock-views-field");
-    if (field === null) throw new Error("No field.");
-    expect(field.getAttribute("aria-label")).toBe("Folder name");
-    typeInto(field, "Safety tables");
-    pressOn(field, "Enter");
+    let name = field(menu);
+    expect(name.getAttribute("aria-label")).toBe("Folder name");
+    typeInto(name, "Safety tables");
+    pressOn(name, "Enter");
     await drawn();
     expect(stateOf(core).folders.safety?.name).toBe("Safety tables");
 
-    click(managed(menu, "Listing").querySelector(".blockr-dock-views-name"));
+    click(nameOf(managed(menu, "Listing")));
     await drawn();
-    field = menu.querySelector<HTMLInputElement>(".blockr-dock-views-field");
-    if (field === null) throw new Error("No field.");
-    typeInto(field, "Listings");
-    const escaped = pressOn(field, "Escape");
+    name = field(menu);
+    typeInto(name, "Listings");
+    const escaped = pressOn(name, "Escape");
     await drawn();
-    // Escape gives up the edit alone, and keeps the menu open.
+    // Escape gives up the edit alone, and keeps the popover open.
     expect(escaped).toBe(true);
     expect(stateOf(core).views.listing?.name).toBe("Listing");
     expect(menu.querySelector(".blockr-dock-views-field")).toBeNull();
+    expect(viewsButton(el).getAttribute("aria-expanded")).toBe("true");
 
-    click(managed(menu, "Listing").querySelector(".blockr-dock-views-name"));
+    click(nameOf(managed(menu, "Listing")));
     await drawn();
-    field = menu.querySelector<HTMLInputElement>(".blockr-dock-views-field");
-    if (field === null) throw new Error("No field.");
-    typeInto(field, "   ");
-    pressOn(field, "Enter");
+    name = field(menu);
+    typeInto(name, "   ");
+    pressOn(name, "Enter");
     await drawn();
     expect(stateOf(core).views.listing?.name).toBe("Listing");
     expect(viewsButton(el).getAttribute("aria-expanded")).toBe("true");
   });
 
-  test("removes a view or a folder once its row asks, and gives the question up on Escape", async () => {
+  test("leaves the keys to the field while it shows, rather than moving the focus by the arrow keys or to the item that starts with a letter typed", async () => {
+    const { el } = await startViews();
+    const menu = await openManage(el);
+
+    click(nameOf(managed(menu, "Safety")));
+    await drawn();
+    const name = field(menu);
+    for (const typed of ["O", "L", "ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Home", "End"]) {
+      await key(typed);
+      expect(document.activeElement, typed).toBe(name);
+    }
+  });
+
+  test("removes a view or a folder once its item asks, and gives the question up on Escape", async () => {
     const { el, core } = await startViews();
     const menu = await openManage(el);
+    act(() => {
+      managed(menu, "Listing").focus();
+    });
+    expect(await tipOnFocus(button(managed(menu, "Listing"), "Remove Listing"))).toBe("Remove view");
 
     click(button(managed(menu, "Listing"), "Remove Listing"));
     await drawn();
-    const asking = menu.querySelector<HTMLElement>("[data-confirming]");
+    const asking = menu.querySelector<HTMLElement>(".blockr-dock-views-confirming");
     expect(asking?.textContent).toBe("Remove “Listing”?Remove");
-    expect(document.activeElement?.textContent).toBe("Remove");
-    pressFocused("Escape");
+    expect(focused()).toBe("Remove");
+    pressOn(document.activeElement, "Escape");
     await drawn();
-    expect(menu.querySelector("[data-confirming]")).toBeNull();
+    expect(menu.querySelector(".blockr-dock-views-confirming")).toBeNull();
     expect(Object.keys(stateOf(core).views)).toContain("listing");
+    // Escape gives up the question alone, and keeps the popover open.
+    expect(viewsButton(el).getAttribute("aria-expanded")).toBe("true");
 
     click(button(managed(menu, "Listing"), "Remove Listing"));
     await drawn();
@@ -539,63 +590,69 @@ describe("the views menu in manage mode", () => {
     expect(managed(menu, "Only").querySelector(".blockr-dock-views-remove")).toBeNull();
   });
 
-  test("moves a view or a folder where a drag by its grip lets go, as one undo step, and marks where it would land", async () => {
+  test("moves a view or a folder where a drag by the keyboard drops it, as one undo step", async () => {
     const { el, core } = await startViews();
     const menu = await openManage(el);
-    stackRows(menu);
 
-    // Listing goes into Safety, over the middle of Safety's row, the second.
-    const grip = gripOf(managed(menu, "Listing"));
+    // Listing goes into Safety, by a drop on Safety's item.
     act(() => {
-      grip.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientY: 150 }));
+      button(managed(menu, "Listing"), "Drag Listing").focus();
     });
-    await drawn();
-    expect(managed(menu, "Listing").dataset.dragging).toBe("");
-    act(() => {
-      grip.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientY: 51 }));
-    });
-    await drawn();
-    expect(managed(menu, "Safety").dataset.drop).toBe("into");
-    act(() => {
-      grip.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1, clientY: 51 }));
-    });
-    await drawn();
+    await key("Enter");
+    while (focused() !== "Drop on Safety") await key("ArrowDown");
+    await key("Enter");
     expect(stateOf(core).views.listing?.folder).toBe("safety");
-    expect(managedRows(menu)).toEqual(["Overview", "Safety", "  Adverse events", "  Nested", "  Listing"]);
-    expect(menu.querySelector("[data-drop]")).toBeNull();
-    expect(menu.querySelector("[data-dragging]")).toBeNull();
+    expect(managedRows(dialog("Manage views"))).toEqual(["Overview", "Safety", "  Adverse events", "  Nested", "  Listing"]);
 
     act(() => {
       core.store.undo();
     });
     await drawn();
     expect(stateOf(core).views.listing).toEqual(navigation.views.listing);
+
+    // Overview goes between Adverse events and Nested.
+    act(() => {
+      button(managed(menu, "Overview"), "Drag Overview").focus();
+    });
+    await key("Enter");
+    while (focused() !== "Insert between Adverse events and Nested") await key("ArrowDown");
+    await key("Enter");
+    expect(managedRows(dialog("Manage views"))).toEqual(["Safety", "  Adverse events", "  Overview", "  Nested", "Listing"]);
   });
 
-  test("moves nothing where the drag lets go where its view or folder already is, or a folder into itself", async () => {
+  test("offers no drop on a view, none that leaves the view or folder where it is, and none of a folder into itself", async () => {
     const { el, core } = await startViews();
-    const menu = await openManage(el);
-    stackRows(menu);
     const before = core.store.board();
+    const menu = await openManage(el);
+    // The places that a drag offers, from the first that it moves to on, as
+    // React Aria names them.
+    const offered = async (name: string): Promise<string[]> => {
+      act(() => {
+        button(managed(menu, name), `Drag ${name}`).focus();
+      });
+      await key("Enter");
+      const places = [focused()];
+      for (;;) {
+        await key("ArrowDown");
+        if (places.includes(focused())) break;
+        places.push(focused());
+      }
+      await key("Escape");
+      return places.toSorted();
+    };
 
-    const grip = gripOf(managed(menu, "Safety"));
-    act(() => {
-      grip.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, clientY: 50 }));
-    });
-    act(() => {
-      grip.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientY: 51 }));
-    });
-    await drawn();
-    expect(menu.querySelector("[data-drop]")).toBeNull();
-    act(() => {
-      grip.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientY: 119 }));
-    });
-    await drawn();
-    expect(menu.querySelector("[data-drop]")).toBeNull();
-    act(() => {
-      grip.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1, clientY: 119 }));
-    });
-    await drawn();
+    expect(await offered("Listing")).toEqual(
+      [
+        "Insert before Overview",
+        "Insert between Overview and Safety",
+        "Drop on Safety",
+        "Insert before Adverse events",
+        "Insert between Adverse events and Nested",
+        "Drop on Nested",
+        "Insert after Nested",
+      ].toSorted(),
+    );
+    expect(await offered("Safety")).toEqual(["Insert before Overview", "Insert after Listing"].toSorted());
     expect(core.store.board()).toBe(before);
   });
 });
@@ -635,35 +692,46 @@ describe("the line of tabs", () => {
     expect(core.store.canUndo()).toBe(false);
   });
 
-  test("opens from a folder's tab a menu of what the folder holds, in which folders open and close", async () => {
+  test("opens from a folder's tab a popover with a tree of what the folder holds, in which folders open and close", async () => {
     const { el, core } = await startViews({ tabs: true });
     const safety = button(bar(el).querySelector(".blockr-dock-tabs") ?? el, "Safety");
-    expect(safety.getAttribute("aria-haspopup")).toBe("menu");
+    expect(safety.getAttribute("aria-expanded")).toBe("false");
     expect(shownIcon(safety.querySelector(".blockr-dock-chevron"))).toEqual(ChevronDown);
 
     click(safety);
     await drawn();
-    const menu = openMenu("Safety");
+    const menu = dialog("Safety");
     expect(safety.getAttribute("aria-expanded")).toBe("true");
     expect(treeRows(menu)).toEqual(["Adverse events *", "+ Nested"]);
-    click(row(menu, "Nested"));
+    click(rowOf(menu, "Nested"));
     await drawn();
     expect(treeRows(menu)).toEqual(["Adverse events *", "- Nested", "  Labs"]);
 
     // The views menu shows Nested open too.
+    click(safety);
+    await drawn();
     click(viewsButton(el));
     await drawn();
-    expect(treeRows(openMenu("Views"))).toContain("    Labs");
+    expect(treeRows(dialog("Views"))).toContain("    Labs");
     click(viewsButton(el));
     await drawn();
 
     click(safety);
     await drawn();
-    click(row(openMenu("Safety"), "Labs"));
+    click(rowOf(dialog("Safety"), "Labs"));
     await drawn();
     expect(stateOf(core).active).toBe("labs");
     expect(safety.getAttribute("aria-expanded")).toBe("false");
     expect(safety.getAttribute("aria-current")).toBe("true");
+  });
+
+  test("says so where a folder holds nothing", async () => {
+    const empty: DockState = { ...navigation, folders: { ...navigation.folders, empty: folder("Empty", null, "a3") } };
+    const { el } = await startViews({ state: empty, tabs: true });
+
+    click(button(bar(el).querySelector(".blockr-dock-tabs") ?? el, "Empty"));
+    await drawn();
+    expect(dialog("Empty").textContent).toBe("This folder is empty.");
   });
 
   test("is a toolbar of blockr.ui, through whose tabs the arrow keys move the focus, beside the menu's chevron, whose tooltip names it", async () => {
@@ -679,15 +747,15 @@ describe("the line of tabs", () => {
     act(() => {
       button(line, "Overview").focus();
     });
-    pressFocused("ArrowRight");
+    pressOn(document.activeElement, "ArrowRight");
     expect(document.activeElement).toBe(button(line, "Safety"));
-    pressFocused("ArrowRight");
+    pressOn(document.activeElement, "ArrowRight");
     expect(document.activeElement).toBe(button(line, "Listing"));
 
     expect(await tipOnFocus(viewsButton(el))).toBe("Views");
   });
 
-  test("opens a folder's menu at the end of the page's body, outside the line, so that the menu's arrow keys reach the menu", async () => {
+  test("opens a folder's popover at the end of the page's body, outside the line, so that the tree's arrow keys reach the tree", async () => {
     const { el } = await startViews({ tabs: true });
     const line = bar(el).querySelector<HTMLElement>(".blockr-dock-tabs");
     if (line === null) throw new Error("The bar draws no line of tabs.");
@@ -696,24 +764,19 @@ describe("the line of tabs", () => {
     act(() => {
       safety.focus();
     });
-    pressOn(safety, "ArrowDown");
-    await drawn();
-    const menu = openMenu("Safety");
-    expect(line.contains(menu)).toBe(false);
-    expect(menu.parentElement).toBe(document.body);
-    expect(document.activeElement).toBe(menu);
-    expect(activeRow(menu)).toBe("Adverse events");
+    await key("Enter");
+    const menu = dialog("Safety");
+    expect(el.contains(menu)).toBe(false);
+    expect(menu.closest(".blockr-dock-views-popover")).not.toBeNull();
+    expect(document.activeElement).toBe(rowOf(menu, "Adverse events"));
 
-    pressOn(menu, "ArrowDown");
-    await drawn();
-    expect(activeRow(menu)).toBe("Nested");
-    pressOn(menu, "ArrowRight");
-    await drawn();
+    await key("ArrowDown");
+    expect(focused()).toBe("Nested");
+    await key("ArrowRight");
     expect(treeRows(menu)).toEqual(["Adverse events *", "- Nested", "  Labs"]);
-    pressOn(menu, "ArrowLeft");
-    await drawn();
+    await key("ArrowLeft");
     expect(treeRows(menu)).toEqual(["Adverse events *", "+ Nested"]);
-    expect(document.activeElement).toBe(menu);
+    expect(focused()).toBe("Nested");
   });
 
   test("leaves the bar and the dock as they are where the bar holds no views menu", async () => {
@@ -728,20 +791,3 @@ describe("the line of tabs", () => {
     expect(el.querySelector<HTMLElement>(".blockr-dock")?.dataset.tabs).toBeUndefined();
   });
 });
-
-// Has each row of the menu in manage mode sit 34 pixels below the one before,
-// from the top of the window, as a browser stacks them, which happy-dom
-// does not.
-function stackRows(menu: HTMLElement): void {
-  menu.querySelectorAll<HTMLElement>(".blockr-dock-views-managed").forEach((managedRow, i) => {
-    managedRow.getBoundingClientRect = () => new DOMRect(0, 34 * i, 220, 34);
-  });
-}
-
-function gripOf(managedRow: HTMLElement): HTMLElement {
-  const grip = managedRow.querySelector<HTMLElement>(".blockr-dock-views-grip");
-  if (grip === null) throw new Error("No grip.");
-  return grip;
-}
-
-
