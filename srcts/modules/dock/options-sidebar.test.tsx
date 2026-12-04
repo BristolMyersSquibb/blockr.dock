@@ -204,6 +204,7 @@ async function startSidebar(start: Start = {}) {
           { package: "blockr.dock", id: "sync_rails" },
           { package: "blockr.core", id: "dark_mode" },
         ],
+        frontend: true as const,
         module: "blockr.dock/js/dock.js",
       },
       {

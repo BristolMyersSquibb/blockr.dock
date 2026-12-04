@@ -66,10 +66,11 @@ async function startBar(options: BarOptions = {}) {
           { package: "blockr.dock", id: "sync_rails" },
           { package: "blockr.core", id: "dark_mode" },
         ],
+        frontend: true as const,
         module: "blockr.dock/js/dock.js",
       },
       ...(storage === "test"
-        ? [{ package: STORAGE.package, id: STORAGE.id, name: "Test storage", version: 1, module: "blockr.test/storage.js" }]
+        ? [{ package: STORAGE.package, id: STORAGE.id, name: "Test storage", version: 1, storage: true as const, module: "blockr.test/storage.js" }]
         : []),
     ],
     options: {
