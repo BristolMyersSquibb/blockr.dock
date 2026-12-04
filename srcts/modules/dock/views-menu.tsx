@@ -271,12 +271,16 @@ function Listing({ state, openFolders, root, label, children, onPick }: ListingP
         </TreeItemContent>
       );
       if ("view" in entry) {
+        const active = entry.view === state.active;
         return (
           <TreeItem
             key={key}
             id={key}
             textValue={name}
-            data-current={entry.view === state.active ? "" : undefined}
+            // React Aria's item takes no aria-current, so the active view's
+            // name says that it is the active one, for a screen reader.
+            aria-label={active ? `${name}, active view` : undefined}
+            data-current={active ? "" : undefined}
             onAction={() => {
               onPick();
               activate(core, state, entry.view);

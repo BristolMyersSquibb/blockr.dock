@@ -229,6 +229,9 @@ describe("the views menu", () => {
     // its chevron.
     expect(document.activeElement).toBe(rowOf(menu, "Adverse events"));
     expect(shownIcon(rowOf(menu, "Safety").querySelector('[slot="chevron"]'))).toEqual(ChevronRight);
+    // A screen reader hears the active view's item as the active view.
+    expect(rowOf(menu, "Adverse events").getAttribute("aria-label")).toBe("Adverse events, active view");
+    expect(rowOf(menu, "Listing").getAttribute("aria-label")).toBe("Listing");
     // Below the tree, after a rule, the buttons that manage the views and
     // show them as tabs.
     const actions = [...menu.querySelectorAll(".blockr-dock-views-action")];
@@ -329,7 +332,7 @@ describe("the views menu", () => {
       viewsButton(el).focus();
     });
     await key("Enter");
-    expect(focused()).toBe("Adverse events");
+    expect(focused()).toBe("Adverse events, active view");
     await key("Escape");
     expect(document.querySelector('[role="dialog"][aria-label="Views"]')).toBeNull();
     expect(document.activeElement).toBe(viewsButton(el));

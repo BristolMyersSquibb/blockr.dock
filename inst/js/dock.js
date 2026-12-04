@@ -3259,12 +3259,14 @@ function Listing({ state, openFolders, root, label, children: children2, onPick 
     const name2 = nameOf(state, entry);
     const content = /* @__PURE__ */ jsx11(TreeItemContent, { children: /* @__PURE__ */ jsx11("span", { className: "blockr-dock-views-label", children: name2 }) });
     if ("view" in entry) {
+      const active = entry.view === state.active;
       return /* @__PURE__ */ jsx11(
         TreeItem,
         {
           id: key,
           textValue: name2,
-          "data-current": entry.view === state.active ? "" : void 0,
+          "aria-label": active ? `${name2}, active view` : void 0,
+          "data-current": active ? "" : void 0,
           onAction: () => {
             onPick();
             activate(core, state, entry.view);
