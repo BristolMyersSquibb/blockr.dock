@@ -1353,14 +1353,12 @@ describe("the dock's stylesheet", () => {
     const heights = /^(?:min-)?height$/;
     // Where pixels stay: the margin of what only a screen reader hears, the
     // offsets of a menu from its button, as blockr.ui's popovers take theirs
-    // in script, the room that the narrow column makes for the pinned
-    // sidebar, whose width stays in pixels, and dockview's margin between a
-    // tab's name and its close button, which a rail's tab moves.
+    // in script, and dockview's margin between a tab's name and its close
+    // button, which a rail's tab moves.
     const offsets = [
       ".blockr-dock-visually-hidden",
       ".blockr-dock-menu",
       '.blockr-dock-menu:not([data-depth="0"])',
-      '.blockr-dock[data-layout="narrow"][data-pushed]',
       ".blockr-dock .dv-tabs-container-vertical .dv-default-tab-content",
     ];
     // The drawings, whose heights stay in pixels: the dots, the line where a

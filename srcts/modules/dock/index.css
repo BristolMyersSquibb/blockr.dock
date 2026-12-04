@@ -4,8 +4,8 @@
  * then the dock's own rules, which style only what sits under the dock's
  * root, `.blockr-dock`, under the bar above it, `.blockr-dock-bar`, under the
  * options sidebar beside it, `.blockr-dock-sidebar`, under the region of
- * toasts, `.blockr-dock-toasts`, under the block's menu, `.blockr-card-menu`,
- * under the dock's pickers, `.blockr-dock-picker`, and under the dock's
+ * toasts, `.blockr-dock-toasts`, under the dock's pickers,
+ * `.blockr-dock-picker`, and under the dock's
  * tooltips, `.blockr-dock-tip`, which blockr.ui's components draw at the end
  * of the page's body, and under the views menu's own menus,
  * `.blockr-dock-menu`, which the browser draws in the top layer.
@@ -93,7 +93,7 @@
  * (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.7.2#the-frontends-own-parts):
  * the "+" of a tab group, the prompt of an empty view, the bar with its menus,
  * the block cards (./card/card.css), the options sidebar, the toasts, and the
- * block's menu and the dock's pickers, which blockr.ui's components draw.
+ * dock's pickers, which blockr.ui's components draw.
  * The dock keeps every default of blockr.ui, so its stylesheet sets no theme
  * variable, and holds no colour of its own.
  * - Each piece takes the colours of the job that it does: the bar, the
@@ -413,9 +413,8 @@
 }
 
 /*
- * The dock's pickers, the panel picker and the "+" menu of a block's card,
- * which blockr.ui's components draw, in a portal at the end of the page's
- * body (./picker.tsx).
+ * The dock's pickers, as the panel picker, which blockr.ui's components draw,
+ * in a portal at the end of the page's body (./picker.tsx).
  * A picker is 180 to 320 pixels wide and up to 320 pixels tall, which React
  * Aria gives it as its most, inside 6px of padding.
  * Its menu alone scrolls, under the caption and the search.
@@ -426,9 +425,6 @@
  * - The name of a row's block class as muted text after its label.
  *   The muted text turns the row's colour on the row that the pointer or the
  *   keyboard is on.
- * - The package of a block class as a neutral badge at the row's end: a
- *   capsule 20 pixels high in the extra small size of text, at weight 500,
- *   as blockr.ui draws a token.
  * - The note in place of the rows, where there is none to list, or the search
  *   keeps none.
  */
@@ -490,20 +486,6 @@
 
 .blockr-dock-picker :is([data-focused], [data-hovered]) .blockr-dock-picker-detail {
   color: inherit;
-}
-
-.blockr-dock-picker-badge {
-  display: inline-flex;
-  box-sizing: border-box;
-  align-items: center;
-  height: calc(var(--bk-spacing) * 5);
-  padding: 0 calc(var(--bk-spacing) * 1.5);
-  border: 1px solid var(--bk-color-border);
-  border-radius: 999px;
-  background: var(--bk-color-muted);
-  color: var(--bk-color-muted-foreground);
-  font-size: var(--bk-text-xs);
-  font-weight: 500;
 }
 
 .blockr-dock-picker-note {
@@ -1501,9 +1483,8 @@ button.blockr-dock-bar-name:hover {
 
 /*
  * The header, 48 pixels high with the rule under it, as the bar is, so that
- * the two rules run on one line where the sidebar sits beside the bar: the
- * title, 16 pixels from the edge, as the body's content is, and the pin and
- * close buttons.
+ * the two rules run on one line: the title, 16 pixels from the edge, as the
+ * body's content is, and the header's buttons.
  */
 .blockr-dock-sidebar-header {
   flex: none;
@@ -1529,10 +1510,9 @@ button.blockr-dock-bar-name:hover {
 }
 
 /*
- * The pin and the close button: quiet icon buttons of the design system at
- * its size xs, in muted-foreground, which take the fill of a hover.
- * The pin is the ToggleButton of blockr.ui and the close button its Button,
- * whose looks these rules override.
+ * The close button: a quiet icon button of the design system at its size xs,
+ * in muted-foreground, which takes the fill of a hover.
+ * It is the Button of blockr.ui, whose look these rules override.
  */
 .blockr-dock-sidebar-button {
   flex: none;
@@ -1589,31 +1569,6 @@ button.blockr-dock-bar-name:hover {
 .blockr-dock-sidebar-expand:hover {
   background: var(--bk-color-accent);
   color: var(--bk-color-accent-foreground);
-}
-
-/*
- * The pin leans while the sidebar floats, and stands upright on the wash of
- * primary, in primary-text, while it is pinned, as today's, in place of the
- * fill of primary that blockr.ui's toggle takes while it is pressed.
- */
-.blockr-dock-sidebar-pin svg {
-  transform: rotate(45deg);
-  transition: transform 180ms ease;
-}
-
-.blockr-dock-sidebar-header > .blockr-dock-sidebar-pin[aria-pressed="true"] {
-  background: color-mix(in oklab, var(--bk-color-primary) 7%, transparent);
-  color: var(--bk-color-primary-text);
-}
-
-.blockr-dock-sidebar-pin[aria-pressed="true"] svg {
-  transform: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .blockr-dock-sidebar-pin svg {
-    transition: none;
-  }
 }
 
 /*
@@ -1771,17 +1726,9 @@ button.blockr-dock-bar-name:hover {
 }
 
 /*
- * While the sidebar is pinned, the bar and the dock make room for it at the
- * window's right edge, at once rather than as the sidebar slides, as today's
- * pinned sidebar pushes the page.
- * The narrow column flows in the page, so it takes a margin in place of an
- * inset.
+ * The element in which core renders an advanced action, which starts 16
+ * pixels below the header, as the categories do.
  */
-.blockr-dock-bar[data-pushed],
-.blockr-dock[data-pushed]:not([data-layout="narrow"]) {
-  right: min(420px, 100vw);
-}
-
-.blockr-dock[data-layout="narrow"][data-pushed] {
-  margin-right: min(420px, 100vw);
+.blockr-dock-sidebar-advanced {
+  margin: calc(var(--bk-spacing) * 4) 0;
 }

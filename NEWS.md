@@ -1,5 +1,26 @@
 # blockr.dock 0.2.1
 
+* A card's "…" button opens core's menu of board actions on the block, in
+  place of the dock's own menu (#713).
+  So the menu offers what every menu of the block offers, the board actions
+  that other plugins register included.
+  Rename, Append block, Copy block ID and Remove block come from core now,
+  beside its other board actions that apply to the block, such as Create link
+  and Edit inputs.
+  The dock's "+" menu for Append block goes, since core draws Append block's
+  quick action in the menu.
+  A double-click on the block's name still renames the block in place.
+
+* The dock shows the advanced actions of board actions in its options
+  sidebar, in place of core's dialog (#713).
+  The sidebar shows one thing at a time: an advanced action, titled with its
+  board action's label, or the board options, which the options button shows
+  again in its place.
+  The sidebar closes once the advanced action has run its edit.
+
+* The options sidebar has no pin any more (#713).
+  It lies over the page, and Escape or a press outside it closes it.
+
 * The dock draws its tooltips, the bar's menus and links, its folds, its
   toggles, the line of views as tabs and its toasts with blockr.ui's
   components (#646).
@@ -21,8 +42,7 @@
     sidebar, of which several may be expanded at once.
     A folded section still hides what it holds, so that core asks R for no
     output there.
-  - The card's toggles and padlock and the sidebar's pin are toggle buttons
-    of blockr.ui.
+  - The card's toggles and padlock are toggle buttons of blockr.ui.
   - A link of the bar is blockr.ui's link, and the line of views as tabs is a
     toolbar of blockr.ui, through which the arrow keys move the focus.
   - The toasts are blockr.ui's, which sit above every other overlay, so that
@@ -105,7 +125,7 @@
   The storage plugin's buttons, Undo, Redo and Options on the bar, and Close,
   Expand all and Reset in the options sidebar, are the SDK's Button, in the
   dock's look.
-  The unpinned options sidebar no longer closes as the user picks from an
+  The options sidebar no longer closes as the user picks from an
   overlay that a board option's UI opened, such as the list of a select, which
   React Aria draws outside the sidebar.
 
@@ -171,9 +191,7 @@
   opens again.
   The sidebar shows the board options on a locked board too, since the board
   lock leaves them open.
-  Unpinned, the sidebar lies over the page, and Escape or a press outside it
-  closes it.
-  Pinned, it stays open, and the bar and the dock make room for it.
+  The sidebar lies over the page, and Escape or a press outside it closes it.
   Tab and Shift+Tab keep the focus inside the sidebar.
   The sidebar holds no field for the board's name, which the bar shows, and no
   code export, which becomes blockr.code's plugin.

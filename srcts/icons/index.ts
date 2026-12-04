@@ -21,8 +21,8 @@
 // - GripVertical, the grip of a row in the views menu's manage mode, X, its
 //   cross, and Plus, on "New view" and "New folder".
 // - Plus on the "+" of a tab group as well, and CirclePlus over an empty view.
-// - Pin and X on the pin and the close button of the options sidebar.
-// - Ellipsis on a card's "…" button, and Trash on Remove block in its menu.
+// - X on the close button of the options sidebar.
+// - Ellipsis on a card's "…" button.
 // An icon that the dock starts to draw goes here.
 
 export {
@@ -35,10 +35,8 @@ export {
   GripVertical,
   Lock,
   LockOpen,
-  Pin,
   Plus,
   SlidersHorizontal,
-  Trash,
   TriangleExclamationPoint,
   X,
 } from "@blockr/ui/icons";

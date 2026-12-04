@@ -327,11 +327,15 @@ Besides the panel, the dock draws what every frontend draws for plugins:
   Every other notification shows as a toast, such as one about the board or one about a plugin without a `ui`.
 - The controls of the app's storage plugin, which its class's `storage` gives, show in the navbar, in the navbar's look.
   What the controls cannot hold, the storage plugin opens in a dialog of its own, an overlay of blockr.ui's.
+- The board actions that a plugin's class lists in `boardActions`.
+  The "…" button of a block's card opens core's menu of board actions on the block, which offers each board action that applies to the block, as every menu of the block does.
+  The dock shows the advanced action of a board action in its options sidebar, in place of core's dialog, unless the package that opened the menu shows it in room of its own.
+  The sidebar shows one advanced action at a time, in place of the board options, and closes once the advanced action has run its edit.
 
 The navbar's other items are the app's.
 An app script gives them to `serve()` in `navbar` (see `?default_navbar`), and no plugin adds to the navbar.
 
 The dock offers plugins no other place.
-Its block cards offer them no section, no button in a card's header and no item in a card's menu, and the dock gives them no panel for each block and no place for dialogs or menus.
+Its block cards offer them no section and no button in a card's header, and the dock gives them no panel for each block and no place for dialogs or menus.
 So the dock declares no member of its own on core's `PluginClass`, and reads no member of a plugin's class beyond core's.
 A plugin that draws in its panel and in overlays of blockr.ui's, and works on the board through `CoreApi`, works the same under the dock as under core's basic frontend.

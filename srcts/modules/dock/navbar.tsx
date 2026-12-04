@@ -29,8 +29,10 @@
 //   on (./views-menu.tsx). The bar grows by the line, under its row.
 // - The read-only pill, which shows while the board lock is on, with a
 //   tooltip that says why.
-// - The options button, a quiet button with its label as well, which opens and
-//   closes the options sidebar (./options-sidebar.tsx).
+// - The options button, a quiet button with its label as well, which opens the
+//   options sidebar on the board options, shows them there in place of an
+//   advanced action, and closes the sidebar where it shows them already
+//   (./options-sidebar.tsx).
 // The storage plugin's buttons, Undo, Redo and the options button are the
 // Button of blockr.ui, in the bar's look (./index.css).
 // Every tooltip on the bar is the Tooltip of blockr.ui, which React Aria draws
@@ -41,8 +43,6 @@
 // pill, follows the pointer on the part itself (./tip.tsx), as does a tooltip
 // whose text the bar works out as it shows, such as a label in full where the
 // bar cuts it short.
-// While the options sidebar is pinned, the bar makes room for it at its right
-// end (./index.css).
 // Core tells the user why the store refused a rename, an undo or a redo,
 // through its notification board_edit_failed, which the dock shows as a toast.
 //
@@ -127,13 +127,12 @@ export interface NavbarProps {
 export function Navbar({ items, busy, sidebar, mac, openFolders }: NavbarProps): ReactElement {
   const { core } = useDock();
   const storage = useStorage(core);
-  const { pinned } = useSyncExternalStore(sidebar.subscribe, sidebar.state);
   // The ids of the controls that storage items place apart.
   const apart = new Set(items.flatMap((item) => (item.kind === "storage" ? [item.id] : [])));
   // Whether the views menu draws its line of tabs, under the bar's row.
   const tabs = useViewTabs(core) && holdsPart(items, "views");
   return (
-    <header className="blockr-dock-bar" data-tabs={tabs ? "" : undefined} data-pushed={pinned ? "" : undefined}>
+    <header className="blockr-dock-bar" data-tabs={tabs ? "" : undefined}>
       {items.map((item) => (
         <Item
           key={item.id}
@@ -645,16 +644,18 @@ function ReadOnlyPill(): ReactElement {
 
 const WHY_READ_ONLY = "Editing is disabled by this deployment.";
 
+// The options button, which says in aria-expanded whether the sidebar shows the
+// board options.
 function OptionsButton({ sidebar }: { readonly sidebar: Sidebar }): ReactElement {
-  const { open } = useSyncExternalStore(sidebar.subscribe, sidebar.state);
+  const { open, advanced } = useSyncExternalStore(sidebar.subscribe, sidebar.state);
   return (
     <Button
       variant="quiet"
       className="blockr-dock-bar-button blockr-dock-bar-options"
-      aria-expanded={open}
+      aria-expanded={open && advanced === null}
       aria-controls={sidebar.id}
       onPress={() => {
-        sidebar.set(!open);
+        sidebar.options();
       }}
     >
       Options

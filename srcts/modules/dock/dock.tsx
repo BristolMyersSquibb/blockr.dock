@@ -46,9 +46,6 @@
 //
 // While the views menu on the bar draws its line of tabs, under the bar's row,
 // the dock's root starts below the line (./views-menu.tsx).
-// While the options sidebar is pinned, the dock's root makes room for it at
-// the window's right edge (./options-sidebar.tsx, ./index.css). Dockview lays
-// the view out again, as for any change of the root's size.
 
 import type { Board, CoreApi, PluginClassId } from "@blockr/core";
 import { idText } from "@blockr/core/ids";
@@ -62,7 +59,7 @@ import type {
   IDockviewPanelProps,
   IDockviewReactProps,
 } from "dockview-react";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import { activeView } from "../../commands/index.ts";
 import { CirclePlus, Lock, Plus } from "../../icons/index.ts";
@@ -78,7 +75,6 @@ import { tabNotifications } from "./notifications.ts";
 import type { Narrow } from "./narrow.ts";
 import { PanelPicker, usePickerButton } from "./panel-picker.tsx";
 import type { Settings } from "./settings.ts";
-import type { Sidebar } from "./sidebar.ts";
 import { ElementTooltip } from "./tip.tsx";
 import { useViewTabs } from "./views-menu.tsx";
 
@@ -225,16 +221,14 @@ export interface DockProps {
   // Whether the bar holds the views menu, which draws its line of tabs under
   // the bar while the board option view_tabs is on.
   readonly viewsMenu: boolean;
-  readonly sidebar: Sidebar;
 }
 
-export function Dock({ core, plugin, settings, narrow, drawn, viewsMenu, sidebar }: DockProps): ReactElement {
+export function Dock({ core, plugin, settings, narrow, drawn, viewsMenu }: DockProps): ReactElement {
   const root = useRef<HTMLDivElement>(null);
   const stop = useRef<(() => void) | undefined>(undefined);
-  const shared = useMemo(() => ({ core, plugin, drawn }), [core, plugin, drawn]);
+  const shared = useMemo(() => ({ core, drawn }), [core, drawn]);
   const locked = core.lock.board;
   const tabs = useViewTabs(core) && viewsMenu;
-  const { pinned } = useSyncExternalStore(sidebar.subscribe, sidebar.state);
 
   const onReady = useCallback(
     (event: DockviewReadyEvent) => {
@@ -270,7 +264,7 @@ export function Dock({ core, plugin, settings, narrow, drawn, viewsMenu, sidebar
 
   return (
     <DockContext value={shared}>
-      <div className="blockr-dock" ref={root} data-tabs={tabs ? "" : undefined} data-pushed={pinned ? "" : undefined}>
+      <div className="blockr-dock" ref={root} data-tabs={tabs ? "" : undefined}>
         {locked ? view : <PanelPicker>{view}</PanelPicker>}
       </div>
     </DockContext>

@@ -4,9 +4,9 @@
 // The dock draws them itself, as it did before blockr.ui gave the client
 // menus, until it draws them as a tree of blockr.ui
 // (https://github.com/BristolMyersSquibb/blockr.dock/issues/647).
-// Every other menu of the dock is blockr.ui's: the block's menu of a card,
-// the dock's pickers and the menus of the bar (./card/header.tsx,
-// ./picker.tsx, ./navbar.tsx).
+// Every other menu of the dock is blockr.ui's, the dock's pickers and the menus
+// of the bar (./picker.tsx, ./navbar.tsx), or core's, the block's menu of a
+// card (./card/header.tsx).
 //
 // A menu is a popover, which the browser draws in the top layer, so that
 // nothing on the page clips it, and which it closes as the user clicks

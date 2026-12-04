@@ -12,17 +12,20 @@
 //    The tooltips are blockr.ui's, so the block icon and the dot take the
 //    focus, and the keyboard reaches their tooltips too.
 // 2. The block's name, which wraps to a second line and is cut after it.
-//    A double-click on it, or Rename in the menu, turns it into a field that
-//    holds the name, selected.
+//    A double-click on it turns it into a field that holds the name, selected.
 //    Enter or a click elsewhere runs core's command change_block with the new
 //    name, Escape keeps the name, and an empty name, or one of spaces alone,
 //    is refused on Enter and dropped on a click elsewhere.
+//    Where the keyboard ends the rename, the focus goes to the "…" button,
+//    since the name takes no focus.
 //    Its tooltip names the gesture that renames it, after the whole name where
 //    the header cuts it off, as the design system's "Renaming in place" has
 //    it.
 //    The name takes no focus, so its tooltip follows the pointer on the name
 //    itself (../tip.tsx), and a screen reader reads the whole name as the
 //    heading's text.
+//    Rename in the block's menu is core's, which shows a field with the name
+//    in the menu.
 // 3. The Controls toggle, once the block's UI has drawn anything, the
 //    Preview toggle and the padlock, each a bare 24px tool with its name as
 //    its tooltip and label.
@@ -35,53 +38,36 @@
 //    false, and is pressed while the block is open.
 //    A click on a closed padlock sets the block's `locked` to false through
 //    change_block, and one on an open padlock sets it to null.
-// 4. The "…" button, which opens the block's menu on a press, or on ArrowDown
-//    while it has the keyboard's focus.
-//    The button and the menu are blockr.ui's, its MenuTrigger, Button, Menu,
-//    MenuItem and MenuSection, and React Aria draws the menu in a portal
-//    at the end of the page's body, below the button and lined up with its
-//    right end.
-//    The button's tooltip, "More actions", is blockr.ui's too, which React
-//    Aria hides as the button is pressed and as the focus moves into the
-//    menu.
-//    The menu holds Rename, Append block, Copy block ID, with the id as meta
-//    text, and, after a divider, Remove block, with the bin icon.
-//    React Aria closes the menu as the user picks an item, on Escape and on a
-//    press elsewhere, and gives the focus back to the button.
-//    React Aria keeps the rest of the page inert while the menu is open, and
-//    frees it in the cleanup of an effect once the menu has gone.
-//    So the name field that Rename shows takes the focus in an effect of its
-//    own, as React Aria's autoFocus does. React runs that effect after the
-//    cleanup.
-//    Copy block ID copies within the click that picks it, which the
-//    document's copy command needs (./clipboard.ts).
-//    Append block opens the dock's "+" menu at the same button
-//    (./classes.tsx).
-//    The "+" menu is one of the dock's pickers, drawn with blockr.ui's
-//    components (../picker.tsx).
-//    Its search takes the focus as React Aria's autoFocus does, once React Aria
-//    has freed the page.
-//    As the "+" menu closes, React Aria returns the focus to the element that
-//    had it as the menu opened.
-//    That was the item Append block, which has gone by then, so the focus lands
-//    on the page's body.
-// Under the board lock, the header has no toggle and no padlock, its name
-// starts no rename, and its menu holds Copy block ID alone, since no command
-// changes the rest there.
+// 4. The "…" button, which opens the block's menu of board actions on a
+//    press, or on ArrowDown while it has the keyboard's focus
+//    (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.2.7#the-menu).
+//    The button is the Button of blockr.ui, with the Tooltip of blockr.ui,
+//    "More actions", which React Aria hides as the button is pressed.
+//    The menu is core's: the button opens it with core.boardActions.menu() on
+//    the block, at the button. So the menu offers what every menu of the block
+//    offers, the board actions that other plugins register included, such as
+//    the DAG's Copy and Cut
+//    (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.1.16#the-menus-of-board-objects).
+//    Core draws the menu with blockr.ui's components, in a portal at the end of
+//    the page's body, runs what the user picks in it, and gives the focus back
+//    to the button as the menu closes.
+//    The menu's quick actions show in the menu, as Append block's, and its
+//    advanced actions in the dock's options sidebar (../advanced.ts).
+// Under the board lock, the header has no toggle and no padlock, and its name
+// starts no rename, since no command changes them there.
+// Core's menu then offers only the board actions that the board lock leaves,
+// of core's Copy block ID alone.
 
-import type { Block, BlockId, RegistryEntry } from "@blockr/core";
+import type { Block, BlockId } from "@blockr/core";
 import { BlockIcon, StatusDot } from "@blockr/core/components";
-import { Button, Icon, Menu, MenuItem, MenuSection, MenuTrigger, Text, ToggleButton, Tooltip, TooltipTrigger } from "@blockr/ui";
+import { Button, Icon, ToggleButton, Tooltip, TooltipTrigger } from "@blockr/ui";
 import { useEffect, useId, useRef, useState } from "react";
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode, RefObject } from "react";
 import { SECTIONS } from "../../../commands/index.ts";
-import { Ellipsis, Eye, Lock, LockOpen, SlidersHorizontal, Trash } from "../../../icons/index.ts";
+import { Ellipsis, Eye, Lock, LockOpen, SlidersHorizontal } from "../../../icons/index.ts";
 import type { Section } from "../../../state/index.ts";
 import { runEdit, useDock } from "../context.ts";
-import { Picker } from "../picker.tsx";
 import { ElementTooltip } from "../tip.tsx";
-import { classGroups } from "./classes.tsx";
-import { copyText } from "./clipboard.ts";
 
 const GESTURE = "Double-click to edit";
 
@@ -105,7 +91,7 @@ export function Header({
   const locked = core.lock.board;
   const [renaming, setRenaming] = useState(false);
   // The "…" button, once it is drawn.
-  const [menuButton, setMenuButton] = useState<HTMLButtonElement | null>(null);
+  const menuButton = useRef<HTMLButtonElement | null>(null);
   const open = block.locked === false;
 
   const toggle = (section: Section) => {
@@ -134,7 +120,7 @@ export function Header({
             }}
             onDone={(restore) => {
               setRenaming(false);
-              if (restore) menuButton?.focus({ preventScroll: true });
+              if (restore) menuButton.current?.focus({ preventScroll: true });
             }}
           />
         ) : (
@@ -175,7 +161,7 @@ export function Header({
             </Tool>
           </>
         )}
-        <MenuButton button={menuButton} onButton={setMenuButton} id={id} block={block} onRename={rename} />
+        <MenuButton button={menuButton} id={id} />
       </div>
     </header>
   );
@@ -225,10 +211,8 @@ function NameField({
   const ended = useRef(false);
   const error = useId();
 
-  // The field takes the focus in an effect, rather than as it mounts.
-  // So it takes the focus after Rename in the block's menu too, since React
-  // Aria has freed the page by then, as the comment at the top of this file
-  // says.
+  // The field takes the focus, with the name selected, once React has drawn
+  // it.
   useEffect(() => {
     field.current?.focus({ preventScroll: true });
     field.current?.select();
@@ -302,145 +286,35 @@ function Tool({
   );
 }
 
-// The "…" button and the block's menu, as the comment at the top of this file
-// says.
-function MenuButton({
-  button,
-  onButton,
-  id,
-  block,
-  onRename,
-}: {
-  // The button, once it is drawn, which `onButton` takes.
-  button: HTMLButtonElement | null;
-  onButton: (el: HTMLButtonElement | null) => void;
-  id: BlockId;
-  block: Block;
-  onRename: () => void;
-}): ReactElement {
-  const { core, plugin } = useDock();
-  const [open, setOpen] = useState(false);
-  // Whether the "+" menu is open.
-  const [plus, setPlus] = useState(false);
-
-  const copy = () => {
-    void copyText(button?.ownerDocument ?? document, id).then((copied) => {
-      if (!copied) {
-        core.notifications.notify(plugin, {
-          severity: "error",
-          code: "copy_failed",
-          message: `The browser did not let the dock copy the block ID "${id}".`,
-        });
-      }
-    });
+// The "…" button, which opens core's menu of board actions on the block, as
+// the comment at the top of this file says.
+function MenuButton({ button, id }: { readonly button: RefObject<HTMLButtonElement | null>; readonly id: BlockId }): ReactElement {
+  const { core } = useDock();
+  const openMenu = () => {
+    const el = button.current;
+    if (el !== null) core.boardActions.menu({ block: id }, { el, anchor: el.getBoundingClientRect() });
   };
-
-  // Appends a block of the class to this block in one step, with a batch of
-  // two of core's commands: add_block adds the block, and add_link links this
-  // block to it.
-  // The args of add_block name the class by its package and its id, as JSON
-  // holds a registry id.
-  // A batch hands no value from one command to the next, so the menu mints the
-  // new block's id first, for the link to name.
-  // The link lands on the class's first input where the class has several, of
-  // which add_link picks none.
-  const append = (entry: RegistryEntry) => {
-    const [first] = entry.inputs;
-    const input: Readonly<Record<string, string>> =
-      entry.inputs.length > 1 && !entry.inputs.includes("...") && first !== undefined ? { input: first } : {};
-    const { blocks } = core.store.board();
-    const added = core.mintId((candidate) => Object.hasOwn(blocks, candidate));
-    runEdit(core, [
-      { id: core.id("blockr.core", "add_block"), args: { registry_id: { package: entry.package, id: entry.id }, id: added } },
-      { id: core.id("blockr.core", "add_link"), args: { from: id, to: added, ...input } },
-    ]);
-  };
-
-  const copyItem = (
-    <MenuItem key="copy" id="copy" textValue="Copy block ID" onAction={copy}>
-      <Text slot="label">Copy block ID</Text>
-      <Text slot="description" className="blockr-card-menu-meta">
-        {id}
-      </Text>
-    </MenuItem>
-  );
-  // Under the board lock, the menu holds Copy block ID alone.
-  const sections = core.lock.board
-    ? [
-        <MenuSection key="actions" id="actions">
-          {copyItem}
-        </MenuSection>,
-      ]
-    : [
-        <MenuSection key="actions" id="actions">
-          <MenuItem id="rename" onAction={onRename}>
-            Rename
-          </MenuItem>
-          <MenuItem
-            id="append"
-            onAction={() => {
-              setPlus(true);
-            }}
-          >
-            Append block
-          </MenuItem>
-          {copyItem}
-        </MenuSection>,
-        <MenuSection key="last" id="last" className="blockr-card-menu-divided">
-          <MenuItem
-            id="remove"
-            textValue="Remove block"
-            className="blockr-card-menu-danger"
-            onAction={() => {
-              runEdit(core, core.id("blockr.core", "remove_block"), { id });
-            }}
-          >
-            <Text slot="label" className="blockr-card-menu-lead">
-              <Icon icon={Trash} />
-              Remove block
-            </Text>
-          </MenuItem>
-        </MenuSection>,
-      ];
-
   return (
-    <>
-      <MenuTrigger placement="bottom end" isOpen={open} onOpenChange={setOpen}>
-        <TooltipTrigger>
-          <Button
-            variant="quiet"
-            className="blockr-card-tool"
-            aria-label="More actions"
-            // The button says it is expanded while the "+" menu that it opened
-            // is open too, as React Aria says it while the block's menu is.
-            aria-expanded={plus ? true : undefined}
-            ref={onButton}
-          >
-            <Icon icon={Ellipsis} />
-          </Button>
-          <Tooltip>More actions</Tooltip>
-        </TooltipTrigger>
-        <Menu aria-label="More actions" className="blockr-card-menu">
-          {sections}
-        </Menu>
-      </MenuTrigger>
-      {plus && button !== null ? (
-        <Picker
-          button={button}
-          align="end"
-          label="Block classes"
-          caption={`Append to ${block.name}`}
-          search={{ label: "Search blocks", empty: "No matches" }}
-          groups={classGroups(
-            core,
-            [...core.blockRegistry()].filter(([, entry]) => entry.inputs.length > 0),
-            append,
-          )}
-          onClose={() => {
-            setPlus(false);
-          }}
-        />
-      ) : null}
-    </>
+    <TooltipTrigger>
+      <Button
+        ref={button}
+        variant="quiet"
+        className="blockr-card-tool"
+        aria-label="More actions"
+        aria-haspopup="menu"
+        onPress={openMenu}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            openMenu();
+          } else {
+            event.continuePropagation();
+          }
+        }}
+      >
+        <Icon icon={Ellipsis} />
+      </Button>
+      <Tooltip>More actions</Tooltip>
+    </TooltipTrigger>
   );
 }

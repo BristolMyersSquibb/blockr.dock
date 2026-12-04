@@ -33,9 +33,11 @@
 //    onScreen to those blocks and to the plugins whose panels are on screen
 //    (./demand.ts).
 // 5. It starts to follow whether the logo turns (./busy.ts), and holds
-//    whether the options sidebar is open, whether it is pinned and which
-//    categories it has expanded (./sidebar.ts), and which folders are open in
-//    the views menu (./open-folders.ts).
+//    whether the options sidebar is open, which categories it has expanded
+//    and what it shows (./sidebar.ts), and which folders are open in the
+//    views menu (./open-folders.ts).
+//    It makes the sidebar the place in which the frontend shows advanced
+//    actions (./advanced.ts).
 // 6. It starts the toasts of the opening, which follow the notifications of
 //    CoreApi and the active view (./toasts.tsx).
 // 7. It binds the shortcuts of the bar on the page's document
@@ -60,6 +62,14 @@
 // Where the command fails its preflight, as on a locked board whose active
 // view lacks the panel, show() shows nothing, while core has given the block
 // focus.
+//
+// The frontend's advanced() shows each advanced action that a menu or a
+// trigger opens in the options sidebar, in place of core's dialog, unless the
+// caller of menu() or trigger() shows it in a place of its own
+// (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.2.4#places-besides-the-panel).
+// Core calls it only for the board that the frontend draws now, and the
+// frontend hands the advanced action to the place of that board
+// (./advanced.ts).
 
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -71,6 +81,7 @@ import schema from "../../../inst/js/dock.schema.json" with { type: "json" };
 import { dockCommands } from "../../commands/index.ts";
 import { defaultState, update } from "../../state/index.ts";
 import type { Panel } from "../../state/index.ts";
+import { createPlace, showAdvanced } from "./advanced.ts";
 import { API } from "./api.ts";
 import { trackBusy } from "./busy.ts";
 import { DockContext } from "./context.ts";
@@ -104,12 +115,13 @@ const frontend = {
     const release = demandShown(core, drawn, narrow);
     const busy = trackBusy(core, drawn, narrow, settings.spinnerDelay);
     const sidebar = createSidebar();
+    const place = createPlace(sidebar);
     const openFolders = createOpenFolders();
     const toasts = createToasts(core, drawn);
     const unbind = bindShortcuts(el.ownerDocument, core, () => barButtons(core, items));
 
     const root = createRoot(el);
-    const shared = { core, plugin, drawn };
+    const shared = { core, drawn };
     // React draws the page before render() returns.
     flushSync(() => {
       root.render(
@@ -124,7 +136,6 @@ const frontend = {
             narrow={narrow}
             drawn={drawn}
             viewsMenu={holdsPart(items, "views")}
-            sidebar={sidebar}
           />
           <DockContext value={shared}>
             <OptionsSidebar sidebar={sidebar} />
@@ -134,6 +145,7 @@ const frontend = {
       );
     });
     return () => {
+      place.stop();
       root.unmount();
       unbind();
       toasts.stop();
@@ -148,6 +160,7 @@ const frontend = {
     if (!core.commands.preflight(show, { panel })) return;
     await core.commands.run(show, { panel });
   },
+  advanced: showAdvanced,
 } satisfies FrontendModule;
 
 export default {

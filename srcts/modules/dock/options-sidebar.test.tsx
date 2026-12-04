@@ -15,7 +15,7 @@ import { reactModule, useValue } from "@blockr/core/react";
 import type { ModuleProps } from "@blockr/core/react";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
 import { Button, ComboBox, ComboBoxItem, Menu, MenuItem, MenuTrigger } from "@blockr/ui";
-import { ChevronRight, Pin, X } from "@blockr/ui/icons";
+import { ChevronRight, X } from "@blockr/ui/icons";
 import { expectedErrors, find, listFromField, menuItem, openMenu, optionFromLabel, shownIcon, tipOnFocus } from "@blockr/ui/stubs";
 import { act } from "react";
 import type { ReactElement } from "react";
@@ -500,10 +500,9 @@ describe("the options sidebar", () => {
     expect(optionsIn(el, "Extra options")).toEqual([]);
   });
 
-  test("keeps its categories expanded as it closes and opens again, unpinned", async () => {
+  test("keeps its categories expanded as it closes and opens again", async () => {
     const { el } = await startSidebar();
     await open(el);
-    click(button(sidebarIn(el), "Pin sidebar"));
     await expand(el, "View options", ZOOM);
     click(button(sidebarIn(el), "Close sidebar"));
     await drawn();
@@ -511,7 +510,6 @@ describe("the options sidebar", () => {
     await open(el);
     expect(expanded(el)).toEqual(["View options"]);
     expect(fieldOf(el, ZOOM)).not.toBeNull();
-    expect(button(sidebarIn(el), "Pin sidebar").getAttribute("aria-pressed")).toBe("false");
   });
 
   test("closes on Escape, on its close button and on a press outside it, and gives the focus back to the options button", async () => {
@@ -528,6 +526,7 @@ describe("the options sidebar", () => {
     await open(el);
     const close = button(sidebarIn(el), "Close sidebar");
     expect(close.hasAttribute("data-rac")).toBe(true);
+    expect(shownIcon(close)).toEqual(X);
     expect(await tipOnFocus(close)).toBe("Close");
     click(close);
     await drawn();
@@ -706,7 +705,7 @@ describe("the options sidebar", () => {
     await drawn();
     expect(isOpen(el)).toBe(true);
 
-    expect(await tipOnFocus(button(sidebarIn(el), "Pin sidebar"))).toBe("Pin");
+    expect(await tipOnFocus(button(sidebarIn(el), "Close sidebar"))).toBe("Close");
     act(() => {
       find(document, '[role="tooltip"]').dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     });
@@ -714,43 +713,7 @@ describe("the options sidebar", () => {
     expect(isOpen(el)).toBe(true);
   });
 
-  test("stays open while pinned, on Escape and on a press outside it, while the bar and the dock make room for it, until its close button closes it", async () => {
-    const { el } = await startSidebar();
-    const bar = find(el, ".blockr-dock-bar");
-    const root = find(el, ".blockr-dock");
-    await open(el);
-    expect(bar.hasAttribute("data-pushed")).toBe(false);
-
-    // The pin is the ToggleButton of blockr.ui.
-    const pin = button(sidebarIn(el), "Pin sidebar");
-    expect(pin.hasAttribute("data-rac")).toBe(true);
-    expect(pin.getAttribute("aria-pressed")).toBe("false");
-    expect(shownIcon(pin)).toEqual(Pin);
-    click(pin);
-    await drawn();
-    expect(pin.getAttribute("aria-pressed")).toBe("true");
-    expect(bar.hasAttribute("data-pushed")).toBe(true);
-    expect(root.hasAttribute("data-pushed")).toBe(true);
-
-    act(() => {
-      summary(el, "Board options").focus();
-    });
-    expect(pressFocused("Escape")).toBe(false);
-    act(() => {
-      root.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-    });
-    await drawn();
-    expect(isOpen(el)).toBe(true);
-
-    expect(shownIcon(button(sidebarIn(el), "Close sidebar"))).toEqual(X);
-    click(button(sidebarIn(el), "Close sidebar"));
-    await drawn();
-    expect(isOpen(el)).toBe(false);
-    expect(bar.hasAttribute("data-pushed")).toBe(false);
-    expect(root.hasAttribute("data-pushed")).toBe(false);
-  });
-
-  test("keeps the focus inside it on Tab and Shift+Tab, pinned or not", async () => {
+  test("keeps the focus inside it on Tab and Shift+Tab", async () => {
     const { el } = await startSidebar();
     await open(el);
     const first = button(sidebarIn(el), "Expand all");
@@ -765,8 +728,6 @@ describe("the options sidebar", () => {
     expect(pressFocused("Tab", { shiftKey: true })).toBe(true);
     expect(document.activeElement).toBe(last);
 
-    click(button(sidebarIn(el), "Pin sidebar"));
-    await drawn();
     act(() => {
       summary(el, "Board options").focus();
     });
