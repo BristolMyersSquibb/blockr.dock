@@ -12,7 +12,6 @@ import { act } from "react";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import type { DockState } from "../../../state/index.ts";
 import { click, DOCK, hello, modules, offered, pressOn, TIP_SHOWS, typeInto, waitFor } from "../testing.ts";
-import { menuSpot } from "../place.ts";
 
 // The dock's state with one view, which shows Iris (a), Head (b), in front of
 // Merge (c), and Bind (e) side by side, with the Edit board plugin on the
@@ -884,30 +883,5 @@ describe("the card's tooltips", () => {
     const dot = dotOf(card);
     if (dot === null) throw new Error("The card has no status dot.");
     expect(await tipOnFocus(dot)).toBe("Up to date");
-  });
-});
-
-describe("the placement of a menu", () => {
-  const view = { width: 800, height: 600 };
-  const trigger = { left: 700, top: 100, right: 726, bottom: 126, width: 26 };
-
-  test("puts a menu 4px below its button, lined up with the button's left edge", () => {
-    const left = { left: 100, top: 100, right: 126, bottom: 126, width: 26 };
-    expect(menuSpot(left, { width: 200, height: 150 }, view)).toEqual({ left: 100, top: 130 });
-  });
-
-  test("lines a menu up with its button's right edge, for a button at the end of a row", () => {
-    expect(menuSpot(trigger, { width: 200, height: 150 }, view, "end")).toEqual({ left: 526, top: 130 });
-  });
-
-  test("puts a menu above its button where it fits there but not below", () => {
-    const low = { ...trigger, top: 500, bottom: 526 };
-    expect(menuSpot(low, { width: 200, height: 150 }, view, "end")).toEqual({ left: 526, top: 346 });
-  });
-
-  test("keeps a menu 8px from the window's edges", () => {
-    const left = { left: 10, top: 100, right: 36, bottom: 126, width: 26 };
-    expect(menuSpot(left, { width: 200, height: 150 }, view, "end").left).toBe(8);
-    expect(menuSpot(trigger, { width: 200, height: 150 }, view).left).toBe(592);
   });
 });

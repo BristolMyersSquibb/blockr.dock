@@ -1,5 +1,23 @@
 # blockr.dock 0.2.1
 
+* The views menu, the menus of the folders' tabs and the views menu's manage
+  mode list the views and folders in a tree of blockr.ui, in a popover of
+  blockr.ui (#647).
+  React Aria opens each popover in a portal at the end of the page's body,
+  rather than in the browser's top layer.
+  - As the views menu opens, the keyboard's focus goes to the active view,
+    which shows in weight 600.
+    The arrow keys move through the views and folders and open and close a
+    folder, and Tab moves on to "Manage views" and "Show views as tabs".
+  - In manage mode, the button at the start of each row drags its view or
+    folder, with the pointer or the keyboard.
+    A line between two rows, or a ring around the folder that it would go
+    into, shows where it would land.
+    The tree offers no drop that leaves a view or folder where it is, and no
+    drop of a folder into itself.
+  - The name, the field that renames it, the cross and the question that the
+    cross asks stay in the row, with blockr.ui's buttons and tooltips.
+
 * A card's "…" button opens core's menu of board actions on the block, in
   place of the dock's own menu (#713).
   So the menu offers what every menu of the block offers, the board actions
@@ -49,9 +67,6 @@
     a modal that a plugin opens covers none.
     React Aria pauses the five seconds of every message's toast while the
     pointer rests on the toasts or the keyboard's focus is in them.
-  The views menu, the menus of the folders' tabs and the views menu's manage
-  mode stay the dock's own, in the top layer, until the dock draws them as a
-  tree of blockr.ui (#647).
   The vignette "How a plugin uses the dock's panels" now tells a plugin to
   open what needs more room in an overlay of blockr.ui, rather than in the
   top layer.

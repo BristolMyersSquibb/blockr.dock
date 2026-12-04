@@ -697,22 +697,22 @@ function resized(grid2, panel2, size) {
 }
 function withStoredShares(stored, grid2, tolerance) {
   if (!sameShape(stored, grid2)) return grid2;
-  const kept = (before2, after2) => {
-    const children2 = after2.children.map((child, i) => {
+  const kept = (before2, after) => {
+    const children2 = after.children.map((child, i) => {
       const was = before2.children[i];
       return isTabGroup2(child) || was === void 0 || isTabGroup2(was) ? child : kept(was, child);
     });
     const shares2 = fitted(before2.sizes, before2.children.length);
-    const steady = shares2.every((share, i) => Math.abs(share - (after2.sizes[i] ?? Number.NaN)) <= tolerance);
-    return { children: children2, sizes: steady ? shares2 : after2.sizes };
+    const steady = shares2.every((share, i) => Math.abs(share - (after.sizes[i] ?? Number.NaN)) <= tolerance);
+    return { children: children2, sizes: steady ? shares2 : after.sizes };
   };
   return { ...grid2, ...kept(stored, grid2) };
 }
 function gridChanges(stored, grid2) {
   const before2 = gridPanels(stored);
-  const after2 = gridPanels(grid2);
+  const after = gridPanels(grid2);
   return {
-    panels: before2.length !== after2.length || !after2.every((panel2) => before2.some((other) => samePanel(other, panel2))),
+    panels: before2.length !== after.length || !after.every((panel2) => before2.some((other) => samePanel(other, panel2))),
     arrangement: JSON.stringify(arrangement(grid2)) !== JSON.stringify(arrangement(stored)),
     sizes: resizedFrom(stored, grid2)
   };
@@ -985,12 +985,12 @@ function rehoused(state, before2) {
     group.sort((a, b) => pathOrder(a.path, b.path) || compare(a.kind, b.kind) || compare(a.id, b.id));
     const list = folderKeys(first.target);
     const place = first.place;
-    const after2 = place === null ? list.length : list.filter((held) => held.added || compare(held.index, place) <= 0).length;
-    const keys = keysBetween(list[after2 - 1]?.index ?? null, list[after2]?.index ?? null, group.length);
+    const after = place === null ? list.length : list.filter((held) => held.added || compare(held.index, place) <= 0).length;
+    const keys = keysBetween(list[after - 1]?.index ?? null, list[after]?.index ?? null, group.length);
     group.forEach((entry, i) => {
       const index = keys[i] ?? entry.index;
       moves.push({ kind: entry.kind, id: entry.id, folder: first.target, index });
-      list.splice(after2 + i, 0, { index, added: true });
+      list.splice(after + i, 0, { index, added: true });
     });
   }
   let next = state;
@@ -1741,26 +1741,26 @@ var API = 1;
 // srcts/layout/gestures.ts
 function gestureRuns(view2, shown, read, stored, reading) {
   const before2 = withStoredRails(shown, stored);
-  const after2 = withStoredRails(
+  const after = withStoredRails(
     withStoredShares(shown, read, reading.shares ? reading.tolerance : Infinity),
     stored,
     reading.widths ? shown : void 0
   );
-  const changes = gridChanges(before2, after2);
+  const changes = gridChanges(before2, after);
   if (changes.panels || changes.arrangement || changes.sizes) {
-    return [{ id: "set_grid", args: { view: view2, grid: after2 } }];
+    return [{ id: "set_grid", args: { view: view2, grid: after } }];
   }
   const runs = [];
   const activate2 = (panel2) => {
     runs.push({ id: "activate_panel", args: { view: view2, panel: panel2 } });
   };
   const groups = tabGroups(before2);
-  tabGroups(after2).forEach((group, i) => {
+  tabGroups(after).forEach((group, i) => {
     const was = groups[i];
     if (was !== void 0 && !samePanel(was.active, group.active)) activate2(group.active);
   });
   for (const edge2 of EDGES) {
-    const [was, rail2] = [before2.rails?.[edge2], after2.rails?.[edge2]];
+    const [was, rail2] = [before2.rails?.[edge2], after.rails?.[edge2]];
     if (was === void 0 || rail2 === void 0) continue;
     if (!samePanel(was.active, rail2.active)) activate2(rail2.active);
     if (was.collapsed !== rail2.collapsed) {
@@ -2083,9 +2083,9 @@ function trackBusy(core, drawn, narrow, delay) {
 // srcts/modules/dock/dock.tsx
 import { idText as idText3 } from "@blockr/core/ids";
 import { useBoard as useBoard4, useNotified as useNotified2 } from "@blockr/core/react";
-import { Button as Button2, Icon as Icon4 } from "@blockr/ui";
+import { Button as Button3, Icon as Icon3 } from "@blockr/ui";
 import { DockviewDefaultTab, DockviewReact, themeLightSpaced } from "./vendor-97c4a40f.js";
-import { useCallback as useCallback3, useEffect as useEffect5, useMemo as useMemo5, useRef as useRef7, useState as useState9 } from "react";
+import { useCallback as useCallback3, useEffect as useEffect5, useMemo as useMemo4, useRef as useRef6, useState as useState8 } from "react";
 import { CirclePlus, Lock as Lock2, Plus as Plus2 } from "./vendor-97c4a40f.js";
 
 // srcts/modules/dock/card/card.tsx
@@ -3021,282 +3021,33 @@ function nothingLeft(board, drawn) {
 
 // srcts/modules/dock/views-menu.tsx
 import { useBoard as useBoard3 } from "@blockr/core/react";
-import { Icon as Icon3, Toolbar } from "@blockr/ui";
-import { useCallback as useCallback2, useLayoutEffect as useLayoutEffect5, useRef as useRef6, useState as useState8, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
-import { ToolbarContext } from "react-aria-components";
-import { ChevronDown as ChevronDown2, GripVertical, Plus, SlidersHorizontal as SlidersHorizontal2, X } from "./vendor-97c4a40f.js";
-
-// srcts/modules/dock/menu.tsx
-import { Icon as Icon2 } from "@blockr/ui";
-import { Fragment as Fragment3, useEffect as useEffect4, useId as useId4, useLayoutEffect as useLayoutEffect3, useMemo as useMemo4, useRef as useRef4, useState as useState6 } from "react";
-import { Check, ChevronDown } from "./vendor-97c4a40f.js";
-
-// srcts/modules/dock/floating.ts
-import { useLayoutEffect as useLayoutEffect2 } from "react";
-function usePopover(ref2, source) {
-  useLayoutEffect2(() => {
-    const el = ref2.current;
-    if (el === null) return;
-    el.showPopover({ source });
-    return () => {
-      try {
-        el.hidePopover();
-      } catch {
-      }
-    };
-  }, [ref2, source]);
-}
-function useFloating(ref2, anchor, placement) {
-  useLayoutEffect2(() => {
-    const el = ref2.current;
-    if (el === null || placement === null) return;
-    const doc = el.ownerDocument;
-    const win = doc.defaultView ?? window;
-    const place = () => {
-      const view2 = { width: win.innerWidth, height: win.innerHeight };
-      const spot = placement(anchor.getBoundingClientRect(), el.getBoundingClientRect(), view2);
-      el.style.left = `${String(Math.round(spot.left))}px`;
-      el.style.top = `${String(Math.round(spot.top))}px`;
-    };
-    place();
-    const resizes = typeof win.ResizeObserver === "function" ? new win.ResizeObserver(place) : void 0;
-    resizes?.observe(el);
-    win.addEventListener("resize", place);
-    doc.addEventListener("scroll", place, true);
-    return () => {
-      resizes?.disconnect();
-      win.removeEventListener("resize", place);
-      doc.removeEventListener("scroll", place, true);
-    };
-  }, [ref2, anchor, placement]);
-}
-
-// srcts/modules/dock/place.ts
-var EDGE = 8;
-var MENU_GAP = 4;
-function clamp(value, low, high) {
-  return Math.max(low, Math.min(value, high));
-}
-function menuSpot(trigger, menu, view2, align = "start") {
-  const below = trigger.bottom + MENU_GAP;
-  const above = trigger.top - MENU_GAP - menu.height;
-  const top = below + menu.height > view2.height - EDGE && above >= EDGE ? above : below;
-  const left = align === "end" ? trigger.right - menu.width : trigger.left;
-  return {
-    left: clamp(left, EDGE, view2.width - EDGE - menu.width),
-    top: clamp(top, EDGE, view2.height - EDGE - menu.height)
-  };
-}
-
-// srcts/modules/dock/menu.tsx
-import { jsx as jsx10, jsxs as jsxs6 } from "react/jsx-runtime";
-function stepped(at2, step, count2) {
-  if (at2 === null) return step === 1 ? 0 : count2 - 1;
-  return (at2 + step + count2) % count2;
-}
-function foldOf(rows, at2) {
-  const depth = rows[at2]?.depth ?? 0;
-  for (let i = at2 - 1; i >= 0 && depth > 0; i -= 1) {
-    if ((rows[i]?.depth ?? 0) < depth) return i;
-  }
-  return -1;
-}
-function anchored(doc) {
-  return doc.defaultView?.CSS.supports("position-area", "block-end") === true;
-}
-var ANCHOR = "--blockr-dock-menu";
-function useDismiss(menu, anchor, close) {
-  useEffect4(() => {
-    const doc = anchor.ownerDocument;
-    const outside = (target) => menu.current !== null && !(target instanceof Node && (anchor.contains(target) || menu.current.contains(target)));
-    const onPointerDown = (event) => {
-      if (outside(event.target)) close({ restore: false, pointer: true });
-    };
-    const onFocusIn = (event) => {
-      if (outside(event.target)) close({ restore: false, pointer: false });
-    };
-    doc.addEventListener("pointerdown", onPointerDown, true);
-    doc.addEventListener("focusin", onFocusIn);
-    return () => {
-      doc.removeEventListener("pointerdown", onPointerDown, true);
-      doc.removeEventListener("focusin", onFocusIn);
-    };
-  }, [menu, anchor, close]);
-}
-function useMenuSurface(ref2, anchor, { align, keyboard, onClose }) {
-  const [placement] = useState6(() => {
-    if (anchored(anchor.ownerDocument)) return null;
-    return (trigger, size, view2) => menuSpot(trigger, size, view2, align);
-  });
-  useLayoutEffect3(() => {
-    if (!keyboard) anchor.focus({ preventScroll: true, focusVisible: false });
-    anchor.style.setProperty("anchor-name", ANCHOR);
-    ref2.current?.style.setProperty("position-anchor", ANCHOR);
-    return () => {
-      anchor.style.removeProperty("anchor-name");
-    };
-  }, [ref2, anchor, keyboard]);
-  usePopover(ref2, anchor);
-  useFloating(ref2, anchor, placement);
-  useDismiss(ref2, anchor, onClose);
-}
-function Menu2({ anchor, label, align = "start", groups, note, keyboard, onClose }) {
-  const ref2 = useRef4(null);
-  const id = useId4();
-  const [active, setActive] = useState6(() => {
-    if (!keyboard) return null;
-    return Math.max(
-      0,
-      groups.flatMap((group) => group.rows).findIndex((row) => row.current === true)
-    );
-  });
-  const listed = groups.some((group) => group.rows.length > 0);
-  const shown = useMemo4(() => groups.filter((group) => group.rows.length > 0), [groups]);
-  const rows = shown.flatMap((group) => group.rows);
-  const rowId = (i) => `${id}-row-${String(i)}`;
-  const activeId = active !== null && active < rows.length ? rowId(active) : void 0;
-  useMenuSurface(ref2, anchor, { align, keyboard, onClose });
-  useLayoutEffect3(() => {
-    ref2.current?.focus({ preventScroll: true });
-  }, []);
-  useLayoutEffect3(() => {
-    if (activeId !== void 0) ref2.current?.querySelector(`[id="${activeId}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [activeId]);
-  const pick = (row, i, pointer2) => {
-    if (row.fold !== void 0) {
-      setActive(i);
-      row.fold.onToggle(!row.fold.open);
-      return;
-    }
-    onClose({ restore: true, pointer: pointer2 });
-    row.onSelect?.();
-  };
-  const onKeyDown = (event) => {
-    if (event.nativeEvent.isComposing) return;
-    const row = active === null ? void 0 : rows[active];
-    switch (event.key) {
-      case "ArrowDown":
-      case "ArrowUp":
-        if (rows.length > 0) setActive(stepped(active, event.key === "ArrowDown" ? 1 : -1, rows.length));
-        break;
-      case "Home":
-      case "End":
-        setActive(event.key === "Home" ? 0 : rows.length - 1);
-        break;
-      case "ArrowRight":
-        if (row?.fold === void 0 || active === null) return;
-        if (!row.fold.open) row.fold.onToggle(true);
-        else if ((rows[active + 1]?.depth ?? 0) > (row.depth ?? 0)) setActive(active + 1);
-        break;
-      case "ArrowLeft": {
-        const fold = active === null ? -1 : foldOf(rows, active);
-        if (row?.fold?.open === true) row.fold.onToggle(false);
-        else if (fold >= 0) setActive(fold);
-        else return;
-        break;
-      }
-      case " ":
-      case "Enter":
-        if (row !== void 0 && active !== null) pick(row, active, false);
-        break;
-      case "Escape":
-        onClose({ restore: true, pointer: false });
-        break;
-      case "Tab":
-        onClose({ restore: true, pointer: false });
-        return;
-      default:
-        return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-  };
-  const starts = shown.map((_, g) => shown.slice(0, g).reduce((count2, group) => count2 + group.rows.length, 0));
-  const drawRow = (row, i, folds) => /* @__PURE__ */ jsxs6(
-    "button",
-    {
-      id: rowId(i),
-      type: "button",
-      className: "blockr-dock-menu-row",
-      style: row.depth === void 0 ? void 0 : { "--depth": row.depth },
-      "data-active": i === active ? "" : void 0,
-      role: row.current !== void 0 ? "menuitemradio" : row.checked !== void 0 ? "menuitemcheckbox" : "menuitem",
-      tabIndex: -1,
-      "aria-checked": row.current ?? row.checked,
-      "aria-expanded": row.fold?.open,
-      onPointerDown: (event) => {
-        event.preventDefault();
-      },
-      onPointerMove: () => {
-        if (active !== i) setActive(i);
-      },
-      onClick: (event) => {
-        pick(row, i, event.detail !== 0);
-      },
-      children: [
-        row.fold !== void 0 ? /* @__PURE__ */ jsx10("span", { className: "blockr-dock-menu-fold", "aria-hidden": "true", children: /* @__PURE__ */ jsx10("span", { className: "blockr-dock-chevron", children: /* @__PURE__ */ jsx10(Icon2, { icon: ChevronDown, size: 12 }) }) }) : folds ? /* @__PURE__ */ jsx10("span", { className: "blockr-dock-menu-fold", "aria-hidden": "true" }) : null,
-        row.lead === void 0 ? null : /* @__PURE__ */ jsx10("span", { className: "blockr-dock-menu-lead", "aria-hidden": "true", children: row.lead }),
-        /* @__PURE__ */ jsx10("span", { className: "blockr-dock-menu-label", children: row.label }),
-        row.checked === true ? /* @__PURE__ */ jsx10("span", { className: "blockr-dock-check", children: /* @__PURE__ */ jsx10(Icon2, { icon: Check }) }) : null
-      ]
-    }
-  );
-  const drawGroup = (group, g) => {
-    const folds = group.rows.some((row) => row.fold !== void 0);
-    return /* @__PURE__ */ jsx10(Fragment3, { children: group.rows.map((row, r) => /* @__PURE__ */ jsxs6(Fragment3, { children: [
-      row.divided === true ? /* @__PURE__ */ jsx10("hr", { className: "blockr-dock-menu-divider" }) : null,
-      drawRow(row, (starts[g] ?? 0) + r, folds)
-    ] }, row.key)) }, group.key);
-  };
-  return /* @__PURE__ */ jsx10(
-    "div",
-    {
-      ref: ref2,
-      popover: "auto",
-      className: "blockr-dock-menu",
-      "data-align": align,
-      tabIndex: -1,
-      onKeyDown,
-      onToggle: (event) => {
-        if (event.newState === "closed") onClose({ restore: false, pointer: false });
-      },
-      ...listed ? { role: "menu", "aria-label": label, "aria-activedescendant": activeId } : {},
-      children: listed ? shown.map(drawGroup) : /* @__PURE__ */ jsx10("p", { className: "blockr-dock-menu-note", children: note })
-    }
-  );
-}
-function useMenuButton(open, show, close) {
-  const pressedOpen = useRef4(false);
-  return {
-    "aria-haspopup": "menu",
-    "aria-expanded": open,
-    onPointerDown: () => {
-      pressedOpen.current = open;
-    },
-    onClick: (event) => {
-      const keyboard = event.detail === 0;
-      const wasOpen = open || !keyboard && pressedOpen.current;
-      pressedOpen.current = false;
-      if (wasOpen) close();
-      else show(event.currentTarget, keyboard);
-    },
-    onKeyDown: (event) => {
-      if (event.key !== "ArrowDown" || open) return;
-      event.preventDefault();
-      show(event.currentTarget, true);
-    }
-  };
-}
+import {
+  Button as Button2,
+  Dialog,
+  DialogTrigger,
+  Icon as Icon2,
+  Popover as Popover2,
+  Separator,
+  Toolbar,
+  Tooltip as Tooltip3,
+  TooltipTrigger as TooltipTrigger3,
+  Tree,
+  TreeItem,
+  TreeItemContent,
+  useDragAndDrop
+} from "@blockr/ui";
+import { useCallback as useCallback2, useEffect as useEffect4, useLayoutEffect as useLayoutEffect3, useRef as useRef5, useState as useState7, useSyncExternalStore } from "react";
+import { ToolbarContext, TreeContext } from "react-aria-components";
+import { Check, ChevronDown, Plus, SlidersHorizontal as SlidersHorizontal2, X } from "./vendor-97c4a40f.js";
 
 // srcts/modules/dock/name-field.tsx
-import { useLayoutEffect as useLayoutEffect4, useRef as useRef5, useState as useState7 } from "react";
-import { jsx as jsx11 } from "react/jsx-runtime";
+import { useLayoutEffect as useLayoutEffect2, useRef as useRef4, useState as useState6 } from "react";
+import { jsx as jsx10 } from "react/jsx-runtime";
 function NameField2({ name: name2, label, className, onSubmit, onDone }) {
-  const [text2, setText] = useState7(name2);
-  const ref2 = useRef5(null);
-  const done = useRef5(false);
-  useLayoutEffect4(() => {
+  const [text2, setText] = useState6(name2);
+  const ref2 = useRef4(null);
+  const done = useRef4(false);
+  useLayoutEffect2(() => {
     ref2.current?.focus();
     ref2.current?.select();
   }, []);
@@ -3307,7 +3058,7 @@ function NameField2({ name: name2, label, className, onSubmit, onDone }) {
     if (submit && trimmed !== "" && trimmed !== name2) onSubmit(trimmed);
     onDone();
   }
-  return /* @__PURE__ */ jsx11(
+  return /* @__PURE__ */ jsx10(
     "input",
     {
       ref: ref2,
@@ -3338,72 +3089,51 @@ function NameField2({ name: name2, label, className, onSubmit, onDone }) {
 
 // srcts/modules/dock/tips.ts
 function cutText(el) {
-  const label = el.querySelector(".blockr-dock-bar-label") ?? el;
+  const label = el.querySelector(".blockr-dock-bar-label, .blockr-dock-views-label") ?? el;
   return label.scrollWidth > label.clientWidth;
-}
-function cutTip(text2) {
-  const tip = (event) => {
-    const el = event.currentTarget;
-    const tooltip = text2(cutText(el));
-    if (tooltip === void 0) el.removeAttribute("title");
-    else el.setAttribute("title", tooltip);
-  };
-  return { onPointerEnter: tip, onFocus: tip };
 }
 
 // srcts/modules/dock/views-list.ts
-function rowsOf(state, root, open) {
-  const rows = [];
+function itemsOf(state, root) {
   const walked = new Set(root === null ? [] : [root]);
-  const walk = (folder2, depth) => {
-    for (const entry of inFolder(state, folder2)) {
-      const opens = "folder" in entry && open.has(entry.folder) && !walked.has(entry.folder);
-      rows.push({ entry, depth, folder: folder2, open: opens });
-      if (opens) {
-        walked.add(entry.folder);
-        walk(entry.folder, depth + 1);
-      }
-    }
-  };
-  walk(root, 0);
-  return rows;
+  const walk = (folder2) => inFolder(state, folder2).map((entry) => {
+    if ("view" in entry) return { entry, items: void 0 };
+    if (walked.has(entry.folder)) return { entry, items: [] };
+    walked.add(entry.folder);
+    return { entry, items: walk(entry.folder) };
+  });
+  return walk(root);
 }
-function dropAt(state, rows, spans, y, moving) {
-  const drop = placeAt(state, rows, spans, y);
+function keyOf(entry) {
+  return "view" in entry ? `view:${entry.view}` : `folder:${entry.folder}`;
+}
+function entryOf(key) {
+  const text2 = String(key);
+  if (text2.startsWith("view:")) return { view: text2.slice("view:".length) };
+  if (text2.startsWith("folder:")) return { folder: text2.slice("folder:".length) };
+  return void 0;
+}
+function dropOn(state, moving, target) {
+  const drop = placeOf(state, target);
   if (drop === void 0) return void 0;
   if ("folder" in moving && drop.folder !== null && within(state, drop.folder, moving.folder)) return void 0;
   if (drop.before !== void 0 && sameEntry(drop.before, moving)) return void 0;
-  const folder2 = "view" in moving ? state.views[moving.view]?.folder : state.folders[moving.folder]?.folder;
-  if (folder2 === drop.folder && sitsAt(state, moving, drop.folder, drop.before)) return void 0;
+  if (folderOf(state, moving) === drop.folder && sitsAt(state, moving, drop.folder, drop.before)) return void 0;
   return drop;
 }
-function placeAt(state, rows, spans, y) {
-  const last = rows.length - 1;
-  const lastSpan = spans[last];
-  if (last < 0 || lastSpan === void 0) return void 0;
-  if (y >= lastSpan.bottom) return { folder: null, before: void 0, mark: { row: last, at: "below", depth: 0 } };
-  const at2 = spans.findIndex((span2) => y < span2.bottom);
-  const row = rows[at2];
-  const span = spans[at2];
-  if (row === void 0 || span === void 0) return void 0;
-  const share = (y - span.top) / Math.max(1, span.bottom - span.top);
-  const { entry } = row;
-  const isFolder2 = "folder" in entry;
-  if (share < (isFolder2 ? 0.25 : 0.5)) return { folder: row.folder, before: entry, mark: { row: at2, at: "above", depth: row.depth } };
-  if (!isFolder2) return { folder: row.folder, before: after(state, row), mark: { row: at2, at: "below", depth: row.depth } };
-  if (share <= 0.75) return { folder: entry.folder, before: void 0, mark: { row: at2, at: "into", depth: row.depth + 1 } };
-  if (row.open) return { folder: entry.folder, before: inFolder(state, entry.folder)[0], mark: { row: at2, at: "below", depth: row.depth + 1 } };
-  return { folder: row.folder, before: after(state, row), mark: { row: at2, at: "below", depth: row.depth } };
+function placeOf(state, { entry, position }) {
+  if (position === "on") return "folder" in entry ? { folder: entry.folder, before: void 0 } : void 0;
+  const folder2 = folderOf(state, entry);
+  if (position === "before") return { folder: folder2, before: entry };
+  const listed = inFolder(state, folder2);
+  return { folder: folder2, before: listed[listed.findIndex((other) => sameEntry(other, entry)) + 1] };
 }
-function after(state, row) {
-  const listed = inFolder(state, row.folder);
-  return listed[listed.findIndex((entry) => sameEntry(entry, row.entry)) + 1];
+function folderOf(state, entry) {
+  return foldersHolding(state, entry)[0] ?? null;
 }
 
 // srcts/modules/dock/views-menu.tsx
-import { Fragment as Fragment4, jsx as jsx12, jsxs as jsxs7 } from "react/jsx-runtime";
-var EDGE2 = 24;
-var STEP = 8;
+import { Fragment as Fragment3, jsx as jsx11, jsxs as jsxs6 } from "react/jsx-runtime";
 function useViewTabs(core) {
   const subscribe = useCallback2(
     (changed) => core.store.subscribe(() => {
@@ -3419,155 +3149,186 @@ function Views({ openFolders }) {
   const state = dockState(board);
   if (state === void 0) return null;
   const tabs = board.options["blockr.dock"]?.view_tabs === true;
-  return /* @__PURE__ */ jsxs7("div", { className: "blockr-dock-bar-views", "data-tabs": tabs ? "" : void 0, children: [
-    tabs ? /* @__PURE__ */ jsx12(TabLine, { state, openFolders }) : null,
-    /* @__PURE__ */ jsx12(ViewsMenu, { state, openFolders, tabs }),
-    tabs ? null : /* @__PURE__ */ jsx12("span", { className: "blockr-dock-bar-rule", "aria-hidden": "true" })
+  return /* @__PURE__ */ jsxs6("div", { className: "blockr-dock-bar-views", "data-tabs": tabs ? "" : void 0, children: [
+    tabs ? /* @__PURE__ */ jsx11(TabLine, { state, openFolders }) : null,
+    /* @__PURE__ */ jsx11(ViewsMenu, { state, openFolders, tabs }),
+    tabs ? null : /* @__PURE__ */ jsx11("span", { className: "blockr-dock-bar-rule", "aria-hidden": "true" })
   ] });
 }
 function ViewsMenu({ state, openFolders, tabs }) {
   const { core } = useDock();
-  const open = useOpenFolders(openFolders);
-  const [opened, setOpened] = useState8(null);
-  const [button, setButton] = useState8(null);
-  const props = useMenuButton(
-    opened !== null,
-    (anchor, keyboard) => {
-      openFolders.open(activeHolders(state));
-      setOpened({ anchor, keyboard, managing: false });
-    },
-    () => {
-      setOpened(null);
-    }
-  );
-  const close = useCallback2(
-    (how) => {
-      setOpened(null);
-      if (how.restore) button?.focus({ preventScroll: true, focusVisible: !how.pointer });
-    },
-    [button]
-  );
+  const [open, setOpen] = useState7(false);
+  const [managing, setManaging] = useState7(false);
+  const [button, setButton] = useState7(null);
   const active = state.active === null ? void 0 : state.views[state.active];
   const name2 = active?.name ?? "Views";
-  const actions = (at2) => core.lock.board ? [] : [
-    {
-      key: "manage",
-      label: "Manage views",
-      lead: /* @__PURE__ */ jsx12(Icon3, { icon: SlidersHorizontal2 }),
-      divided: true,
-      onSelect: () => {
-        setOpened({ ...at2, managing: true });
-      }
-    },
-    {
-      key: "tabs",
-      label: "Show views as tabs",
-      checked: tabs,
-      onSelect: () => {
-        runEdit(core, core.id("blockr.core", "set_option"), { id: core.id("blockr.dock", "view_tabs"), value: !tabs });
-      }
-    }
-  ];
-  return /* @__PURE__ */ jsxs7(Fragment4, { children: [
-    /* @__PURE__ */ jsxs7(
-      "button",
+  const close = () => {
+    setOpen(false);
+  };
+  return /* @__PURE__ */ jsxs6(Fragment3, { children: [
+    /* @__PURE__ */ jsxs6(
+      DialogTrigger,
       {
-        ref: setButton,
-        type: "button",
-        className: tabs ? "blockr-dock-bar-button blockr-dock-views-chevron" : "blockr-dock-bar-button blockr-dock-views-button",
-        "aria-label": tabs ? "Views" : `Views: ${name2}`,
-        ...props,
+        isOpen: open,
+        onOpenChange: (next) => {
+          if (next) openFolders.open(activeHolders(state));
+          setManaging(false);
+          setOpen(next);
+        },
         children: [
-          tabs ? null : /* @__PURE__ */ jsx12("span", { className: "blockr-dock-bar-label", children: name2 }),
-          /* @__PURE__ */ jsx12("span", { className: "blockr-dock-chevron", children: /* @__PURE__ */ jsx12(Icon3, { icon: ChevronDown2, size: 12 }) })
+          /* @__PURE__ */ jsxs6(
+            Button2,
+            {
+              ref: setButton,
+              variant: "quiet",
+              className: tabs ? "blockr-dock-bar-button blockr-dock-views-chevron" : "blockr-dock-bar-button blockr-dock-views-button",
+              "aria-label": tabs ? "Views" : `Views: ${name2}`,
+              children: [
+                tabs ? null : /* @__PURE__ */ jsx11("span", { className: "blockr-dock-bar-label", children: name2 }),
+                /* @__PURE__ */ jsx11("span", { className: "blockr-dock-chevron", children: /* @__PURE__ */ jsx11(Icon2, { icon: ChevronDown, size: 12 }) })
+              ]
+            }
+          ),
+          /* @__PURE__ */ jsx11(Popover2, { placement: "bottom end", maxHeight: MAX_HEIGHT, className: "blockr-dock-views-popover", children: managing ? /* @__PURE__ */ jsx11(
+            Manage,
+            {
+              state,
+              openFolders,
+              onDone: () => {
+                setManaging(false);
+              }
+            }
+          ) : /* @__PURE__ */ jsx11(Listing, { state, openFolders, root: null, label: "Views", onPick: close, children: core.lock.board ? null : /* @__PURE__ */ jsxs6(Fragment3, { children: [
+            /* @__PURE__ */ jsx11(Separator, { className: "blockr-dock-views-divider" }),
+            /* @__PURE__ */ jsxs6(
+              Button2,
+              {
+                variant: "quiet",
+                className: "blockr-dock-views-action",
+                onPress: () => {
+                  setManaging(true);
+                },
+                children: [
+                  /* @__PURE__ */ jsx11(Icon2, { icon: SlidersHorizontal2 }),
+                  /* @__PURE__ */ jsx11("span", { className: "blockr-dock-views-label", children: "Manage views" })
+                ]
+              }
+            ),
+            /* @__PURE__ */ jsxs6(
+              Button2,
+              {
+                variant: "quiet",
+                className: "blockr-dock-views-action",
+                "aria-pressed": tabs,
+                onPress: () => {
+                  close();
+                  runEdit(core, core.id("blockr.core", "set_option"), { id: core.id("blockr.dock", "view_tabs"), value: !tabs });
+                },
+                children: [
+                  /* @__PURE__ */ jsx11("span", { className: "blockr-dock-views-label", children: "Show views as tabs" }),
+                  tabs ? /* @__PURE__ */ jsx11("span", { className: "blockr-dock-check", children: /* @__PURE__ */ jsx11(Icon2, { icon: Check }) }) : null
+                ]
+              }
+            )
+          ] }) }) })
         ]
       }
     ),
-    /* @__PURE__ */ jsx12(
+    /* @__PURE__ */ jsx11(
       ElementTooltip,
       {
         element: button,
         tip: (el) => {
-          if (opened !== null) return null;
+          if (open) return null;
           if (tabs) return "Views";
           return cutText(el) ? name2 : null;
         },
         focus: true
       }
-    ),
-    opened === null ? null : opened.managing ? /* @__PURE__ */ jsx12(
-      Manage,
-      {
-        anchor: opened.anchor,
-        keyboard: opened.keyboard,
-        state,
-        openFolders,
-        onClose: close,
-        onDone: () => {
-          setOpened({ ...opened, managing: false });
-        }
-      }
-    ) : /* @__PURE__ */ jsx12(
-      Menu2,
-      {
-        anchor: opened.anchor,
-        label: "Views",
-        align: "end",
-        groups: [
-          { key: "views", rows: viewRows(core, state, null, open, openFolders) },
-          { key: "actions", rows: actions(opened) }
-        ],
-        keyboard: opened.keyboard,
-        onClose: close
-      }
     )
   ] });
 }
-function viewRows(core, state, root, open, openFolders) {
-  return rowsOf(state, root, open).map(({ entry, depth, open: unfolded }) => {
-    const common2 = { key: keyOf(entry), label: nameOf(state, entry), depth };
-    if ("view" in entry) {
-      return {
-        ...common2,
-        current: entry.view === state.active,
-        onSelect: () => {
-          activate(core, state, entry.view);
-        }
-      };
-    }
-    return {
-      ...common2,
-      fold: {
-        open: unfolded,
-        onToggle: (on) => {
-          openFolders.set(entry.folder, on);
-        }
-      }
-    };
-  });
-}
-function Manage({ anchor, keyboard, state, openFolders, onClose, onDone }) {
+var MAX_HEIGHT = 320;
+function Listing({ state, openFolders, root, label, children: children2, onPick }) {
   const { core } = useDock();
-  const ref2 = useRef6(null);
   const open = useOpenFolders(openFolders);
-  const rows = rowsOf(state, null, open);
-  const slot = rows.some((row) => "folder" in row.entry);
-  const [renaming, setRenaming] = useState8(void 0);
-  const [confirming, setConfirming] = useState8(void 0);
-  const [drag, setDrag] = useState8(void 0);
-  const dragging = useRef6(void 0);
-  const rowList = useRef6(null);
-  useMenuSurface(ref2, anchor, { align: "end", keyboard, onClose });
-  useLayoutEffect5(() => {
-    ref2.current?.focus({ preventScroll: true });
-  }, []);
-  const keepFocus2 = () => {
-    ref2.current?.focus({ preventScroll: true, focusVisible: false });
+  const tree = useRef5(null);
+  useFocusOnDraw(tree, startKey(state, root));
+  const views = (items) => items.map(({ entry, items: held }) => {
+    const key = keyOf(entry);
+    const name2 = nameOf(state, entry);
+    const content = /* @__PURE__ */ jsx11(TreeItemContent, { children: /* @__PURE__ */ jsx11("span", { className: "blockr-dock-views-label", children: name2 }) });
+    if ("view" in entry) {
+      return /* @__PURE__ */ jsx11(
+        TreeItem,
+        {
+          id: key,
+          textValue: name2,
+          "data-current": entry.view === state.active ? "" : void 0,
+          onAction: () => {
+            onPick();
+            activate(core, state, entry.view);
+          },
+          children: content
+        },
+        key
+      );
+    }
+    return /* @__PURE__ */ jsxs6(TreeItem, { id: key, textValue: name2, hasChildItems: true, children: [
+      content,
+      views(held ?? [])
+    ] }, key);
+  });
+  return /* @__PURE__ */ jsxs6(Dialog, { "aria-label": label, className: "blockr-dock-views-dialog", children: [
+    /* @__PURE__ */ jsx11(TreeContext, { value: { ref: tree }, children: /* @__PURE__ */ jsx11(
+      Tree,
+      {
+        "aria-label": label,
+        className: "blockr-dock-views-tree",
+        expandedKeys: expandedKeys(open),
+        onExpandedChange: (keys) => {
+          setOpenFolders(state, openFolders, open, keys);
+        },
+        renderEmptyState: () => /* @__PURE__ */ jsx11("p", { className: "blockr-dock-views-note", children: "This folder is empty." }),
+        children: views(itemsOf(state, root))
+      }
+    ) }),
+    children2
+  ] });
+}
+function Manage({ state, openFolders, onDone }) {
+  const { core } = useDock();
+  const open = useOpenFolders(openFolders);
+  const tree = useRef5(null);
+  useFocusOnDraw(tree, startKey(state, null));
+  const [renaming, setRenaming] = useState7(void 0);
+  const [confirming, setConfirming] = useState7(void 0);
+  const dragging = useRef5(void 0);
+  const dropAt = (target, moving) => {
+    const now = dockState(core.store.board());
+    if (now === void 0 || moving === void 0 || target.type !== "item") return void 0;
+    const entry = entryOf(target.key);
+    return entry === void 0 ? void 0 : dropOn(now, moving, { entry, position: target.dropPosition });
   };
-  const follow = (next) => {
-    dragging.current = next;
-    setDrag(next);
-  };
+  const { dragAndDropHooks } = useDragAndDrop({
+    getItems: (keys) => [...keys].map((key) => ({ "text/plain": String(key) })),
+    getAllowedDropOperations: () => ["move"],
+    onDragStart: (event) => {
+      const [key] = [...event.keys];
+      dragging.current = key === void 0 ? void 0 : entryOf(key);
+      setConfirming(void 0);
+    },
+    onDragEnd: () => {
+      dragging.current = void 0;
+    },
+    getDropOperation: (target) => dropAt(target, dragging.current) === void 0 ? "cancel" : "move",
+    onMove: (event) => {
+      const [key] = [...event.keys];
+      const moving = key === void 0 ? void 0 : entryOf(key);
+      const drop = dropAt(event.target, moving);
+      if (moving !== void 0 && drop !== void 0) move(core, openFolders, moving, drop);
+    }
+  });
   const addView = () => {
     void applied2(core, core.id("blockr.dock", "add_view"), {}).then((done) => {
       const added = done ? dockState(core.store.board())?.active : null;
@@ -3577,236 +3338,134 @@ function Manage({ anchor, keyboard, state, openFolders, onClose, onDone }) {
   const addFolder = () => {
     const before2 = new Set(Object.keys(state.folders));
     void applied2(core, core.id("blockr.dock", "add_folder"), {}).then((done) => {
-      const after2 = done ? Object.keys(dockState(core.store.board())?.folders ?? {}) : [];
-      const added = after2.find((id) => !before2.has(id));
+      const after = done ? Object.keys(dockState(core.store.board())?.folders ?? {}) : [];
+      const added = after.find((id) => !before2.has(id));
       if (added !== void 0) setRenaming(keyOf({ folder: added }));
     });
   };
-  const grip = (entry) => ({
-    onPointerDown(event) {
-      if (event.button !== 0) return;
-      event.preventDefault();
-      event.currentTarget.setPointerCapture(event.pointerId);
-      setConfirming(void 0);
-      follow({ entry, drop: void 0 });
-    },
-    onPointerMove(event) {
-      const el = rowList.current;
-      if (dragging.current === void 0 || el === null) return;
-      scrollNearEdge(ref2.current, event.clientY);
-      follow({ entry, drop: dropAt(state, rows, spansOf(el), event.clientY, entry) });
-    },
-    onPointerUp() {
-      const drop = dragging.current?.drop;
-      follow(void 0);
-      if (drop !== void 0) move(core, openFolders, entry, drop);
-    },
-    onPointerCancel() {
-      follow(void 0);
-    }
+  const managed = (items) => items.map(({ entry, items: held }) => {
+    const key = keyOf(entry);
+    const name2 = nameOf(state, entry);
+    return /* @__PURE__ */ jsxs6(TreeItem, { id: key, textValue: name2, hasChildItems: held !== void 0, children: [
+      /* @__PURE__ */ jsx11(TreeItemContent, { children: confirming === key ? /* @__PURE__ */ jsx11(
+        Confirm,
+        {
+          name: name2,
+          onRemove: () => {
+            setConfirming(void 0);
+            tree.current?.closest('[role="dialog"]')?.focus();
+            remove(core, entry);
+          },
+          onCancel: () => {
+            setConfirming(void 0);
+          }
+        }
+      ) : /* @__PURE__ */ jsx11(
+        Managed,
+        {
+          tree,
+          itemKey: key,
+          entry,
+          name: name2,
+          renaming: renaming === key,
+          removable: removable(core, entry),
+          onRename: () => {
+            setConfirming(void 0);
+            setRenaming(key);
+          },
+          onRenamed: (next) => {
+            rename(core, entry, next);
+          },
+          onRenameDone: () => {
+            setRenaming(void 0);
+          },
+          onConfirm: () => {
+            setRenaming(void 0);
+            setConfirming(key);
+          }
+        }
+      ) }),
+      held === void 0 ? null : managed(held)
+    ] }, key);
   });
-  return /* @__PURE__ */ jsxs7(
-    "div",
-    {
-      ref: ref2,
-      popover: "auto",
-      role: "dialog",
-      "aria-label": "Manage views",
-      tabIndex: -1,
-      className: "blockr-dock-menu blockr-dock-views-manage",
-      "data-align": "end",
-      "data-depth": 0,
-      onToggle: (event) => {
-        if (event.newState === "closed") onClose({ restore: false, pointer: false });
-      },
-      onKeyDown: (event) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        event.stopPropagation();
-        onClose({ restore: true, pointer: false });
-      },
-      children: [
-        /* @__PURE__ */ jsx12("div", { ref: rowList, className: "blockr-dock-views-rows", children: rows.map((row, i) => {
-          const { entry } = row;
-          const key = keyOf(entry);
-          const name2 = nameOf(state, entry);
-          if (confirming === key) {
-            return /* @__PURE__ */ jsx12(
-              ConfirmRow,
-              {
-                name: name2,
-                depth: row.depth,
-                onRemove: () => {
-                  keepFocus2();
-                  setConfirming(void 0);
-                  remove(core, entry);
-                },
-                onCancel: () => {
-                  setConfirming(void 0);
-                }
-              },
-              key
-            );
-          }
-          return /* @__PURE__ */ jsx12(
-            ManagedRow,
-            {
-              row,
-              name: name2,
-              slot,
-              renaming: renaming === key,
-              removable: removable(core, entry),
-              dragging: drag !== void 0 && sameEntry(drag.entry, entry),
-              mark: drag?.drop?.mark.row === i ? drag.drop.mark : void 0,
-              grip: grip(entry),
-              onFold: () => {
-                if ("folder" in entry) openFolders.set(entry.folder, !row.open);
-              },
-              onRename: () => {
-                setConfirming(void 0);
-                setRenaming(key);
-              },
-              onRenamed: (next) => {
-                rename(core, entry, next);
-              },
-              onRenameDone: () => {
-                setRenaming(void 0);
-              },
-              onConfirm: () => {
-                setRenaming(void 0);
-                setConfirming(key);
-              }
-            },
-            key
-          );
-        }) }),
-        /* @__PURE__ */ jsx12("hr", { className: "blockr-dock-menu-divider" }),
-        /* @__PURE__ */ jsxs7("div", { className: "blockr-dock-views-foot", children: [
-          /* @__PURE__ */ jsxs7("button", { type: "button", className: "blockr-dock-views-add", onClick: addView, children: [
-            /* @__PURE__ */ jsx12(Icon3, { icon: Plus }),
-            "New view"
-          ] }),
-          /* @__PURE__ */ jsxs7("button", { type: "button", className: "blockr-dock-views-add", onClick: addFolder, children: [
-            /* @__PURE__ */ jsx12(Icon3, { icon: Plus }),
-            "New folder"
-          ] }),
-          /* @__PURE__ */ jsx12(
-            "button",
-            {
-              type: "button",
-              className: "blockr-dock-views-done",
-              onClick: () => {
-                keepFocus2();
-                onDone();
-              },
-              children: "Done"
-            }
-          )
-        ] })
-      ]
-    }
-  );
+  return /* @__PURE__ */ jsxs6(Dialog, { "aria-label": "Manage views", className: "blockr-dock-views-dialog blockr-dock-views-manage", children: [
+    /* @__PURE__ */ jsx11(TreeContext, { value: { ref: tree }, children: /* @__PURE__ */ jsx11(
+      Tree,
+      {
+        "aria-label": "Views",
+        className: "blockr-dock-views-tree",
+        keyboardNavigationBehavior: renaming === void 0 ? "arrow" : "tab",
+        dragAndDropHooks,
+        expandedKeys: expandedKeys(open),
+        onExpandedChange: (keys) => {
+          setOpenFolders(state, openFolders, open, keys);
+        },
+        children: managed(itemsOf(state, null))
+      }
+    ) }),
+    /* @__PURE__ */ jsx11(Separator, { className: "blockr-dock-views-divider" }),
+    /* @__PURE__ */ jsxs6("div", { className: "blockr-dock-views-foot", children: [
+      /* @__PURE__ */ jsxs6(Button2, { variant: "quiet", className: "blockr-dock-views-add", onPress: addView, children: [
+        /* @__PURE__ */ jsx11(Icon2, { icon: Plus }),
+        "New view"
+      ] }),
+      /* @__PURE__ */ jsxs6(Button2, { variant: "quiet", className: "blockr-dock-views-add", onPress: addFolder, children: [
+        /* @__PURE__ */ jsx11(Icon2, { icon: Plus }),
+        "New folder"
+      ] }),
+      /* @__PURE__ */ jsx11(Button2, { variant: "secondary", className: "blockr-dock-views-done", onPress: onDone, children: "Done" })
+    ] })
+  ] });
 }
-function ManagedRow({
-  row,
-  name: name2,
-  slot,
-  renaming,
-  removable: removable2,
-  dragging,
-  mark,
-  grip,
-  onFold,
-  onRename,
-  onRenamed,
-  onRenameDone,
-  onConfirm
-}) {
-  const el = useRef6(null);
-  const nameButton = useRef6(null);
-  const refocus = useRef6(false);
-  const { entry } = row;
+function Managed({ tree, itemKey, entry, name: name2, renaming, removable: removable2, onRename, onRenamed, onRenameDone, onConfirm }) {
+  const [nameButton, setNameButton] = useState7(null);
+  const refocus = useRef5(false);
   const isView2 = "view" in entry;
-  useLayoutEffect5(() => {
-    if (renaming || !refocus.current) return;
+  useLayoutEffect3(() => {
+    if (renaming || !refocus.current || nameButton === null) return;
     refocus.current = false;
-    nameButton.current?.focus();
-  }, [renaming]);
-  const style = { ...depthStyle(row.depth), ...mark === void 0 ? {} : { "--drop-depth": mark.depth } };
-  return /* @__PURE__ */ jsxs7(
-    "div",
-    {
-      ref: el,
-      className: "blockr-dock-views-managed",
-      "data-row": "",
-      "data-drop": mark?.at,
-      "data-dragging": dragging ? "" : void 0,
-      style,
-      children: [
-        /* @__PURE__ */ jsx12("span", { className: "blockr-dock-views-grip", "aria-hidden": "true", ...grip, children: /* @__PURE__ */ jsx12(Icon3, { icon: GripVertical, size: 12 }) }),
-        isView2 ? slot ? /* @__PURE__ */ jsx12("span", { className: "blockr-dock-views-slot" }) : null : /* @__PURE__ */ jsx12(
-          "button",
-          {
-            type: "button",
-            className: "blockr-dock-views-fold",
-            "aria-expanded": row.open,
-            "aria-label": `${row.open ? "Close" : "Open"} the folder ${name2}`,
-            onClick: onFold,
-            children: /* @__PURE__ */ jsx12("span", { className: "blockr-dock-chevron", children: /* @__PURE__ */ jsx12(Icon3, { icon: ChevronDown2, size: 12 }) })
-          }
-        ),
-        renaming ? /* @__PURE__ */ jsx12(
-          NameField2,
-          {
-            name: name2,
-            label: isView2 ? "View name" : "Folder name",
-            className: "blockr-dock-views-field",
-            onSubmit: onRenamed,
-            onDone: () => {
-              const doc = el.current?.ownerDocument;
-              refocus.current = doc !== void 0 && el.current?.contains(doc.activeElement) === true;
-              onRenameDone();
-            }
-          }
-        ) : /* @__PURE__ */ jsx12(
-          "button",
-          {
-            ref: nameButton,
-            type: "button",
-            className: "blockr-dock-views-name",
-            onClick: onRename,
-            ...cutTip((cut) => cut ? `${name2}
-Click to rename` : "Click to rename"),
-            children: name2
-          }
-        ),
-        removable2 ? /* @__PURE__ */ jsx12(
-          "button",
-          {
-            type: "button",
-            className: "blockr-dock-views-remove",
-            "aria-label": `Remove ${name2}`,
-            title: isView2 ? "Remove view" : "Remove folder",
-            onClick: onConfirm,
-            children: /* @__PURE__ */ jsx12(Icon3, { icon: X, size: 10 })
-          }
-        ) : null
-      ]
-    }
-  );
+    nameButton.focus();
+  }, [renaming, nameButton]);
+  return /* @__PURE__ */ jsxs6(Fragment3, { children: [
+    renaming ? /* @__PURE__ */ jsx11(
+      NameField2,
+      {
+        name: name2,
+        label: isView2 ? "View name" : "Folder name",
+        className: "blockr-dock-views-field",
+        onSubmit: onRenamed,
+        onDone: () => {
+          const item = itemElement(tree, itemKey);
+          refocus.current = item?.contains(item.ownerDocument.activeElement) === true;
+          onRenameDone();
+        }
+      }
+    ) : /* @__PURE__ */ jsxs6(Fragment3, { children: [
+      /* @__PURE__ */ jsx11(Button2, { ref: setNameButton, variant: "quiet", className: "blockr-dock-views-name", onPress: onRename, children: /* @__PURE__ */ jsx11("span", { className: "blockr-dock-views-label", children: name2 }) }),
+      /* @__PURE__ */ jsx11(
+        ElementTooltip,
+        {
+          element: nameButton,
+          tip: (el) => cutText(el) ? [{ text: name2 }, { text: "Click to rename", muted: true }] : "Click to rename",
+          focus: true
+        }
+      )
+    ] }),
+    removable2 ? /* @__PURE__ */ jsxs6(TooltipTrigger3, { children: [
+      /* @__PURE__ */ jsx11(Button2, { variant: "quiet", className: "blockr-dock-views-remove", "aria-label": `Remove ${name2}`, onPress: onConfirm, children: /* @__PURE__ */ jsx11(Icon2, { icon: X, size: 12 }) }),
+      /* @__PURE__ */ jsx11(Tooltip3, { children: isView2 ? "Remove view" : "Remove folder" })
+    ] }) : null
+  ] });
 }
-function ConfirmRow({ name: name2, depth, onRemove, onCancel }) {
-  const removeButton = useRef6(null);
-  useLayoutEffect5(() => {
-    removeButton.current?.focus();
-  }, []);
-  return /* @__PURE__ */ jsxs7(
+function Confirm({ name: name2, onRemove, onCancel }) {
+  const [removeButton, setRemoveButton] = useState7(null);
+  useLayoutEffect3(() => {
+    removeButton?.focus();
+  }, [removeButton]);
+  return /* @__PURE__ */ jsxs6(
     "div",
     {
-      className: "blockr-dock-views-managed",
-      "data-row": "",
-      "data-confirming": "",
-      style: depthStyle(depth),
+      className: "blockr-dock-views-confirming",
       onBlur: (event) => {
         const next = event.relatedTarget;
         if (!(next instanceof Node) || !event.currentTarget.contains(next)) onCancel();
@@ -3818,22 +3477,22 @@ function ConfirmRow({ name: name2, depth, onRemove, onCancel }) {
         onCancel();
       },
       children: [
-        /* @__PURE__ */ jsx12("span", { className: "blockr-dock-views-confirm-text", children: `Remove \u201C${name2}\u201D?` }),
-        /* @__PURE__ */ jsx12("button", { ref: removeButton, type: "button", className: "blockr-dock-views-confirm", onClick: onRemove, children: "Remove" })
+        /* @__PURE__ */ jsx11("span", { className: "blockr-dock-views-label", children: `Remove \u201C${name2}\u201D?` }),
+        /* @__PURE__ */ jsx11(Button2, { ref: setRemoveButton, variant: "destructive", className: "blockr-dock-views-confirm", onPress: onRemove, children: "Remove" })
       ]
     }
   );
 }
 function TabLine({ state, openFolders }) {
   const { core } = useDock();
-  const line = useRef6(null);
+  const line = useRef5(null);
   const { active } = state;
   const outer = activeHolders(state).at(-1);
-  useLayoutEffect5(() => {
+  useLayoutEffect3(() => {
     reveal(line.current);
   }, [active, outer]);
-  return /* @__PURE__ */ jsx12(ToolbarContext, { value: { ref: line }, children: /* @__PURE__ */ jsx12(Toolbar, { className: "blockr-dock-tabs", "aria-label": "Views", children: inFolder(state, null).map(
-    (entry) => "view" in entry ? /* @__PURE__ */ jsx12(
+  return /* @__PURE__ */ jsx11(ToolbarContext, { value: { ref: line }, children: /* @__PURE__ */ jsx11(Toolbar, { className: "blockr-dock-tabs", "aria-label": "Views", children: inFolder(state, null).map(
+    (entry) => "view" in entry ? /* @__PURE__ */ jsx11(
       "button",
       {
         type: "button",
@@ -3845,52 +3504,80 @@ function TabLine({ state, openFolders }) {
         children: nameOf(state, entry)
       },
       keyOf(entry)
-    ) : /* @__PURE__ */ jsx12(FolderTab, { state, folder: entry.folder, current: entry.folder === outer, openFolders }, keyOf(entry))
+    ) : /* @__PURE__ */ jsx11(FolderTab, { state, folder: entry.folder, current: entry.folder === outer, openFolders }, keyOf(entry))
   ) }) });
 }
 function FolderTab({ state, folder: folder2, current, openFolders }) {
-  const { core } = useDock();
-  const open = useOpenFolders(openFolders);
-  const [opened, setOpened] = useState8(null);
-  const button = useRef6(null);
-  const props = useMenuButton(
-    opened !== null,
-    (anchor, keyboard) => {
-      openFolders.open(activeHolders(state));
-      setOpened({ anchor, keyboard });
-    },
-    () => {
-      setOpened(null);
+  const [open, setOpen] = useState7(false);
+  const name2 = nameOf(state, { folder: folder2 });
+  return /* @__PURE__ */ jsxs6(
+    DialogTrigger,
+    {
+      isOpen: open,
+      onOpenChange: (next) => {
+        if (next) openFolders.open(activeHolders(state));
+        setOpen(next);
+      },
+      children: [
+        /* @__PURE__ */ jsxs6(Button2, { variant: "quiet", className: "blockr-dock-tab", "aria-current": current ? "true" : void 0, children: [
+          name2,
+          /* @__PURE__ */ jsx11("span", { className: "blockr-dock-chevron", children: /* @__PURE__ */ jsx11(Icon2, { icon: ChevronDown, size: 12 }) })
+        ] }),
+        /* @__PURE__ */ jsx11(Popover2, { placement: "bottom start", maxHeight: MAX_HEIGHT, className: "blockr-dock-views-popover", children: /* @__PURE__ */ jsx11(
+          Listing,
+          {
+            state,
+            openFolders,
+            root: folder2,
+            label: name2,
+            onPick: () => {
+              setOpen(false);
+            }
+          }
+        ) })
+      ]
     }
   );
-  const close = useCallback2((how) => {
-    setOpened(null);
-    if (how.restore) button.current?.focus({ preventScroll: true, focusVisible: !how.pointer });
-  }, []);
-  const name2 = nameOf(state, { folder: folder2 });
-  return /* @__PURE__ */ jsxs7(Fragment4, { children: [
-    /* @__PURE__ */ jsxs7("button", { ref: button, type: "button", className: "blockr-dock-tab", "aria-current": current ? "true" : void 0, ...props, children: [
-      name2,
-      /* @__PURE__ */ jsx12("span", { className: "blockr-dock-chevron", children: /* @__PURE__ */ jsx12(Icon3, { icon: ChevronDown2, size: 12 }) })
-    ] }),
-    opened === null ? null : createPortal(
-      /* @__PURE__ */ jsx12(
-        Menu2,
-        {
-          anchor: opened.anchor,
-          label: name2,
-          groups: [{ key: "views", rows: viewRows(core, state, folder2, open, openFolders) }],
-          note: "This folder is empty.",
-          keyboard: opened.keyboard,
-          onClose: close
-        }
-      ),
-      opened.anchor.ownerDocument.body
-    )
-  ] });
 }
 function useOpenFolders(openFolders) {
   return useSyncExternalStore(openFolders.subscribe, openFolders.get);
+}
+function expandedKeys(open) {
+  return new Set([...open].map((folder2) => keyOf({ folder: folder2 })));
+}
+function setOpenFolders(state, openFolders, open, keys) {
+  for (const folder2 of Object.keys(state.folders)) {
+    const on = keys.has(keyOf({ folder: folder2 }));
+    if (on !== open.has(folder2)) openFolders.set(folder2, on);
+  }
+}
+function itemElement(tree, key) {
+  return tree.current?.querySelector(`[data-key="${CSS.escape(key)}"]`) ?? null;
+}
+function useFocusOnDraw(tree, given) {
+  const [key] = useState7(given);
+  useEffect4(() => {
+    const root = tree.current;
+    if (key === null || root === null) return void 0;
+    const focus = () => {
+      const item = itemElement(tree, key);
+      item?.focus();
+      return item !== null;
+    };
+    if (focus()) return void 0;
+    const observer = new MutationObserver(() => {
+      if (focus()) observer.disconnect();
+    });
+    observer.observe(root, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+    };
+  }, [tree, key]);
+}
+function startKey(state, root) {
+  if (state.active !== null && (root === null || activeHolders(state).includes(root))) return keyOf({ view: state.active });
+  const [first] = itemsOf(state, root);
+  return first === void 0 ? null : keyOf(first.entry);
 }
 function activeHolders(state) {
   return state.active === null ? [] : foldersHolding(state, { view: state.active });
@@ -3903,18 +3590,6 @@ function reveal(line) {
   const at2 = tab.getBoundingClientRect();
   if (at2.left < bounds.left) line.scrollLeft -= bounds.left - at2.left;
   else if (at2.right > bounds.right) line.scrollLeft += at2.right - bounds.right;
-}
-function scrollNearEdge(panel2, y) {
-  if (panel2 === null) return;
-  const { top, bottom } = panel2.getBoundingClientRect();
-  if (y < top + EDGE2) panel2.scrollTop -= STEP;
-  else if (y > bottom - EDGE2) panel2.scrollTop += STEP;
-}
-function spansOf(rowList) {
-  return [...rowList.querySelectorAll(":scope > [data-row]")].map((row) => {
-    const { top, bottom } = row.getBoundingClientRect();
-    return { top, bottom };
-  });
 }
 async function applied2(core, id, args) {
   return await core.commands.run(id, args).then(
@@ -3947,31 +3622,25 @@ function move(core, openFolders, entry, drop) {
 function nameOf(state, entry) {
   return ("view" in entry ? state.views[entry.view]?.name : state.folders[entry.folder]?.name) ?? "";
 }
-function keyOf(entry) {
-  return "view" in entry ? `view:${entry.view}` : `folder:${entry.folder}`;
-}
-function depthStyle(depth) {
-  return { "--depth": depth };
-}
 
 // srcts/modules/dock/dock.tsx
-import { Fragment as Fragment5, jsx as jsx13, jsxs as jsxs8 } from "react/jsx-runtime";
+import { Fragment as Fragment4, jsx as jsx12, jsxs as jsxs7 } from "react/jsx-runtime";
 function PanelFrame({ params }) {
   const { panel: panel2 } = params;
-  return "block" in panel2 ? /* @__PURE__ */ jsx13("div", { className: "blockr-dock-panel", "data-block": panel2.block, children: /* @__PURE__ */ jsx13(BlockCard, { id: panel2.block }) }) : /* @__PURE__ */ jsx13(PluginFrame, { panel: panel2 });
+  return "block" in panel2 ? /* @__PURE__ */ jsx12("div", { className: "blockr-dock-panel", "data-block": panel2.block, children: /* @__PURE__ */ jsx12(BlockCard, { id: panel2.block }) }) : /* @__PURE__ */ jsx12(PluginFrame, { panel: panel2 });
 }
 function PluginFrame({ panel: panel2 }) {
   const { core } = useDock();
   const plugin = panelClass(core, panel2);
   const mount = useCallback3((el) => core.mountPlugin(el, plugin), [core, plugin]);
-  return /* @__PURE__ */ jsx13(Mounted, { mount, className: "blockr-dock-panel", data: { "data-plugin": idText3(plugin) } });
+  return /* @__PURE__ */ jsx12(Mounted, { mount, className: "blockr-dock-panel", data: { "data-plugin": idText3(plugin) } });
 }
 var components = { [PANEL_COMPONENT]: PanelFrame };
 function Tab(props) {
   const { core } = useDock();
   const { panel: panel2 } = props.params;
-  if ("plugin" in panel2) return /* @__PURE__ */ jsx13(PluginTab, { ...props, plugin: panelClass(core, panel2) });
-  return /* @__PURE__ */ jsx13(
+  if ("plugin" in panel2) return /* @__PURE__ */ jsx12(PluginTab, { ...props, plugin: panelClass(core, panel2) });
+  return /* @__PURE__ */ jsx12(
     DockviewDefaultTab,
     {
       ...props,
@@ -3985,11 +3654,11 @@ function Tab(props) {
 function PluginTab({ plugin, ...props }) {
   const { core } = useDock();
   const notified = useNotified2(core, { plugin });
-  const told = useMemo5(() => tabNotifications(notified), [notified]);
+  const told = useMemo4(() => tabNotifications(notified), [notified]);
   const messages = told.map((notification) => notification.message);
   const lines = messages.flatMap((message) => message.split("\n")).map((text2) => ({ text: text2 }));
-  const frame = useRef7(null);
-  const [tab, setTab] = useState9(null);
+  const frame = useRef6(null);
+  const [tab, setTab] = useState8(null);
   const description = messages.join("\n");
   useEffect5(() => {
     setTab(frame.current?.closest('[role="tab"]') ?? null);
@@ -4002,9 +3671,9 @@ function PluginTab({ plugin, ...props }) {
       tab.removeAttribute("aria-description");
     };
   }, [tab, description]);
-  return /* @__PURE__ */ jsxs8("div", { ref: frame, className: "blockr-dock-tab-frame", "data-notified": told[0]?.severity, children: [
-    /* @__PURE__ */ jsx13(DockviewDefaultTab, { ...props, hideClose: core.lock.board }),
-    /* @__PURE__ */ jsx13(ElementTooltip, { element: tab, tip: () => lines.length === 0 ? null : lines, focus: true })
+  return /* @__PURE__ */ jsxs7("div", { ref: frame, className: "blockr-dock-tab-frame", "data-notified": told[0]?.severity, children: [
+    /* @__PURE__ */ jsx12(DockviewDefaultTab, { ...props, hideClose: core.lock.board }),
+    /* @__PURE__ */ jsx12(ElementTooltip, { element: tab, tip: () => lines.length === 0 ? null : lines, focus: true })
   ] });
 }
 function AddPanelButton({ api: api2, group }) {
@@ -4013,7 +3682,7 @@ function AddPanelButton({ api: api2, group }) {
     return shown === void 0 ? void 0 : panelFromId(shown.id);
   });
   if (api2.location.type === "edge") return null;
-  return /* @__PURE__ */ jsx13("div", { className: "blockr-dock-add-slot", children: /* @__PURE__ */ jsx13(Button2, { variant: "quiet", className: "blockr-dock-add", "aria-label": "Add panel", ...button, children: /* @__PURE__ */ jsx13(Icon4, { icon: Plus2, size: 16 }) }) });
+  return /* @__PURE__ */ jsx12("div", { className: "blockr-dock-add-slot", children: /* @__PURE__ */ jsx12(Button3, { variant: "quiet", className: "blockr-dock-add", "aria-label": "Add panel", ...button, children: /* @__PURE__ */ jsx12(Icon3, { icon: Plus2, size: 16 }) }) });
 }
 function showsNothing(core, board, drawn) {
   const view2 = activeView(board);
@@ -4026,24 +3695,24 @@ function EmptyView() {
   const { core, drawn } = useDock();
   const board = useBoard4(core);
   if (!showsNothing(core, board, drawn)) return null;
-  if (!core.lock.board) return /* @__PURE__ */ jsx13(EmptyPrompt, {});
-  return /* @__PURE__ */ jsxs8("div", { className: "blockr-dock-empty", children: [
-    /* @__PURE__ */ jsx13(Icon4, { icon: Lock2, size: 32 }),
-    /* @__PURE__ */ jsx13("p", { children: "This view is empty" })
+  if (!core.lock.board) return /* @__PURE__ */ jsx12(EmptyPrompt, {});
+  return /* @__PURE__ */ jsxs7("div", { className: "blockr-dock-empty", children: [
+    /* @__PURE__ */ jsx12(Icon3, { icon: Lock2, size: 32 }),
+    /* @__PURE__ */ jsx12("p", { children: "This view is empty" })
   ] });
 }
 function EmptyPrompt() {
   const button = usePickerButton(() => void 0);
-  return /* @__PURE__ */ jsxs8("div", { className: "blockr-dock-empty", children: [
-    /* @__PURE__ */ jsx13(Icon4, { icon: CirclePlus, size: 32 }),
-    /* @__PURE__ */ jsx13("p", { children: "Start by adding a panel" }),
-    /* @__PURE__ */ jsx13(Button2, { variant: "quiet", className: "blockr-dock-empty-add", ...button, children: "Add panel" })
+  return /* @__PURE__ */ jsxs7("div", { className: "blockr-dock-empty", children: [
+    /* @__PURE__ */ jsx12(Icon3, { icon: CirclePlus, size: 32 }),
+    /* @__PURE__ */ jsx12("p", { children: "Start by adding a panel" }),
+    /* @__PURE__ */ jsx12(Button3, { variant: "quiet", className: "blockr-dock-empty-add", ...button, children: "Add panel" })
   ] });
 }
 function Dock({ core, plugin, settings, narrow, drawn, viewsMenu }) {
-  const root = useRef7(null);
-  const stop = useRef7(void 0);
-  const shared = useMemo5(() => ({ core, drawn }), [core, drawn]);
+  const root = useRef6(null);
+  const stop = useRef6(void 0);
+  const shared = useMemo4(() => ({ core, drawn }), [core, drawn]);
   const locked = core.lock.board;
   const tabs = useViewTabs(core) && viewsMenu;
   const onReady = useCallback3(
@@ -4062,8 +3731,8 @@ function Dock({ core, plugin, settings, narrow, drawn, viewsMenu }) {
     },
     []
   );
-  const view2 = /* @__PURE__ */ jsxs8(Fragment5, { children: [
-    /* @__PURE__ */ jsx13(
+  const view2 = /* @__PURE__ */ jsxs7(Fragment4, { children: [
+    /* @__PURE__ */ jsx12(
       DockviewReact,
       {
         components,
@@ -4074,30 +3743,30 @@ function Dock({ core, plugin, settings, narrow, drawn, viewsMenu }) {
         ...locked ? {} : { leftHeaderActionsComponent: AddPanelButton }
       }
     ),
-    /* @__PURE__ */ jsx13(EmptyView, {})
+    /* @__PURE__ */ jsx12(EmptyView, {})
   ] });
-  return /* @__PURE__ */ jsx13(DockContext, { value: shared, children: /* @__PURE__ */ jsx13("div", { className: "blockr-dock", ref: root, "data-tabs": tabs ? "" : void 0, children: locked ? view2 : /* @__PURE__ */ jsx13(PanelPicker, { children: view2 }) }) });
+  return /* @__PURE__ */ jsx12(DockContext, { value: shared, children: /* @__PURE__ */ jsx12("div", { className: "blockr-dock", ref: root, "data-tabs": tabs ? "" : void 0, children: locked ? view2 : /* @__PURE__ */ jsx12(PanelPicker, { children: view2 }) }) });
 }
 
 // srcts/modules/dock/navbar.tsx
 import { idText as idText5 } from "@blockr/core/ids";
 import { useBoard as useBoard5 } from "@blockr/core/react";
 import {
-  Button as Button3,
+  Button as Button4,
   Focusable,
-  Icon as Icon5,
+  Icon as Icon4,
   Keyboard,
   Link as UiLink,
-  Menu as Menu3,
+  Menu as Menu2,
   MenuItem as UiMenuItem,
   MenuTrigger,
   SubmenuTrigger,
   Text,
-  Tooltip as Tooltip3,
-  TooltipTrigger as TooltipTrigger3
+  Tooltip as Tooltip4,
+  TooltipTrigger as TooltipTrigger4
 } from "@blockr/ui";
-import { useCallback as useCallback4, useEffect as useEffect6, useId as useId5, useReducer, useRef as useRef8, useState as useState10, useSyncExternalStore as useSyncExternalStore2 } from "react";
-import { ChevronDown as ChevronDown3, Lock as Lock3, TriangleExclamationPoint } from "./vendor-97c4a40f.js";
+import { useCallback as useCallback4, useEffect as useEffect6, useId as useId4, useReducer, useRef as useRef7, useState as useState9, useSyncExternalStore as useSyncExternalStore2 } from "react";
+import { ChevronDown as ChevronDown2, Lock as Lock3, TriangleExclamationPoint } from "./vendor-97c4a40f.js";
 
 // srcts/modules/dock/errors.ts
 function errorMessage(error) {
@@ -4338,13 +4007,13 @@ function editable2(target) {
 }
 
 // srcts/modules/dock/navbar.tsx
-import { Fragment as Fragment6, jsx as jsx14, jsxs as jsxs9 } from "react/jsx-runtime";
+import { Fragment as Fragment5, jsx as jsx13, jsxs as jsxs8 } from "react/jsx-runtime";
 function Navbar({ items, busy, sidebar, mac, openFolders }) {
   const { core } = useDock();
   const storage = useStorage(core);
   const apart = new Set(items.flatMap((item) => item.kind === "storage" ? [item.id] : []));
   const tabs = useViewTabs(core) && holdsPart(items, "views");
-  return /* @__PURE__ */ jsx14("header", { className: "blockr-dock-bar", "data-tabs": tabs ? "" : void 0, children: items.map((item) => /* @__PURE__ */ jsx14(
+  return /* @__PURE__ */ jsx13("header", { className: "blockr-dock-bar", "data-tabs": tabs ? "" : void 0, children: items.map((item) => /* @__PURE__ */ jsx13(
     Item,
     {
       item,
@@ -4361,38 +4030,38 @@ function Navbar({ items, busy, sidebar, mac, openFolders }) {
 function Item({ item, storage, apart, busy, sidebar, mac, openFolders }) {
   switch (item.kind) {
     case "part":
-      return /* @__PURE__ */ jsx14(Part, { id: item.id, storage, apart, busy, sidebar, mac, openFolders });
+      return /* @__PURE__ */ jsx13(Part, { id: item.id, storage, apart, busy, sidebar, mac, openFolders });
     case "storage": {
       const control = storage?.failed === void 0 ? storage?.controls.find((c) => c.id === item.id) : void 0;
-      return control === void 0 ? null : /* @__PURE__ */ jsx14(StorageControlView, { control, mac });
+      return control === void 0 ? null : /* @__PURE__ */ jsx13(StorageControlView, { control, mac });
     }
     case "link":
-      return /* @__PURE__ */ jsx14(Link, { item });
+      return /* @__PURE__ */ jsx13(Link, { item });
     case "menu":
-      return /* @__PURE__ */ jsx14(LinksMenu, { item });
+      return /* @__PURE__ */ jsx13(LinksMenu, { item });
     case "module":
-      return /* @__PURE__ */ jsx14(ModuleSlot, { item });
+      return /* @__PURE__ */ jsx13(ModuleSlot, { item });
   }
 }
 function Part({ id, storage, apart, busy, sidebar, mac, openFolders }) {
   const { core } = useDock();
   switch (id) {
     case "logo":
-      return /* @__PURE__ */ jsx14(Logo, { busy });
+      return /* @__PURE__ */ jsx13(Logo, { busy });
     case "name":
-      return /* @__PURE__ */ jsx14(BoardName, {});
+      return /* @__PURE__ */ jsx13(BoardName, {});
     case "storage":
-      return /* @__PURE__ */ jsx14(StorageControls, { storage, apart, mac });
+      return /* @__PURE__ */ jsx13(StorageControls, { storage, apart, mac });
     case "undo_redo":
-      return /* @__PURE__ */ jsx14(UndoRedo, { mac });
+      return /* @__PURE__ */ jsx13(UndoRedo, { mac });
     case "spacer":
-      return /* @__PURE__ */ jsx14("span", { className: "blockr-dock-bar-spacer", "aria-hidden": "true" });
+      return /* @__PURE__ */ jsx13("span", { className: "blockr-dock-bar-spacer", "aria-hidden": "true" });
     case "views":
-      return /* @__PURE__ */ jsx14(Views, { openFolders });
+      return /* @__PURE__ */ jsx13(Views, { openFolders });
     case "read_only":
-      return core.lock.board ? /* @__PURE__ */ jsx14(ReadOnlyPill, {}) : null;
+      return core.lock.board ? /* @__PURE__ */ jsx13(ReadOnlyPill, {}) : null;
     case "options":
-      return /* @__PURE__ */ jsx14(OptionsButton, { sidebar });
+      return /* @__PURE__ */ jsx13(OptionsButton, { sidebar });
   }
 }
 var CELLS = [
@@ -4406,20 +4075,20 @@ var CELLS = [
 ];
 function Logo({ busy }) {
   const turning = useSyncExternalStore2(busy.subscribe, busy.get);
-  const [logo, setLogo] = useState10(null);
-  return /* @__PURE__ */ jsxs9("span", { ref: setLogo, className: turning ? "blockr-dock-logo is-computing" : "blockr-dock-logo", children: [
-    /* @__PURE__ */ jsx14("svg", { className: "blockr-dock-logo-mark", width: "20", height: "20", viewBox: "0 0 224 224", "aria-hidden": "true", focusable: "false", children: CELLS.map(([x, y], i) => /* @__PURE__ */ jsx14("rect", { style: { "--i": i }, x: x * 80, y: y * 80, width: "64", height: "64", rx: "7" }, i)) }),
-    /* @__PURE__ */ jsx14("span", { className: "blockr-dock-visually-hidden", role: "status", children: turning ? "Computing" : "" }),
-    /* @__PURE__ */ jsx14(ElementTooltip, { element: logo, tip: () => busy.get() ? "Computing" : null })
+  const [logo, setLogo] = useState9(null);
+  return /* @__PURE__ */ jsxs8("span", { ref: setLogo, className: turning ? "blockr-dock-logo is-computing" : "blockr-dock-logo", children: [
+    /* @__PURE__ */ jsx13("svg", { className: "blockr-dock-logo-mark", width: "20", height: "20", viewBox: "0 0 224 224", "aria-hidden": "true", focusable: "false", children: CELLS.map(([x, y], i) => /* @__PURE__ */ jsx13("rect", { style: { "--i": i }, x: x * 80, y: y * 80, width: "64", height: "64", rx: "7" }, i)) }),
+    /* @__PURE__ */ jsx13("span", { className: "blockr-dock-visually-hidden", role: "status", children: turning ? "Computing" : "" }),
+    /* @__PURE__ */ jsx13(ElementTooltip, { element: logo, tip: () => busy.get() ? "Computing" : null })
   ] });
 }
 function BoardName() {
   const { core } = useDock();
   const board = useBoard5(core);
-  const [renaming, setRenaming] = useState10(false);
+  const [renaming, setRenaming] = useState9(false);
   const locked = core.lock.board;
   if (renaming) {
-    return /* @__PURE__ */ jsx14(
+    return /* @__PURE__ */ jsx13(
       NameField2,
       {
         name: board.name,
@@ -4434,7 +4103,7 @@ function BoardName() {
       }
     );
   }
-  return /* @__PURE__ */ jsx14(
+  return /* @__PURE__ */ jsx13(
     ShownName,
     {
       name: board.name,
@@ -4446,20 +4115,20 @@ function BoardName() {
   );
 }
 function ShownName({ name: name2, locked, onRename }) {
-  const [el, setEl] = useState10(null);
+  const [el, setEl] = useState9(null);
   const tip = (shown) => {
     const cut = cutText(shown);
     if (locked) return cut ? name2 : null;
     return cut ? [{ text: name2 }, { text: "Click to rename", muted: true }] : "Click to rename";
   };
   if (locked) {
-    return /* @__PURE__ */ jsxs9("span", { ref: setEl, className: "blockr-dock-bar-name blockr-dock-bar-shrinks", children: [
-      /* @__PURE__ */ jsx14("span", { className: "blockr-dock-bar-label", children: name2 }),
-      /* @__PURE__ */ jsx14(ElementTooltip, { element: el, tip })
+    return /* @__PURE__ */ jsxs8("span", { ref: setEl, className: "blockr-dock-bar-name blockr-dock-bar-shrinks", children: [
+      /* @__PURE__ */ jsx13("span", { className: "blockr-dock-bar-label", children: name2 }),
+      /* @__PURE__ */ jsx13(ElementTooltip, { element: el, tip })
     ] });
   }
-  return /* @__PURE__ */ jsxs9(Fragment6, { children: [
-    /* @__PURE__ */ jsx14(
+  return /* @__PURE__ */ jsxs8(Fragment5, { children: [
+    /* @__PURE__ */ jsx13(
       "button",
       {
         ref: setEl,
@@ -4467,10 +4136,10 @@ function ShownName({ name: name2, locked, onRename }) {
         className: "blockr-dock-bar-name blockr-dock-bar-shrinks",
         "aria-label": `Board name: ${name2}. Rename`,
         onClick: onRename,
-        children: /* @__PURE__ */ jsx14("span", { className: "blockr-dock-bar-label", children: name2 })
+        children: /* @__PURE__ */ jsx13("span", { className: "blockr-dock-bar-label", children: name2 })
       }
     ),
-    /* @__PURE__ */ jsx14(ElementTooltip, { element: el, tip, focus: true })
+    /* @__PURE__ */ jsx13(ElementTooltip, { element: el, tip, focus: true })
   ] });
 }
 function StorageControls({
@@ -4480,20 +4149,20 @@ function StorageControls({
 }) {
   if (storage === void 0) return null;
   if (storage.failed !== void 0) {
-    return /* @__PURE__ */ jsx14(Warning, { message: `The storage controls of ${storage.package} failed: ${storage.failed}` });
+    return /* @__PURE__ */ jsx13(Warning, { message: `The storage controls of ${storage.package} failed: ${storage.failed}` });
   }
   const shown = storage.controls.filter((control) => !apart.has(control.id));
   if (shown.length === 0) return null;
-  return /* @__PURE__ */ jsx14("div", { className: "blockr-dock-bar-storage blockr-dock-bar-shrinks", children: shown.map((control) => /* @__PURE__ */ jsx14(StorageControlView, { control, mac }, control.id)) });
+  return /* @__PURE__ */ jsx13("div", { className: "blockr-dock-bar-storage blockr-dock-bar-shrinks", children: shown.map((control) => /* @__PURE__ */ jsx13(StorageControlView, { control, mac }, control.id)) });
 }
 function StorageControlView({ control, mac }) {
   switch (control.kind) {
     case "button":
-      return /* @__PURE__ */ jsx14(StorageButton, { control });
+      return /* @__PURE__ */ jsx13(StorageButton, { control });
     case "menu":
-      return /* @__PURE__ */ jsx14(StorageMenu, { control, mac });
+      return /* @__PURE__ */ jsx13(StorageMenu, { control, mac });
     case "status":
-      return /* @__PURE__ */ jsx14(StorageStatus, { control });
+      return /* @__PURE__ */ jsx13(StorageStatus, { control });
   }
 }
 function controlTip(label, tooltip) {
@@ -4501,13 +4170,13 @@ function controlTip(label, tooltip) {
 }
 function StorageButton({ control }) {
   const { core } = useDock();
-  const [button, setButton] = useState10(null);
-  const [box, setBox] = useState10(null);
-  const reason = useId5();
+  const [button, setButton] = useState9(null);
+  const [box, setBox] = useState9(null);
+  const reason = useId4();
   const off = control.disabled === true;
   const tip = controlTip(control.label, control.tooltip);
-  const drawn = /* @__PURE__ */ jsx14(
-    Button3,
+  const drawn = /* @__PURE__ */ jsx13(
+    Button4,
     {
       ref: setButton,
       variant: "quiet",
@@ -4518,57 +4187,57 @@ function StorageButton({ control }) {
       onPress: () => {
         void runButton(core, control);
       },
-      children: /* @__PURE__ */ jsx14("span", { className: "blockr-dock-bar-label", children: control.label })
+      children: /* @__PURE__ */ jsx13("span", { className: "blockr-dock-bar-label", children: control.label })
     }
   );
   if (!off && control.tooltip !== void 0) {
-    return /* @__PURE__ */ jsxs9(TooltipTrigger3, { children: [
+    return /* @__PURE__ */ jsxs8(TooltipTrigger4, { children: [
       drawn,
-      /* @__PURE__ */ jsx14(Tooltip3, { children: control.tooltip })
+      /* @__PURE__ */ jsx13(Tooltip4, { children: control.tooltip })
     ] });
   }
   if (!off) {
-    return /* @__PURE__ */ jsxs9(Fragment6, { children: [
+    return /* @__PURE__ */ jsxs8(Fragment5, { children: [
       drawn,
-      /* @__PURE__ */ jsx14(ElementTooltip, { element: button, tip, focus: true })
+      /* @__PURE__ */ jsx13(ElementTooltip, { element: button, tip, focus: true })
     ] });
   }
-  return /* @__PURE__ */ jsxs9("span", { ref: setBox, className: "blockr-dock-bar-disabled blockr-dock-bar-shrinks", children: [
+  return /* @__PURE__ */ jsxs8("span", { ref: setBox, className: "blockr-dock-bar-disabled blockr-dock-bar-shrinks", children: [
     drawn,
-    control.tooltip === void 0 ? null : /* @__PURE__ */ jsx14("span", { id: reason, hidden: true, children: control.tooltip }),
-    /* @__PURE__ */ jsx14(ElementTooltip, { element: box, tip })
+    control.tooltip === void 0 ? null : /* @__PURE__ */ jsx13("span", { id: reason, hidden: true, children: control.tooltip }),
+    /* @__PURE__ */ jsx13(ElementTooltip, { element: box, tip })
   ] });
 }
 function StorageMenu({ control, mac }) {
   const { core } = useDock();
-  const [button, setButton] = useState10(null);
-  const tip = /* @__PURE__ */ jsx14(ElementTooltip, { element: button, tip: controlTip(control.label, void 0), focus: true });
-  return /* @__PURE__ */ jsx14(BarMenu, { label: control.label, className: "blockr-dock-bar-shrinks", onButton: setButton, tip, children: storageItems(core, control.items, mac) });
+  const [button, setButton] = useState9(null);
+  const tip = /* @__PURE__ */ jsx13(ElementTooltip, { element: button, tip: controlTip(control.label, void 0), focus: true });
+  return /* @__PURE__ */ jsx13(BarMenu, { label: control.label, className: "blockr-dock-bar-shrinks", onButton: setButton, tip, children: storageItems(core, control.items, mac) });
 }
 function StorageStatus({ control }) {
-  const [el, setEl] = useState10(null);
+  const [el, setEl] = useState9(null);
   if (control.tooltip !== void 0) {
-    return /* @__PURE__ */ jsxs9(TooltipTrigger3, { children: [
-      /* @__PURE__ */ jsx14(Focusable, { children: /* @__PURE__ */ jsx14("span", { role: "button", className: "blockr-dock-bar-status blockr-dock-bar-shrinks", children: /* @__PURE__ */ jsx14("span", { className: "blockr-dock-bar-label", children: control.text }) }) }),
-      /* @__PURE__ */ jsx14(Tooltip3, { children: control.tooltip })
+    return /* @__PURE__ */ jsxs8(TooltipTrigger4, { children: [
+      /* @__PURE__ */ jsx13(Focusable, { children: /* @__PURE__ */ jsx13("span", { role: "button", className: "blockr-dock-bar-status blockr-dock-bar-shrinks", children: /* @__PURE__ */ jsx13("span", { className: "blockr-dock-bar-label", children: control.text }) }) }),
+      /* @__PURE__ */ jsx13(Tooltip4, { children: control.tooltip })
     ] });
   }
-  return /* @__PURE__ */ jsxs9("span", { ref: setEl, className: "blockr-dock-bar-status blockr-dock-bar-shrinks", children: [
-    /* @__PURE__ */ jsx14("span", { className: "blockr-dock-bar-label", children: control.text }),
-    /* @__PURE__ */ jsx14(ElementTooltip, { element: el, tip: controlTip(control.text, void 0) })
+  return /* @__PURE__ */ jsxs8("span", { ref: setEl, className: "blockr-dock-bar-status blockr-dock-bar-shrinks", children: [
+    /* @__PURE__ */ jsx13("span", { className: "blockr-dock-bar-label", children: control.text }),
+    /* @__PURE__ */ jsx13(ElementTooltip, { element: el, tip: controlTip(control.text, void 0) })
   ] });
 }
 function storageItems(core, items, mac) {
   return items.map((item) => {
     if (item.kind === "menu") {
-      return /* @__PURE__ */ jsxs9(SubmenuTrigger, { children: [
-        /* @__PURE__ */ jsx14(UiMenuItem, { id: item.id, textValue: item.label, children: item.label }),
-        /* @__PURE__ */ jsx14(Menu3, { "aria-label": item.label, children: storageItems(core, item.items, mac) })
+      return /* @__PURE__ */ jsxs8(SubmenuTrigger, { children: [
+        /* @__PURE__ */ jsx13(UiMenuItem, { id: item.id, textValue: item.label, children: item.label }),
+        /* @__PURE__ */ jsx13(Menu2, { "aria-label": item.label, children: storageItems(core, item.items, mac) })
       ] }, item.id);
     }
     const label = item.kind === "button" ? item.label : item.text;
     const shortcut = item.kind === "button" && item.shortcut !== void 0 ? shortcutLabel(item.shortcut, mac) : void 0;
-    return /* @__PURE__ */ jsxs9(
+    return /* @__PURE__ */ jsxs8(
       UiMenuItem,
       {
         id: item.id,
@@ -4578,9 +4247,9 @@ function storageItems(core, items, mac) {
           void runButton(core, item);
         } : void 0,
         children: [
-          /* @__PURE__ */ jsx14(Text, { slot: "label", children: label }),
-          item.tooltip === void 0 ? null : /* @__PURE__ */ jsx14(Text, { slot: "description", children: item.tooltip }),
-          shortcut === void 0 ? null : /* @__PURE__ */ jsx14(Keyboard, { children: shortcut })
+          /* @__PURE__ */ jsx13(Text, { slot: "label", children: label }),
+          item.tooltip === void 0 ? null : /* @__PURE__ */ jsx13(Text, { slot: "description", children: item.tooltip }),
+          shortcut === void 0 ? null : /* @__PURE__ */ jsx13(Keyboard, { children: shortcut })
         ]
       },
       item.id
@@ -4588,13 +4257,13 @@ function storageItems(core, items, mac) {
   });
 }
 function LinksMenu({ item }) {
-  return /* @__PURE__ */ jsx14(BarMenu, { label: item.label, children: linkItems(item.items) });
+  return /* @__PURE__ */ jsx13(BarMenu, { label: item.label, children: linkItems(item.items) });
 }
 function linkItems(items) {
   return items.map(
-    (item) => item.kind === "link" ? /* @__PURE__ */ jsx14(UiMenuItem, { id: item.id, textValue: item.label, href: item.href, target: "_blank", rel: "noopener noreferrer", children: item.label }, item.id) : /* @__PURE__ */ jsxs9(SubmenuTrigger, { children: [
-      /* @__PURE__ */ jsx14(UiMenuItem, { id: item.id, textValue: item.label, children: item.label }),
-      /* @__PURE__ */ jsx14(Menu3, { "aria-label": item.label, children: linkItems(item.items) })
+    (item) => item.kind === "link" ? /* @__PURE__ */ jsx13(UiMenuItem, { id: item.id, textValue: item.label, href: item.href, target: "_blank", rel: "noopener noreferrer", children: item.label }, item.id) : /* @__PURE__ */ jsxs8(SubmenuTrigger, { children: [
+      /* @__PURE__ */ jsx13(UiMenuItem, { id: item.id, textValue: item.label, children: item.label }),
+      /* @__PURE__ */ jsx13(Menu2, { "aria-label": item.label, children: linkItems(item.items) })
     ] }, item.id)
   );
 }
@@ -4605,19 +4274,19 @@ function BarMenu({
   tip,
   children: children2
 }) {
-  return /* @__PURE__ */ jsxs9(Fragment6, { children: [
-    /* @__PURE__ */ jsxs9(MenuTrigger, { placement: "bottom start", children: [
-      /* @__PURE__ */ jsxs9(Button3, { ref: onButton, variant: "quiet", className: `blockr-dock-bar-button ${className ?? ""}`, children: [
-        /* @__PURE__ */ jsx14("span", { className: "blockr-dock-bar-label", children: label }),
-        /* @__PURE__ */ jsx14("span", { className: "blockr-dock-chevron", children: /* @__PURE__ */ jsx14(Icon5, { icon: ChevronDown3, size: 12 }) })
+  return /* @__PURE__ */ jsxs8(Fragment5, { children: [
+    /* @__PURE__ */ jsxs8(MenuTrigger, { placement: "bottom start", children: [
+      /* @__PURE__ */ jsxs8(Button4, { ref: onButton, variant: "quiet", className: `blockr-dock-bar-button ${className ?? ""}`, children: [
+        /* @__PURE__ */ jsx13("span", { className: "blockr-dock-bar-label", children: label }),
+        /* @__PURE__ */ jsx13("span", { className: "blockr-dock-chevron", children: /* @__PURE__ */ jsx13(Icon4, { icon: ChevronDown2, size: 12 }) })
       ] }),
-      /* @__PURE__ */ jsx14(Menu3, { "aria-label": label, children: children2 })
+      /* @__PURE__ */ jsx13(Menu2, { "aria-label": label, children: children2 })
     ] }),
     tip
   ] });
 }
 function Link({ item }) {
-  return /* @__PURE__ */ jsx14(UiLink, { variant: "secondary", className: "blockr-dock-bar-button", href: item.href, target: "_blank", rel: "noopener noreferrer", children: /* @__PURE__ */ jsx14("span", { className: "blockr-dock-bar-label", children: item.label }) });
+  return /* @__PURE__ */ jsx13(UiLink, { variant: "secondary", className: "blockr-dock-bar-button", href: item.href, target: "_blank", rel: "noopener noreferrer", children: /* @__PURE__ */ jsx13("span", { className: "blockr-dock-bar-label", children: item.label }) });
 }
 function UndoRedo({ mac }) {
   const { core } = useDock();
@@ -4629,10 +4298,10 @@ function UndoRedo({ mac }) {
     } catch {
     }
   };
-  return /* @__PURE__ */ jsxs9("div", { className: "blockr-dock-bar-steps", children: [
-    /* @__PURE__ */ jsxs9(TooltipTrigger3, { children: [
-      /* @__PURE__ */ jsx14(
-        Button3,
+  return /* @__PURE__ */ jsxs8("div", { className: "blockr-dock-bar-steps", children: [
+    /* @__PURE__ */ jsxs8(TooltipTrigger4, { children: [
+      /* @__PURE__ */ jsx13(
+        Button4,
         {
           variant: "quiet",
           className: "blockr-dock-bar-button",
@@ -4644,11 +4313,11 @@ function UndoRedo({ mac }) {
           children: "Undo"
         }
       ),
-      /* @__PURE__ */ jsx14(Tooltip3, { children: `Undo (${shortcutLabel("Mod+Z", mac)})` })
+      /* @__PURE__ */ jsx13(Tooltip4, { children: `Undo (${shortcutLabel("Mod+Z", mac)})` })
     ] }),
-    /* @__PURE__ */ jsxs9(TooltipTrigger3, { children: [
-      /* @__PURE__ */ jsx14(
-        Button3,
+    /* @__PURE__ */ jsxs8(TooltipTrigger4, { children: [
+      /* @__PURE__ */ jsx13(
+        Button4,
         {
           variant: "quiet",
           className: "blockr-dock-bar-button",
@@ -4660,23 +4329,23 @@ function UndoRedo({ mac }) {
           children: "Redo"
         }
       ),
-      /* @__PURE__ */ jsx14(Tooltip3, { children: `Redo (${shortcutLabel("Mod+Shift+Z", mac)})` })
+      /* @__PURE__ */ jsx13(Tooltip4, { children: `Redo (${shortcutLabel("Mod+Shift+Z", mac)})` })
     ] })
   ] });
 }
 function ReadOnlyPill() {
-  const [pill, setPill] = useState10(null);
-  return /* @__PURE__ */ jsxs9("span", { ref: setPill, className: "blockr-dock-bar-pill", role: "status", "aria-label": "Read-only mode", "aria-description": WHY_READ_ONLY, children: [
-    /* @__PURE__ */ jsx14(Icon5, { icon: Lock3, size: 12 }),
-    /* @__PURE__ */ jsx14("span", { children: "Read-only" }),
-    /* @__PURE__ */ jsx14(ElementTooltip, { element: pill, tip: () => WHY_READ_ONLY })
+  const [pill, setPill] = useState9(null);
+  return /* @__PURE__ */ jsxs8("span", { ref: setPill, className: "blockr-dock-bar-pill", role: "status", "aria-label": "Read-only mode", "aria-description": WHY_READ_ONLY, children: [
+    /* @__PURE__ */ jsx13(Icon4, { icon: Lock3, size: 12 }),
+    /* @__PURE__ */ jsx13("span", { children: "Read-only" }),
+    /* @__PURE__ */ jsx13(ElementTooltip, { element: pill, tip: () => WHY_READ_ONLY })
   ] });
 }
 var WHY_READ_ONLY = "Editing is disabled by this deployment.";
 function OptionsButton({ sidebar }) {
   const { open, advanced } = useSyncExternalStore2(sidebar.subscribe, sidebar.state);
-  return /* @__PURE__ */ jsx14(
-    Button3,
+  return /* @__PURE__ */ jsx13(
+    Button4,
     {
       variant: "quiet",
       className: "blockr-dock-bar-button blockr-dock-bar-options",
@@ -4691,8 +4360,8 @@ function OptionsButton({ sidebar }) {
 }
 function ModuleSlot({ item }) {
   const { core } = useDock();
-  const ref2 = useRef8(null);
-  const [failure, setFailure] = useState10(void 0);
+  const ref2 = useRef7(null);
+  const [failure, setFailure] = useState9(void 0);
   useEffect6(() => {
     const el = ref2.current;
     if (el === null) return void 0;
@@ -4722,8 +4391,8 @@ function ModuleSlot({ item }) {
       }
     };
   }, [core, item.id, item.module]);
-  if (failure !== void 0) return /* @__PURE__ */ jsx14(Warning, { message: failure });
-  return /* @__PURE__ */ jsx14("span", { ref: ref2, className: "blockr-dock-bar-module", "data-module": idText5(item.module) });
+  if (failure !== void 0) return /* @__PURE__ */ jsx13(Warning, { message: failure });
+  return /* @__PURE__ */ jsx13("span", { ref: ref2, className: "blockr-dock-bar-module", "data-module": idText5(item.module) });
 }
 function navbarModule(exports) {
   if (!isObject(exports) || typeof exports.api !== "number") {
@@ -4737,9 +4406,9 @@ function navbarModule(exports) {
   return mod;
 }
 function Warning({ message }) {
-  return /* @__PURE__ */ jsxs9(TooltipTrigger3, { children: [
-    /* @__PURE__ */ jsx14(Focusable, { children: /* @__PURE__ */ jsx14("span", { className: "blockr-dock-bar-warning", role: "img", "aria-label": message, children: /* @__PURE__ */ jsx14(Icon5, { icon: TriangleExclamationPoint }) }) }),
-    /* @__PURE__ */ jsx14(Tooltip3, { children: message })
+  return /* @__PURE__ */ jsxs8(TooltipTrigger4, { children: [
+    /* @__PURE__ */ jsx13(Focusable, { children: /* @__PURE__ */ jsx13("span", { className: "blockr-dock-bar-warning", role: "img", "aria-label": message, children: /* @__PURE__ */ jsx13(Icon4, { icon: TriangleExclamationPoint }) }) }),
+    /* @__PURE__ */ jsx13(Tooltip4, { children: message })
   ] });
 }
 function useStorage(core) {
@@ -4833,16 +4502,16 @@ function createOpenFolders() {
 import { idText as idText6 } from "@blockr/core/ids";
 import { useBoard as useBoard6 } from "@blockr/core/react";
 import {
-  Button as Button4,
+  Button as Button5,
   Disclosure as Disclosure3,
   DisclosureGroup,
   DisclosureHeader as DisclosureHeader2,
   DisclosurePanel as DisclosurePanel3,
-  Icon as Icon6,
-  Tooltip as Tooltip4,
-  TooltipTrigger as TooltipTrigger4
+  Icon as Icon5,
+  Tooltip as Tooltip5,
+  TooltipTrigger as TooltipTrigger5
 } from "@blockr/ui";
-import { useCallback as useCallback5, useEffect as useEffect7, useLayoutEffect as useLayoutEffect6, useRef as useRef9, useState as useState11, useSyncExternalStore as useSyncExternalStore3 } from "react";
+import { useCallback as useCallback5, useEffect as useEffect7, useLayoutEffect as useLayoutEffect4, useRef as useRef8, useState as useState10, useSyncExternalStore as useSyncExternalStore3 } from "react";
 import { X as X2 } from "./vendor-97c4a40f.js";
 
 // srcts/modules/dock/focus.ts
@@ -4874,7 +4543,7 @@ function keepFocus(root, event) {
 }
 
 // srcts/modules/dock/options-sidebar.tsx
-import { jsx as jsx15, jsxs as jsxs10 } from "react/jsx-runtime";
+import { jsx as jsx14, jsxs as jsxs9 } from "react/jsx-runtime";
 var TITLE = "Board options";
 function categories(board, registered) {
   const held = [...registered].filter(([id]) => heldValue(board, id) !== void 0);
@@ -4895,7 +4564,7 @@ function OptionsSidebar({ sidebar }) {
   const { open, expanded, advanced } = useSyncExternalStore3(sidebar.subscribe, sidebar.state);
   const grouped = categories(board, core.options.registered());
   const defaults = useDefaults(core, [...grouped.values()].flat());
-  const ref2 = useRef9(null);
+  const ref2 = useRef8(null);
   const title = `${sidebar.id}-title`;
   const shows2 = !open ? null : advanced === null ? "options" : advanced.key;
   const changed = /* @__PURE__ */ new Map();
@@ -4906,7 +4575,7 @@ function OptionsSidebar({ sidebar }) {
   useFocus(ref2, shows2);
   useKeys(ref2, sidebar);
   usePressOutside(ref2, sidebar, open);
-  return /* @__PURE__ */ jsxs10(
+  return /* @__PURE__ */ jsxs9(
     "div",
     {
       ref: ref2,
@@ -4918,12 +4587,12 @@ function OptionsSidebar({ sidebar }) {
       inert: !open,
       "data-open": open ? "" : void 0,
       children: [
-        /* @__PURE__ */ jsxs10("header", { className: "blockr-dock-sidebar-header", children: [
-          /* @__PURE__ */ jsx15("h2", { id: title, className: "blockr-dock-sidebar-title", children: advanced === null ? TITLE : advanced.title }),
-          advanced !== null || grouped.size === 0 ? null : /* @__PURE__ */ jsx15(ExpandAll, { categories: [...grouped.keys()], expanded, sidebar }),
-          /* @__PURE__ */ jsxs10(TooltipTrigger4, { children: [
-            /* @__PURE__ */ jsx15(
-              Button4,
+        /* @__PURE__ */ jsxs9("header", { className: "blockr-dock-sidebar-header", children: [
+          /* @__PURE__ */ jsx14("h2", { id: title, className: "blockr-dock-sidebar-title", children: advanced === null ? TITLE : advanced.title }),
+          advanced !== null || grouped.size === 0 ? null : /* @__PURE__ */ jsx14(ExpandAll, { categories: [...grouped.keys()], expanded, sidebar }),
+          /* @__PURE__ */ jsxs9(TooltipTrigger5, { children: [
+            /* @__PURE__ */ jsx14(
+              Button5,
               {
                 variant: "quiet",
                 className: "blockr-dock-sidebar-button",
@@ -4931,13 +4600,13 @@ function OptionsSidebar({ sidebar }) {
                 onPress: () => {
                   sidebar.set(false);
                 },
-                children: /* @__PURE__ */ jsx15(Icon6, { icon: X2, size: 10 })
+                children: /* @__PURE__ */ jsx14(Icon5, { icon: X2, size: 10 })
               }
             ),
-            /* @__PURE__ */ jsx15(Tooltip4, { children: "Close" })
+            /* @__PURE__ */ jsx14(Tooltip5, { children: "Close" })
           ] })
         ] }),
-        /* @__PURE__ */ jsx15("div", { className: "blockr-dock-sidebar-body", children: advanced !== null ? /* @__PURE__ */ jsx15(Mounted, { mount: advanced.mount, deferred: true, className: "blockr-dock-sidebar-advanced" }, advanced.key) : grouped.size === 0 ? /* @__PURE__ */ jsx15("p", { className: "blockr-dock-sidebar-note", children: "The board holds no board options." }) : /* @__PURE__ */ jsx15(
+        /* @__PURE__ */ jsx14("div", { className: "blockr-dock-sidebar-body", children: advanced !== null ? /* @__PURE__ */ jsx14(Mounted, { mount: advanced.mount, deferred: true, className: "blockr-dock-sidebar-advanced" }, advanced.key) : grouped.size === 0 ? /* @__PURE__ */ jsx14("p", { className: "blockr-dock-sidebar-note", children: "The board holds no board options." }) : /* @__PURE__ */ jsx14(
           DisclosureGroup,
           {
             className: "blockr-dock-sidebar-categories",
@@ -4946,7 +4615,7 @@ function OptionsSidebar({ sidebar }) {
             onExpandedChange: (keys) => {
               for (const category of grouped.keys()) sidebar.expand(category, keys.has(category));
             },
-            children: [...grouped].map(([category, ids]) => /* @__PURE__ */ jsx15(Category, { category, ids, expanded: expanded.includes(category), changed }, category))
+            children: [...grouped].map(([category, ids]) => /* @__PURE__ */ jsx14(Category, { category, ids, expanded: expanded.includes(category), changed }, category))
           }
         ) })
       ]
@@ -4959,8 +4628,8 @@ function ExpandAll({
   sidebar
 }) {
   const all = categories2.every((category) => expanded.includes(category));
-  return /* @__PURE__ */ jsx15(
-    Button4,
+  return /* @__PURE__ */ jsx14(
+    Button5,
     {
       variant: "quiet",
       className: "blockr-dock-sidebar-expand",
@@ -4973,32 +4642,32 @@ function ExpandAll({
   );
 }
 function Category({ category, ids, expanded, changed }) {
-  const options = useRef9(null);
+  const options = useRef8(null);
   const folding = useFold(expanded, options) === "folding";
-  return /* @__PURE__ */ jsxs10(Disclosure3, { id: category, className: "blockr-dock-sidebar-category", children: [
-    /* @__PURE__ */ jsxs10(DisclosureHeader2, { className: "blockr-dock-sidebar-summary", children: [
-      /* @__PURE__ */ jsx15("span", { className: "blockr-dock-sidebar-summary-name", children: category }),
-      /* @__PURE__ */ jsx15(Count, { n: ids.length })
+  return /* @__PURE__ */ jsxs9(Disclosure3, { id: category, className: "blockr-dock-sidebar-category", children: [
+    /* @__PURE__ */ jsxs9(DisclosureHeader2, { className: "blockr-dock-sidebar-summary", children: [
+      /* @__PURE__ */ jsx14("span", { className: "blockr-dock-sidebar-summary-name", children: category }),
+      /* @__PURE__ */ jsx14(Count, { n: ids.length })
     ] }),
-    /* @__PURE__ */ jsx15(DisclosurePanel3, { className: "blockr-dock-sidebar-panel", children: expanded || folding ? /* @__PURE__ */ jsx15("div", { ref: options, className: "blockr-dock-sidebar-options", children: ids.map((id) => /* @__PURE__ */ jsx15(OptionLine, { option: id, reset: changed.get(id) }, idText6(id))) }) : null })
+    /* @__PURE__ */ jsx14(DisclosurePanel3, { className: "blockr-dock-sidebar-panel", children: expanded || folding ? /* @__PURE__ */ jsx14("div", { ref: options, className: "blockr-dock-sidebar-options", children: ids.map((id) => /* @__PURE__ */ jsx14(OptionLine, { option: id, reset: changed.get(id) }, idText6(id))) }) : null })
   ] });
 }
 function Count({ n }) {
-  return /* @__PURE__ */ jsxs10("span", { className: "blockr-dock-sidebar-count", children: [
-    /* @__PURE__ */ jsx15("span", { "aria-hidden": "true", children: n }),
-    /* @__PURE__ */ jsx15("span", { className: "blockr-dock-visually-hidden", children: n === 1 ? ", 1 board option" : `, ${String(n)} board options` })
+  return /* @__PURE__ */ jsxs9("span", { className: "blockr-dock-sidebar-count", children: [
+    /* @__PURE__ */ jsx14("span", { "aria-hidden": "true", children: n }),
+    /* @__PURE__ */ jsx14("span", { className: "blockr-dock-visually-hidden", children: n === 1 ? ", 1 board option" : `, ${String(n)} board options` })
   ] });
 }
 function OptionLine({ option, reset }) {
   const { core } = useDock();
   const mount = useCallback5((el) => core.mountOption(el, option), [core, option]);
-  const line = useRef9(null);
+  const line = useRef8(null);
   const label = core.options.registered().get(option)?.label ?? idText6(option);
-  return /* @__PURE__ */ jsxs10("div", { ref: line, className: "blockr-dock-sidebar-option", "data-option": idText6(option), children: [
-    /* @__PURE__ */ jsx15(Mounted, { mount, className: "blockr-dock-sidebar-option-ui" }),
-    reset === void 0 ? null : /* @__PURE__ */ jsxs10(TooltipTrigger4, { children: [
-      /* @__PURE__ */ jsx15(
-        Button4,
+  return /* @__PURE__ */ jsxs9("div", { ref: line, className: "blockr-dock-sidebar-option", "data-option": idText6(option), children: [
+    /* @__PURE__ */ jsx14(Mounted, { mount, className: "blockr-dock-sidebar-option-ui" }),
+    reset === void 0 ? null : /* @__PURE__ */ jsxs9(TooltipTrigger5, { children: [
+      /* @__PURE__ */ jsx14(
+        Button5,
         {
           variant: "quiet",
           className: "blockr-dock-sidebar-reset",
@@ -5010,13 +4679,13 @@ function OptionLine({ option, reset }) {
           children: "Reset"
         }
       ),
-      /* @__PURE__ */ jsx15(Tooltip4, { children: "Reset to the default" })
+      /* @__PURE__ */ jsx14(Tooltip5, { children: "Reset to the default" })
     ] })
   ] });
 }
 function useDefaults(core, ids) {
-  const [resolved, setResolved] = useState11(() => /* @__PURE__ */ new Map());
-  const asked = useRef9(/* @__PURE__ */ new Set());
+  const [resolved, setResolved] = useState10(() => /* @__PURE__ */ new Map());
+  const asked = useRef8(/* @__PURE__ */ new Set());
   useEffect7(() => {
     const registered = core.options.registered();
     for (const id of ids) {
@@ -5036,8 +4705,8 @@ function useDefaults(core, ids) {
   return resolved;
 }
 function useFocus(ref2, shows2) {
-  const before2 = useRef9(null);
-  useLayoutEffect6(() => {
+  const before2 = useRef8(null);
+  useLayoutEffect4(() => {
     const root = ref2.current;
     if (root === null) return;
     const doc = root.ownerDocument;
@@ -5244,9 +4913,9 @@ function startOnBoard(core, plugin, drawn, view2) {
 // srcts/modules/dock/toasts.tsx
 import { idText as idText7 } from "@blockr/core/ids";
 import { useBoard as useBoard7 } from "@blockr/core/react";
-import { Button as Button5, Icon as Icon7, Link as Link2, Text as Text2, Toast, ToastContent, ToastQueue, ToastRegion } from "@blockr/ui";
+import { Button as Button6, Icon as Icon6, Link as Link2, Text as Text2, Toast, ToastContent, ToastQueue, ToastRegion } from "@blockr/ui";
 import { X as X3 } from "./vendor-97c4a40f.js";
-import { jsx as jsx16, jsxs as jsxs11 } from "react/jsx-runtime";
+import { jsx as jsx15, jsxs as jsxs10 } from "react/jsx-runtime";
 var SHOWN_FOR = 5e3;
 function createToasts(core, drawn) {
   const { notifications, store } = core;
@@ -5329,10 +4998,10 @@ function panelShowing(board, plugin, core) {
 }
 function ToastList({ core, toasts, drawn }) {
   const board = useBoard7(core);
-  return /* @__PURE__ */ jsx16(ToastRegion, { queue: toasts.queue, className: "blockr-dock-toasts", children: ({ toast }) => {
+  return /* @__PURE__ */ jsx15(ToastRegion, { queue: toasts.queue, className: "blockr-dock-toasts", children: ({ toast }) => {
     const plugin = panelPlugin(toast.content, drawn);
     const showing2 = plugin === void 0 ? void 0 : panelShowing(board, plugin, core);
-    return /* @__PURE__ */ jsx16(
+    return /* @__PURE__ */ jsx15(
       ToastItem,
       {
         toast,
@@ -5348,24 +5017,24 @@ function ToastItem({ toast, title, show }) {
   const notification = toast.content;
   const { severity } = notification;
   const pkg = sourcePackage(notification);
-  return /* @__PURE__ */ jsxs11(Toast, { toast, className: "blockr-dock-toast", "data-severity": severity, children: [
-    /* @__PURE__ */ jsxs11(ToastContent, { role: severity === "message" ? "status" : void 0, className: "blockr-dock-toast-text", children: [
-      /* @__PURE__ */ jsxs11(Text2, { slot: "title", elementType: "p", className: "blockr-dock-toast-title", children: [
+  return /* @__PURE__ */ jsxs10(Toast, { toast, className: "blockr-dock-toast", "data-severity": severity, children: [
+    /* @__PURE__ */ jsxs10(ToastContent, { role: severity === "message" ? "status" : void 0, className: "blockr-dock-toast-text", children: [
+      /* @__PURE__ */ jsxs10(Text2, { slot: "title", elementType: "p", className: "blockr-dock-toast-title", children: [
         title,
-        pkg === void 0 ? null : /* @__PURE__ */ jsxs11("span", { className: "blockr-dock-toast-package", children: [
+        pkg === void 0 ? null : /* @__PURE__ */ jsxs10("span", { className: "blockr-dock-toast-package", children: [
           " \xB7 ",
           pkg
         ] })
       ] }),
-      /* @__PURE__ */ jsx16(Text2, { slot: "description", elementType: "p", className: "blockr-dock-toast-message", children: notification.message }),
-      show === void 0 ? null : /* @__PURE__ */ jsx16(Link2, { variant: "secondary", className: "blockr-dock-toast-link", onPress: show, children: "Show panel" })
+      /* @__PURE__ */ jsx15(Text2, { slot: "description", elementType: "p", className: "blockr-dock-toast-message", children: notification.message }),
+      show === void 0 ? null : /* @__PURE__ */ jsx15(Link2, { variant: "secondary", className: "blockr-dock-toast-link", onPress: show, children: "Show panel" })
     ] }),
-    /* @__PURE__ */ jsx16(Button5, { slot: "close", variant: "quiet", className: "blockr-dock-toast-close", children: /* @__PURE__ */ jsx16(Icon7, { icon: X3, size: 14 }) })
+    /* @__PURE__ */ jsx15(Button6, { slot: "close", variant: "quiet", className: "blockr-dock-toast-close", children: /* @__PURE__ */ jsx15(Icon6, { icon: X3, size: 14 }) })
   ] });
 }
 
 // srcts/modules/dock/index.tsx
-import { Fragment as Fragment7, jsx as jsx17, jsxs as jsxs12 } from "react/jsx-runtime";
+import { Fragment as Fragment6, jsx as jsx16, jsxs as jsxs11 } from "react/jsx-runtime";
 var api = API;
 var frontend = {
   async render({ el, core, plugin, signal, args }) {
@@ -5387,9 +5056,9 @@ var frontend = {
     const shared = { core, drawn };
     flushSync(() => {
       root.render(
-        /* @__PURE__ */ jsxs12(Fragment7, { children: [
-          /* @__PURE__ */ jsx17(DockContext, { value: shared, children: /* @__PURE__ */ jsx17(Navbar, { items, busy, sidebar, mac: onMac(win), openFolders }) }),
-          /* @__PURE__ */ jsx17(
+        /* @__PURE__ */ jsxs11(Fragment6, { children: [
+          /* @__PURE__ */ jsx16(DockContext, { value: shared, children: /* @__PURE__ */ jsx16(Navbar, { items, busy, sidebar, mac: onMac(win), openFolders }) }),
+          /* @__PURE__ */ jsx16(
             Dock,
             {
               core,
@@ -5400,8 +5069,8 @@ var frontend = {
               viewsMenu: holdsPart(items, "views")
             }
           ),
-          /* @__PURE__ */ jsx17(DockContext, { value: shared, children: /* @__PURE__ */ jsx17(OptionsSidebar, { sidebar }) }),
-          /* @__PURE__ */ jsx17(ToastList, { core, toasts, drawn })
+          /* @__PURE__ */ jsx16(DockContext, { value: shared, children: /* @__PURE__ */ jsx16(OptionsSidebar, { sidebar }) }),
+          /* @__PURE__ */ jsx16(ToastList, { core, toasts, drawn })
         ] })
       );
     });

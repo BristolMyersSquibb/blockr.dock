@@ -1,15 +1,19 @@
 // The views menu, the dock's own part `views` of the bar (./navbar.tsx)
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.2.5#the-docks-own-parts).
-// It is one of the dock's menus (./menu.tsx), which lists the views and
-// folders of the navigation, each in the order that its `index` gives within
-// its folder, with what an open folder holds below the folder's row
+// Its button opens a popover of blockr.ui below it, which React Aria draws in
+// a portal at the end of the page's body.
+// The popover holds a tree of blockr.ui that lists the views and folders of
+// the navigation, each in the order that its `index` gives within its folder,
+// with what a folder holds as the items below the folder's item
 // (./views-list.ts).
-// A folder is a fold of the menu, which opens and closes in place.
+// A folder opens and closes in place, by its chevron, by a press on its item,
+// and by the arrow keys.
 // Which folders are open stays on the screen, outside the board
 // (./open-folders.ts).
-// As the menu opens, the folders that hold the active view open, so that the
-// menu shows the active view, whose row it sets as the current pick.
-// A pick of a view runs the dock's command activate_view, under every lock.
+// As the menu opens, the folders that hold the active view open, and the
+// keyboard's focus goes to the active view's item, which shows in weight 600.
+// A press on a view's item closes the menu, and then runs the dock's command
+// activate_view, under every lock.
 // The bar shows the active view's name on the menu's button, and a short rule
 // after it sets the menu apart from the parts after it.
 //
@@ -17,72 +21,87 @@
 // and folders, through the dock's commands, in its manage mode, as today's
 // views menu adds, renames, reorders and removes views (view_nav_ui() in
 // R/dock-view.R and inst/assets/js/view-binding.js, at 655e323):
-// - The row "Manage views", below the list, turns the menu to manage mode, a
-//   popover of its own in the menu's place, and Done turns it back.
-//   Closing it leaves manage mode too, so that the menu opens on the list.
-// - In manage mode, each row has a grip, by which a drag moves the view or
-//   folder (./views-list.ts), and a cross, which asks in the row before it
-//   removes the view or folder. The last view has no cross, since the dock
-//   refuses to remove it.
-// - A click on a name turns it into a field, which renames the view or folder
+// - The button "Manage views", below the tree, turns the menu to manage mode,
+//   a dialog in the same popover, and Done turns it back.
+//   Closing the popover leaves manage mode too, so that the menu opens on the
+//   tree.
+// - Manage mode lists the views and folders in a tree of blockr.ui as well,
+//   whose items the user moves by the button that drags each, through
+//   blockr.ui's useDragAndDrop, with the pointer or the keyboard
+//   (./views-list.ts).
+//   The tree refuses a drop of a folder into itself.
+// - Each item of manage mode holds the name of its view or folder, and a
+//   cross, which asks in the item before it removes the view or folder.
+//   The last view has no cross, since the dock refuses to remove it.
+// - A press on a name turns it into a field, which renames the view or folder
 //   as the board's name on the bar renames the board (./name-field.tsx).
+//   While the field shows, the tree leaves every key to the field, rather than
+//   moving the focus by the arrow keys and to the item whose name starts with
+//   what the user types.
 // - "New view" adds a view last at the top and makes it the active view, and
-//   "New folder" adds a folder last at the top. Each opens its new name in a
-//   field.
-// - The row "Show views as tabs" turns the board option view_tabs on and off,
-//   through core's command set_option, as today's row does, and ends on a
-//   check while it is on.
-// Manage mode is a dialog, through whose controls Tab moves, and which Escape
-// closes, but in a field or a row that asks, where Escape gives up the edit or
-// the question alone.
+//   "New folder" adds a folder last at the top.
+//   Each opens its new name in a field.
+// - The button "Show views as tabs" turns the board option view_tabs on and
+//   off, through core's command set_option, as today's row does, closes the
+//   menu, and ends on a check while the option is on.
+// Escape closes the popover, but in a field or an item that asks, where it
+// gives up the edit or the question alone.
 //
 // While the board option view_tabs is on, the views menu leaves the bar's row
 // for a line of tabs under it, followed by the menu as a chevron alone, as
 // today.
 // The line holds a tab for each view and folder at the top of the navigation.
-// A view's tab runs activate_view, and a folder's tab opens a menu of what the
-// folder holds, in which a folder opens and closes as in the views menu, so
-// that the line stays one row however deep the folders go.
+// A view's tab runs activate_view, and a folder's tab opens a popover with a
+// tree of what the folder holds, in which a folder opens and closes as in the
+// views menu, so that the line stays one row however deep the folders go.
 // The line marks the active view's tab, or the tab of the folder that holds
 // the active view.
 // Where the tabs outgrow the line, it scrolls sideways, and it brings the
 // marked tab into view as the active view changes.
 // The line is the Toolbar of blockr.ui: Tab moves the focus into the line and
 // out of it again, and the arrow keys move it between the tabs.
-// The menu of a folder's tab lies outside the line on the page, at the end of
-// its body, so that its own arrow keys reach it rather than the line.
+// React Aria's Toolbar leaves alone the keys that reach it from the popover of
+// a folder's tab, which sits outside the line on the page.
 //
 // The button of the views menu has blockr.ui's tooltip, which follows the
 // pointer and the focus on the button (./tip.tsx): "Views" for the chevron
 // alone, or the active view's name in full, where the bar cuts the name short.
 // It shows nothing while the menu is open.
-// The rows of manage mode keep the browser's tooltips (./tips.ts).
+// The name and the cross of an item in manage mode have blockr.ui's tooltips
+// too.
 
 import type { CommandId, CoreApi, Json } from "@blockr/core";
 import { useBoard } from "@blockr/core/react";
-import { Icon, Toolbar } from "@blockr/ui";
-import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { CSSProperties, FocusEvent, PointerEvent, ReactElement } from "react";
-import { createPortal } from "react-dom";
-import { ToolbarContext } from "react-aria-components";
+import {
+  Button,
+  Dialog,
+  DialogTrigger,
+  Icon,
+  Popover,
+  Separator,
+  Toolbar,
+  Tooltip,
+  TooltipTrigger,
+  Tree,
+  TreeItem,
+  TreeItemContent,
+  useDragAndDrop,
+} from "@blockr/ui";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { ReactElement, ReactNode, RefObject } from "react";
+import { ToolbarContext, TreeContext } from "react-aria-components";
+import type { DropTarget, Key } from "react-aria-components";
 import { dockState } from "../../commands/index.ts";
-import { ChevronDown, GripVertical, Plus, SlidersHorizontal, X } from "../../icons/index.ts";
-import { foldersHolding, inFolder, sameEntry } from "../../state/index.ts";
+import { Check, ChevronDown, Plus, SlidersHorizontal, X } from "../../icons/index.ts";
+import { foldersHolding, inFolder } from "../../state/index.ts";
 import type { DockState, Entry, FolderId, ViewId } from "../../state/index.ts";
 import { runEdit, useDock } from "./context.ts";
-import { Menu, useMenuButton, useMenuSurface } from "./menu.tsx";
-import type { Closing, MenuRow } from "./menu.tsx";
 import { NameField } from "./name-field.tsx";
 import type { OpenFolders } from "./open-folders.ts";
 import { ElementTooltip } from "./tip.tsx";
-import { cutText, cutTip } from "./tips.ts";
-import { dropAt, rowsOf } from "./views-list.ts";
-import type { Drop, Mark, Row, Span } from "./views-list.ts";
-
-// How near the top or the bottom edge of manage mode a drag scrolls it, and by
-// how much at each move of the pointer, in pixels.
-const EDGE = 24;
-const STEP = 8;
+import { cutText } from "./tips.ts";
+import { dropOn, entryOf, itemsOf, keyOf } from "./views-list.ts";
+import type { Drop, Item } from "./views-list.ts";
 
 // Whether the board option view_tabs is on, which the component that reads it
 // draws again as it changes.
@@ -114,14 +133,6 @@ export function Views({ openFolders }: { readonly openFolders: OpenFolders }): R
   );
 }
 
-// The views menu while it is open: by the button that opened it, whether the
-// keyboard opened it, and whether it is in manage mode.
-interface Opened {
-  readonly anchor: HTMLElement;
-  readonly keyboard: boolean;
-  readonly managing: boolean;
-}
-
 interface ViewsMenuProps {
   readonly state: DockState;
   readonly openFolders: OpenFolders;
@@ -132,186 +143,227 @@ interface ViewsMenuProps {
 
 function ViewsMenu({ state, openFolders, tabs }: ViewsMenuProps): ReactElement {
   const { core } = useDock();
-  const open = useOpenFolders(openFolders);
-  const [opened, setOpened] = useState<Opened | null>(null);
+  const [open, setOpen] = useState(false);
+  const [managing, setManaging] = useState(false);
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
-  const props = useMenuButton(
-    opened !== null,
-    (anchor, keyboard) => {
-      openFolders.open(activeHolders(state));
-      setOpened({ anchor, keyboard, managing: false });
-    },
-    () => {
-      setOpened(null);
-    },
-  );
-  const close = useCallback(
-    (how: Closing) => {
-      setOpened(null);
-      if (how.restore) button?.focus({ preventScroll: true, focusVisible: !how.pointer });
-    },
-    [button],
-  );
   const active = state.active === null ? undefined : state.views[state.active];
   const name = active?.name ?? "Views";
-
-  const actions = (at: Opened): MenuRow[] =>
-    core.lock.board
-      ? []
-      : [
-          {
-            key: "manage",
-            label: "Manage views",
-            lead: <Icon icon={SlidersHorizontal} />,
-            divided: true,
-            onSelect: () => {
-              setOpened({ ...at, managing: true });
-            },
-          },
-          {
-            key: "tabs",
-            label: "Show views as tabs",
-            checked: tabs,
-            onSelect: () => {
-              runEdit(core, core.id("blockr.core", "set_option"), { id: core.id("blockr.dock", "view_tabs"), value: !tabs });
-            },
-          },
-        ];
+  const close = () => {
+    setOpen(false);
+  };
 
   return (
     <>
-      <button
-        ref={setButton}
-        type="button"
-        className={tabs ? "blockr-dock-bar-button blockr-dock-views-chevron" : "blockr-dock-bar-button blockr-dock-views-button"}
-        aria-label={tabs ? "Views" : `Views: ${name}`}
-        {...props}
+      <DialogTrigger
+        isOpen={open}
+        onOpenChange={(next) => {
+          if (next) openFolders.open(activeHolders(state));
+          setManaging(false);
+          setOpen(next);
+        }}
       >
-        {tabs ? null : <span className="blockr-dock-bar-label">{name}</span>}
-        <span className="blockr-dock-chevron">
-          <Icon icon={ChevronDown} size={12} />
-        </span>
-      </button>
+        <Button
+          ref={setButton}
+          variant="quiet"
+          className={tabs ? "blockr-dock-bar-button blockr-dock-views-chevron" : "blockr-dock-bar-button blockr-dock-views-button"}
+          aria-label={tabs ? "Views" : `Views: ${name}`}
+        >
+          {tabs ? null : <span className="blockr-dock-bar-label">{name}</span>}
+          <span className="blockr-dock-chevron">
+            <Icon icon={ChevronDown} size={12} />
+          </span>
+        </Button>
+        <Popover placement="bottom end" maxHeight={MAX_HEIGHT} className="blockr-dock-views-popover">
+          {managing ? (
+            <Manage
+              state={state}
+              openFolders={openFolders}
+              onDone={() => {
+                setManaging(false);
+              }}
+            />
+          ) : (
+            <Listing state={state} openFolders={openFolders} root={null} label="Views" onPick={close}>
+              {core.lock.board ? null : (
+                <>
+                  <Separator className="blockr-dock-views-divider" />
+                  <Button
+                    variant="quiet"
+                    className="blockr-dock-views-action"
+                    onPress={() => {
+                      setManaging(true);
+                    }}
+                  >
+                    <Icon icon={SlidersHorizontal} />
+                    <span className="blockr-dock-views-label">Manage views</span>
+                  </Button>
+                  <Button
+                    variant="quiet"
+                    className="blockr-dock-views-action"
+                    aria-pressed={tabs}
+                    onPress={() => {
+                      close();
+                      runEdit(core, core.id("blockr.core", "set_option"), { id: core.id("blockr.dock", "view_tabs"), value: !tabs });
+                    }}
+                  >
+                    <span className="blockr-dock-views-label">Show views as tabs</span>
+                    {tabs ? (
+                      <span className="blockr-dock-check">
+                        <Icon icon={Check} />
+                      </span>
+                    ) : null}
+                  </Button>
+                </>
+              )}
+            </Listing>
+          )}
+        </Popover>
+      </DialogTrigger>
       <ElementTooltip
         element={button}
         tip={(el) => {
-          if (opened !== null) return null;
+          if (open) return null;
           if (tabs) return "Views";
           return cutText(el) ? name : null;
         }}
         focus
       />
-      {opened === null ? null : opened.managing ? (
-        <Manage
-          anchor={opened.anchor}
-          keyboard={opened.keyboard}
-          state={state}
-          openFolders={openFolders}
-          onClose={close}
-          onDone={() => {
-            setOpened({ ...opened, managing: false });
-          }}
-        />
-      ) : (
-        <Menu
-          anchor={opened.anchor}
-          label="Views"
-          align="end"
-          groups={[
-            { key: "views", rows: viewRows(core, state, null, open, openFolders) },
-            { key: "actions", rows: actions(opened) },
-          ]}
-          keyboard={opened.keyboard}
-          onClose={close}
-        />
-      )}
     </>
   );
 }
 
-// The rows of a menu that lists the views and folders of a folder, or of the
-// top for null, given the folders that are open: a view's row, the current
-// pick where the view is active, makes the view active, and a folder's row
-// is a fold.
-function viewRows(
-  core: CoreApi,
-  state: DockState,
-  root: FolderId | null,
-  open: ReadonlySet<FolderId>,
-  openFolders: OpenFolders,
-): MenuRow[] {
-  return rowsOf(state, root, open).map(({ entry, depth, open: unfolded }): MenuRow => {
-    const common = { key: keyOf(entry), label: nameOf(state, entry), depth };
-    if ("view" in entry) {
-      return {
-        ...common,
-        current: entry.view === state.active,
-        onSelect: () => {
-          activate(core, state, entry.view);
-        },
-      };
-    }
-    return {
-      ...common,
-      fold: {
-        open: unfolded,
-        onToggle: (on) => {
-          openFolders.set(entry.folder, on);
-        },
-      },
-    };
-  });
+// The height that the popover of the views menu, or of a folder's tab, takes
+// at most, in pixels, where the window has room for it, as the dock's
+// pickers take.
+const MAX_HEIGHT = 320;
+
+interface ListingProps {
+  readonly state: DockState;
+  readonly openFolders: OpenFolders;
+  // The folder whose views and folders the tree lists, or null for the top.
+  readonly root: FolderId | null;
+  // The name of the dialog and of its tree.
+  readonly label: string;
+  // What the dialog holds below the tree.
+  readonly children?: ReactNode;
+  // Closes the popover, as a press on a view picks it.
+  readonly onPick: () => void;
 }
 
-// A drag of a view or a folder by its grip, with where it would land as the
-// pointer lets go.
-interface Drag {
-  readonly entry: Entry;
-  readonly drop: Drop | undefined;
+// The dialog of the views menu, or of a folder's tab, which holds a tree of
+// the views and folders, a view's item of which makes the view the active
+// one.
+// The keyboard's focus starts on the active view's item, where the tree lists
+// it, and on the first item where not.
+function Listing({ state, openFolders, root, label, children, onPick }: ListingProps): ReactElement {
+  const { core } = useDock();
+  const open = useOpenFolders(openFolders);
+  const tree = useRef<HTMLDivElement>(null);
+  useFocusOnDraw(tree, startKey(state, root));
+
+  const views = (items: readonly Item[]): ReactElement[] =>
+    items.map(({ entry, items: held }) => {
+      const key = keyOf(entry);
+      const name = nameOf(state, entry);
+      const content = (
+        <TreeItemContent>
+          <span className="blockr-dock-views-label">{name}</span>
+        </TreeItemContent>
+      );
+      if ("view" in entry) {
+        return (
+          <TreeItem
+            key={key}
+            id={key}
+            textValue={name}
+            data-current={entry.view === state.active ? "" : undefined}
+            onAction={() => {
+              onPick();
+              activate(core, state, entry.view);
+            }}
+          >
+            {content}
+          </TreeItem>
+        );
+      }
+      return (
+        <TreeItem key={key} id={key} textValue={name} hasChildItems>
+          {content}
+          {views(held ?? [])}
+        </TreeItem>
+      );
+    });
+
+  return (
+    <Dialog aria-label={label} className="blockr-dock-views-dialog">
+      <TreeContext value={{ ref: tree }}>
+        <Tree
+          aria-label={label}
+          className="blockr-dock-views-tree"
+          expandedKeys={expandedKeys(open)}
+          onExpandedChange={(keys) => {
+            setOpenFolders(state, openFolders, open, keys);
+          }}
+          renderEmptyState={() => <p className="blockr-dock-views-note">This folder is empty.</p>}
+        >
+          {views(itemsOf(state, root))}
+        </Tree>
+      </TreeContext>
+      {children}
+    </Dialog>
+  );
 }
 
 interface ManageProps {
-  // The button that opened the views menu.
-  readonly anchor: HTMLElement;
-  readonly keyboard: boolean;
   readonly state: DockState;
   readonly openFolders: OpenFolders;
-  readonly onClose: (how: Closing) => void;
   readonly onDone: () => void;
 }
 
-// The views menu in manage mode, a popover in the menu's place: every view
-// and folder that the menu shows, each with its grip, its name and its cross,
-// and below them the buttons that add a view or a folder, and Done.
-// A row is renamed, or asks whether to remove it, one at a time.
-function Manage({ anchor, keyboard, state, openFolders, onClose, onDone }: ManageProps): ReactElement {
+// The views menu in manage mode, a dialog in the menu's popover: a tree of
+// every view and folder, each with its name and its cross, and below it the
+// buttons that add a view or a folder, and Done.
+// An item is renamed, or asks whether to remove its view or folder, one at a
+// time.
+function Manage({ state, openFolders, onDone }: ManageProps): ReactElement {
   const { core } = useDock();
-  const ref = useRef<HTMLDivElement>(null);
   const open = useOpenFolders(openFolders);
-  const rows = rowsOf(state, null, open);
-  const slot = rows.some((row) => "folder" in row.entry);
+  const tree = useRef<HTMLDivElement>(null);
+  useFocusOnDraw(tree, startKey(state, null));
   const [renaming, setRenaming] = useState<string | undefined>(undefined);
   const [confirming, setConfirming] = useState<string | undefined>(undefined);
-  const [drag, setDrag] = useState<Drag | undefined>(undefined);
-  // The drag as the pointer last moved, which a drop reads before React draws
-  // that move.
-  const dragging = useRef<Drag | undefined>(undefined);
-  const rowList = useRef<HTMLDivElement>(null);
+  // The view or folder that a drag moves, from the moment the drag starts
+  // until it ends.
+  const dragging = useRef<Entry | undefined>(undefined);
 
-  useMenuSurface(ref, anchor, { align: "end", keyboard, onClose });
-  useLayoutEffect(() => {
-    ref.current?.focus({ preventScroll: true });
-  }, []);
-
-  // The popover takes the focus from a row that goes, so that it keeps it.
-  const keepFocus = () => {
-    ref.current?.focus({ preventScroll: true, focusVisible: false });
+  // The drop of the view or folder that a drag moves, on the target given, by
+  // the board as it is now, or undefined where it lands nowhere.
+  const dropAt = (target: DropTarget, moving: Entry | undefined): Drop | undefined => {
+    const now = dockState(core.store.board());
+    if (now === undefined || moving === undefined || target.type !== "item") return undefined;
+    const entry = entryOf(target.key);
+    return entry === undefined ? undefined : dropOn(now, moving, { entry, position: target.dropPosition });
   };
 
-  const follow = (next: Drag | undefined) => {
-    dragging.current = next;
-    setDrag(next);
-  };
+  const { dragAndDropHooks } = useDragAndDrop({
+    getItems: (keys) => [...keys].map((key) => ({ "text/plain": String(key) })),
+    getAllowedDropOperations: () => ["move"],
+    onDragStart: (event) => {
+      const [key] = [...event.keys];
+      dragging.current = key === undefined ? undefined : entryOf(key);
+      setConfirming(undefined);
+    },
+    onDragEnd: () => {
+      dragging.current = undefined;
+    },
+    getDropOperation: (target) => (dropAt(target, dragging.current) === undefined ? "cancel" : "move"),
+    onMove: (event) => {
+      const [key] = [...event.keys];
+      const moving = key === undefined ? undefined : entryOf(key);
+      const drop = dropAt(event.target, moving);
+      if (moving !== undefined && drop !== undefined) move(core, openFolders, moving, drop);
+    },
+  });
 
   const addView = () => {
     void applied(core, core.id("blockr.dock", "add_view"), {}).then((done) => {
@@ -329,219 +381,123 @@ function Manage({ anchor, keyboard, state, openFolders, onClose, onDone }: Manag
     });
   };
 
-  const grip = (entry: Entry): GripHandlers => ({
-    onPointerDown(event) {
-      if (event.button !== 0) return;
-      event.preventDefault();
-      event.currentTarget.setPointerCapture(event.pointerId);
-      setConfirming(undefined);
-      follow({ entry, drop: undefined });
-    },
-    onPointerMove(event) {
-      const el = rowList.current;
-      if (dragging.current === undefined || el === null) return;
-      scrollNearEdge(ref.current, event.clientY);
-      follow({ entry, drop: dropAt(state, rows, spansOf(el), event.clientY, entry) });
-    },
-    onPointerUp() {
-      const drop = dragging.current?.drop;
-      follow(undefined);
-      if (drop !== undefined) move(core, openFolders, entry, drop);
-    },
-    onPointerCancel() {
-      follow(undefined);
-    },
-  });
-
-  return (
-    <div
-      ref={ref}
-      popover="auto"
-      role="dialog"
-      aria-label="Manage views"
-      tabIndex={-1}
-      className="blockr-dock-menu blockr-dock-views-manage"
-      data-align="end"
-      data-depth={0}
-      onToggle={(event) => {
-        if (event.newState === "closed") onClose({ restore: false, pointer: false });
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        event.stopPropagation();
-        onClose({ restore: true, pointer: false });
-      }}
-    >
-      <div ref={rowList} className="blockr-dock-views-rows">
-        {rows.map((row, i) => {
-          const { entry } = row;
-          const key = keyOf(entry);
-          const name = nameOf(state, entry);
-          if (confirming === key) {
-            return (
-              <ConfirmRow
-                key={key}
+  const managed = (items: readonly Item[]): ReactElement[] =>
+    items.map(({ entry, items: held }) => {
+      const key = keyOf(entry);
+      const name = nameOf(state, entry);
+      return (
+        <TreeItem key={key} id={key} textValue={name} hasChildItems={held !== undefined}>
+          <TreeItemContent>
+            {confirming === key ? (
+              <Confirm
                 name={name}
-                depth={row.depth}
                 onRemove={() => {
-                  keepFocus();
                   setConfirming(undefined);
+                  // The dialog takes the focus from the item that goes, so
+                  // that the popover keeps it.
+                  tree.current?.closest<HTMLElement>('[role="dialog"]')?.focus();
                   remove(core, entry);
                 }}
                 onCancel={() => {
                   setConfirming(undefined);
                 }}
               />
-            );
-          }
-          return (
-            <ManagedRow
-              key={key}
-              row={row}
-              name={name}
-              slot={slot}
-              renaming={renaming === key}
-              removable={removable(core, entry)}
-              dragging={drag !== undefined && sameEntry(drag.entry, entry)}
-              mark={drag?.drop?.mark.row === i ? drag.drop.mark : undefined}
-              grip={grip(entry)}
-              onFold={() => {
-                if ("folder" in entry) openFolders.set(entry.folder, !row.open);
-              }}
-              onRename={() => {
-                setConfirming(undefined);
-                setRenaming(key);
-              }}
-              onRenamed={(next) => {
-                rename(core, entry, next);
-              }}
-              onRenameDone={() => {
-                setRenaming(undefined);
-              }}
-              onConfirm={() => {
-                setRenaming(undefined);
-                setConfirming(key);
-              }}
-            />
-          );
-        })}
-      </div>
-      <hr className="blockr-dock-menu-divider" />
-      <div className="blockr-dock-views-foot">
-        <button type="button" className="blockr-dock-views-add" onClick={addView}>
-          <Icon icon={Plus} />
-          New view
-        </button>
-        <button type="button" className="blockr-dock-views-add" onClick={addFolder}>
-          <Icon icon={Plus} />
-          New folder
-        </button>
-        <button
-          type="button"
-          className="blockr-dock-views-done"
-          onClick={() => {
-            keepFocus();
-            onDone();
+            ) : (
+              <Managed
+                tree={tree}
+                itemKey={key}
+                entry={entry}
+                name={name}
+                renaming={renaming === key}
+                removable={removable(core, entry)}
+                onRename={() => {
+                  setConfirming(undefined);
+                  setRenaming(key);
+                }}
+                onRenamed={(next) => {
+                  rename(core, entry, next);
+                }}
+                onRenameDone={() => {
+                  setRenaming(undefined);
+                }}
+                onConfirm={() => {
+                  setRenaming(undefined);
+                  setConfirming(key);
+                }}
+              />
+            )}
+          </TreeItemContent>
+          {held === undefined ? null : managed(held)}
+        </TreeItem>
+      );
+    });
+
+  return (
+    <Dialog aria-label="Manage views" className="blockr-dock-views-dialog blockr-dock-views-manage">
+      <TreeContext value={{ ref: tree }}>
+        <Tree
+          aria-label="Views"
+          className="blockr-dock-views-tree"
+          keyboardNavigationBehavior={renaming === undefined ? "arrow" : "tab"}
+          dragAndDropHooks={dragAndDropHooks}
+          expandedKeys={expandedKeys(open)}
+          onExpandedChange={(keys) => {
+            setOpenFolders(state, openFolders, open, keys);
           }}
         >
+          {managed(itemsOf(state, null))}
+        </Tree>
+      </TreeContext>
+      <Separator className="blockr-dock-views-divider" />
+      <div className="blockr-dock-views-foot">
+        <Button variant="quiet" className="blockr-dock-views-add" onPress={addView}>
+          <Icon icon={Plus} />
+          New view
+        </Button>
+        <Button variant="quiet" className="blockr-dock-views-add" onPress={addFolder}>
+          <Icon icon={Plus} />
+          New folder
+        </Button>
+        <Button variant="secondary" className="blockr-dock-views-done" onPress={onDone}>
           Done
-        </button>
+        </Button>
       </div>
-    </div>
+    </Dialog>
   );
 }
 
-// The handlers of a row's grip, through which a drag moves its view or
-// folder: the grip keeps the pointer from the moment it goes down on it
-// until it lets go.
-interface GripHandlers {
-  readonly onPointerDown: (event: PointerEvent<HTMLSpanElement>) => void;
-  readonly onPointerMove: (event: PointerEvent<HTMLSpanElement>) => void;
-  readonly onPointerUp: () => void;
-  readonly onPointerCancel: () => void;
-}
-
-interface ManagedRowProps {
-  readonly row: Row;
+interface ManagedProps {
+  readonly tree: RefObject<HTMLDivElement | null>;
+  // The key of the item that holds it.
+  readonly itemKey: string;
+  readonly entry: Entry;
   readonly name: string;
-  // Whether the row leaves room for a folder's chevron, since a folder's row
-  // shows.
-  readonly slot: boolean;
   readonly renaming: boolean;
   readonly removable: boolean;
-  // Whether a drag moves the row's view or folder.
-  readonly dragging: boolean;
-  // Where a drag would land, where the row marks it.
-  readonly mark: Mark | undefined;
-  readonly grip: GripHandlers;
-  readonly onFold: () => void;
   readonly onRename: () => void;
   readonly onRenamed: (name: string) => void;
   readonly onRenameDone: () => void;
   readonly onConfirm: () => void;
 }
 
-// A row of the menu in manage mode.
-// Where the keyboard ends a rename, with Enter or Escape, the name takes the
-// focus back from the field, so that the keyboard stays on the row.
-function ManagedRow({
-  row,
-  name,
-  slot,
-  renaming,
-  removable,
-  dragging,
-  mark,
-  grip,
-  onFold,
-  onRename,
-  onRenamed,
-  onRenameDone,
-  onConfirm,
-}: ManagedRowProps): ReactElement {
-  const el = useRef<HTMLDivElement>(null);
-  const nameButton = useRef<HTMLButtonElement>(null);
+// What an item of manage mode holds besides its drag button and its chevron:
+// the name of its view or folder, or the field that renames it, and its
+// cross.
+// Where the keyboard ends a rename, with Enter or Escape, the item's name takes
+// the focus back from the field, so that the keyboard stays on the item.
+function Managed({ tree, itemKey, entry, name, renaming, removable, onRename, onRenamed, onRenameDone, onConfirm }: ManagedProps): ReactElement {
+  const [nameButton, setNameButton] = useState<HTMLButtonElement | null>(null);
   const refocus = useRef(false);
-  const { entry } = row;
   const isView = "view" in entry;
 
   useLayoutEffect(() => {
-    if (renaming || !refocus.current) return;
+    if (renaming || !refocus.current || nameButton === null) return;
     refocus.current = false;
-    nameButton.current?.focus();
-  }, [renaming]);
+    nameButton.focus();
+  }, [renaming, nameButton]);
 
-  const style = { ...depthStyle(row.depth), ...(mark === undefined ? {} : { "--drop-depth": mark.depth }) } as CSSProperties;
   return (
-    <div
-      ref={el}
-      className="blockr-dock-views-managed"
-      data-row=""
-      data-drop={mark?.at}
-      data-dragging={dragging ? "" : undefined}
-      style={style}
-    >
-      <span className="blockr-dock-views-grip" aria-hidden="true" {...grip}>
-        <Icon icon={GripVertical} size={12} />
-      </span>
-      {isView ? (
-        slot ? (
-          <span className="blockr-dock-views-slot" />
-        ) : null
-      ) : (
-        <button
-          type="button"
-          className="blockr-dock-views-fold"
-          aria-expanded={row.open}
-          aria-label={`${row.open ? "Close" : "Open"} the folder ${name}`}
-          onClick={onFold}
-        >
-          <span className="blockr-dock-chevron">
-            <Icon icon={ChevronDown} size={12} />
-          </span>
-        </button>
-      )}
+    <>
       {renaming ? (
         <NameField
           name={name}
@@ -549,61 +505,55 @@ function ManagedRow({
           className="blockr-dock-views-field"
           onSubmit={onRenamed}
           onDone={() => {
-            const doc = el.current?.ownerDocument;
-            refocus.current = doc !== undefined && el.current?.contains(doc.activeElement) === true;
+            const item = itemElement(tree, itemKey);
+            refocus.current = item?.contains(item.ownerDocument.activeElement) === true;
             onRenameDone();
           }}
         />
       ) : (
-        <button
-          ref={nameButton}
-          type="button"
-          className="blockr-dock-views-name"
-          onClick={onRename}
-          {...cutTip((cut) => (cut ? `${name}\nClick to rename` : "Click to rename"))}
-        >
-          {name}
-        </button>
+        <>
+          <Button ref={setNameButton} variant="quiet" className="blockr-dock-views-name" onPress={onRename}>
+            <span className="blockr-dock-views-label">{name}</span>
+          </Button>
+          <ElementTooltip
+            element={nameButton}
+            tip={(el) => (cutText(el) ? [{ text: name }, { text: "Click to rename", muted: true }] : "Click to rename")}
+            focus
+          />
+        </>
       )}
       {removable ? (
-        <button
-          type="button"
-          className="blockr-dock-views-remove"
-          aria-label={`Remove ${name}`}
-          title={isView ? "Remove view" : "Remove folder"}
-          onClick={onConfirm}
-        >
-          <Icon icon={X} size={10} />
-        </button>
+        <TooltipTrigger>
+          <Button variant="quiet" className="blockr-dock-views-remove" aria-label={`Remove ${name}`} onPress={onConfirm}>
+            <Icon icon={X} size={12} />
+          </Button>
+          <Tooltip>{isView ? "Remove view" : "Remove folder"}</Tooltip>
+        </TooltipTrigger>
       ) : null}
-    </div>
+    </>
   );
 }
 
-interface ConfirmRowProps {
+interface ConfirmProps {
   readonly name: string;
-  readonly depth: number;
   readonly onRemove: () => void;
   readonly onCancel: () => void;
 }
 
-// A row that asks whether to remove its view or folder, in the row's place,
-// as today's views menu asks.
+// What an item holds while it asks whether to remove its view or folder, in
+// the place of its name and its cross, as today's views menu asks.
 // Its Remove button takes the focus, and only that button removes.
-// Escape, or the focus leaving the row, as a click elsewhere moves it, takes
-// the question back.
-function ConfirmRow({ name, depth, onRemove, onCancel }: ConfirmRowProps): ReactElement {
-  const removeButton = useRef<HTMLButtonElement>(null);
+// Escape, or the focus leaving the question, as a press elsewhere moves it,
+// takes the question back.
+function Confirm({ name, onRemove, onCancel }: ConfirmProps): ReactElement {
+  const [removeButton, setRemoveButton] = useState<HTMLButtonElement | null>(null);
   useLayoutEffect(() => {
-    removeButton.current?.focus();
-  }, []);
+    removeButton?.focus();
+  }, [removeButton]);
   return (
     <div
-      className="blockr-dock-views-managed"
-      data-row=""
-      data-confirming=""
-      style={depthStyle(depth)}
-      onBlur={(event: FocusEvent<HTMLDivElement>) => {
+      className="blockr-dock-views-confirming"
+      onBlur={(event) => {
         const next = event.relatedTarget;
         if (!(next instanceof Node) || !event.currentTarget.contains(next)) onCancel();
       }}
@@ -614,10 +564,10 @@ function ConfirmRow({ name, depth, onRemove, onCancel }: ConfirmRowProps): React
         onCancel();
       }}
     >
-      <span className="blockr-dock-views-confirm-text">{`Remove “${name}”?`}</span>
-      <button ref={removeButton} type="button" className="blockr-dock-views-confirm" onClick={onRemove}>
+      <span className="blockr-dock-views-label">{`Remove “${name}”?`}</span>
+      <Button ref={setRemoveButton} variant="destructive" className="blockr-dock-views-confirm" onPress={onRemove}>
         Remove
-      </button>
+      </Button>
     </div>
   );
 }
@@ -676,51 +626,37 @@ interface FolderTabProps {
   readonly openFolders: OpenFolders;
 }
 
-// The tab of a folder, which opens a menu of what the folder holds, at the end
-// of the page's body, outside the line of tabs, as the comment at the top of
-// this file says.
+// The tab of a folder, which opens a popover with a tree of what the folder
+// holds, as the comment at the top of this file says.
 function FolderTab({ state, folder, current, openFolders }: FolderTabProps): ReactElement {
-  const { core } = useDock();
-  const open = useOpenFolders(openFolders);
-  const [opened, setOpened] = useState<{ readonly anchor: HTMLElement; readonly keyboard: boolean } | null>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const props = useMenuButton(
-    opened !== null,
-    (anchor, keyboard) => {
-      openFolders.open(activeHolders(state));
-      setOpened({ anchor, keyboard });
-    },
-    () => {
-      setOpened(null);
-    },
-  );
-  const close = useCallback((how: Closing) => {
-    setOpened(null);
-    if (how.restore) button.current?.focus({ preventScroll: true, focusVisible: !how.pointer });
-  }, []);
+  const [open, setOpen] = useState(false);
   const name = nameOf(state, { folder });
   return (
-    <>
-      <button ref={button} type="button" className="blockr-dock-tab" aria-current={current ? "true" : undefined} {...props}>
+    <DialogTrigger
+      isOpen={open}
+      onOpenChange={(next) => {
+        if (next) openFolders.open(activeHolders(state));
+        setOpen(next);
+      }}
+    >
+      <Button variant="quiet" className="blockr-dock-tab" aria-current={current ? "true" : undefined}>
         {name}
         <span className="blockr-dock-chevron">
           <Icon icon={ChevronDown} size={12} />
         </span>
-      </button>
-      {opened === null
-        ? null
-        : createPortal(
-            <Menu
-              anchor={opened.anchor}
-              label={name}
-              groups={[{ key: "views", rows: viewRows(core, state, folder, open, openFolders) }]}
-              note="This folder is empty."
-              keyboard={opened.keyboard}
-              onClose={close}
-            />,
-            opened.anchor.ownerDocument.body,
-          )}
-    </>
+      </Button>
+      <Popover placement="bottom start" maxHeight={MAX_HEIGHT} className="blockr-dock-views-popover">
+        <Listing
+          state={state}
+          openFolders={openFolders}
+          root={folder}
+          label={name}
+          onPick={() => {
+            setOpen(false);
+          }}
+        />
+      </Popover>
+    </DialogTrigger>
   );
 }
 
@@ -728,6 +664,66 @@ function FolderTab({ state, folder, current, openFolders }: FolderTabProps): Rea
 // closes.
 function useOpenFolders(openFolders: OpenFolders): ReadonlySet<FolderId> {
   return useSyncExternalStore(openFolders.subscribe, openFolders.get);
+}
+
+// The keys of the items of the folders that are open, which a tree shows
+// expanded.
+function expandedKeys(open: ReadonlySet<FolderId>): Set<Key> {
+  return new Set([...open].map((folder) => keyOf({ folder })));
+}
+
+// Opens and closes the folders whose items a tree expands or collapses, given
+// the keys of the items that it now shows expanded.
+function setOpenFolders(state: DockState, openFolders: OpenFolders, open: ReadonlySet<FolderId>, keys: ReadonlySet<Key>): void {
+  for (const folder of Object.keys(state.folders)) {
+    const on = keys.has(keyOf({ folder }));
+    if (on !== open.has(folder)) openFolders.set(folder, on);
+  }
+}
+
+// The element of a tree's item, by the item's key, where the tree draws it.
+function itemElement(tree: RefObject<HTMLDivElement | null>, key: string): HTMLElement | null {
+  return tree.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`) ?? null;
+}
+
+// Gives the keyboard's focus to a tree's item as the component that holds the
+// tree mounts, by the item's key, once the tree draws the item, or to none for
+// null.
+// React Aria draws the items of a tree only after the tree's first render, so
+// the item may not be there as the component mounts.
+// The tree then has an item with the focus before the user presses a button in
+// an item, such as its cross.
+// Otherwise, where the keyboard or a screen reader presses that button, React
+// Aria moves the focus to the tree's first item, as the tree takes the focus.
+function useFocusOnDraw(tree: RefObject<HTMLDivElement | null>, given: string | null): void {
+  const [key] = useState(given);
+  useEffect(() => {
+    const root = tree.current;
+    if (key === null || root === null) return undefined;
+    const focus = (): boolean => {
+      const item = itemElement(tree, key);
+      item?.focus();
+      return item !== null;
+    };
+    if (focus()) return undefined;
+    const observer = new MutationObserver(() => {
+      if (focus()) observer.disconnect();
+    });
+    observer.observe(root, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+    };
+  }, [tree, key]);
+}
+
+// The key of the item that takes the keyboard's focus as a tree opens that
+// lists a folder's views and folders, or those of the top for null: the active
+// view's, where the tree lists it, and the first item's where not, or null for
+// a tree without items.
+function startKey(state: DockState, root: FolderId | null): string | null {
+  if (state.active !== null && (root === null || activeHolders(state).includes(root))) return keyOf({ view: state.active });
+  const [first] = itemsOf(state, root);
+  return first === undefined ? null : keyOf(first.entry);
 }
 
 // The folders that hold the active view.
@@ -745,23 +741,6 @@ function reveal(line: HTMLElement | null): void {
   const at = tab.getBoundingClientRect();
   if (at.left < bounds.left) line.scrollLeft -= bounds.left - at.left;
   else if (at.right > bounds.right) line.scrollLeft += at.right - bounds.right;
-}
-
-// Scrolls manage mode as a drag nears its top or its bottom edge, so that a
-// drag reaches the rows out of view.
-function scrollNearEdge(panel: HTMLElement | null, y: number): void {
-  if (panel === null) return;
-  const { top, bottom } = panel.getBoundingClientRect();
-  if (y < top + EDGE) panel.scrollTop -= STEP;
-  else if (y > bottom - EDGE) panel.scrollTop += STEP;
-}
-
-// Where each row of manage mode sits on the screen, in their order.
-function spansOf(rowList: HTMLElement): Span[] {
-  return [...rowList.querySelectorAll<HTMLElement>(":scope > [data-row]")].map((row) => {
-    const { top, bottom } = row.getBoundingClientRect();
-    return { top, bottom };
-  });
 }
 
 // Runs one of the dock's commands as an edit, and gives whether the board
@@ -810,15 +789,4 @@ function move(core: CoreApi, openFolders: OpenFolders, entry: Entry, drop: Drop)
 // The name of a view or a folder.
 function nameOf(state: DockState, entry: Entry): string {
   return ("view" in entry ? state.views[entry.view]?.name : state.folders[entry.folder]?.name) ?? "";
-}
-
-// The key of a view's or a folder's row, which differs between a view and a
-// folder of the same id.
-function keyOf(entry: Entry): string {
-  return "view" in entry ? `view:${entry.view}` : `folder:${entry.folder}`;
-}
-
-// How deep a row of manage mode sits, which indents it.
-function depthStyle(depth: number): CSSProperties {
-  return { "--depth": depth } as CSSProperties;
 }

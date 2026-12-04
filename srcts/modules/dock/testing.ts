@@ -93,17 +93,6 @@ export async function waitFor<T>(check: () => T, within = 1000): Promise<T> {
   }
 }
 
-// The tests run on happy-dom, which has no Popover API, with which the dock
-// shows the views menu's own menus in the top layer and hides them again
-// (./menu.tsx).
-// So the tests give every element a showPopover() and a hidePopover() that do
-// nothing, and read what the dock draws.
-for (const method of ["showPopover", "hidePopover"]) {
-  if (!(method in HTMLElement.prototype)) {
-    Object.defineProperty(HTMLElement.prototype, method, { configurable: true, value: () => undefined });
-  }
-}
-
 // R's reply to hello in an app that runs the dock in place of core's basic
 // frontend, beside core's other plugins.
 // The entry of the dock plugin's class gives the class's package and id, its

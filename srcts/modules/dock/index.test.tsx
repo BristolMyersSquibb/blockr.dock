@@ -1348,23 +1348,20 @@ describe("the dock's stylesheet", () => {
     }
   });
 
-  test("keeps pixels in no padding, margin, gap or height but those of the drawings, the hairlines and the offsets that blockr.ui and dockview take in pixels", () => {
+  test("keeps pixels in no padding, margin, gap or height but those of the drawings, the hairlines and the offsets that dockview takes in pixels", () => {
     const spacing = /^(?:padding|margin|gap|row-gap|column-gap)(?:-[\w-]+)?$/;
     const heights = /^(?:min-)?height$/;
-    // Where pixels stay: the margin of what only a screen reader hears, the
-    // offsets of a menu from its button, as blockr.ui's popovers take theirs
-    // in script, and dockview's margin between a tab's name and its close
-    // button, which a rail's tab moves.
+    // Where pixels stay: the margin of what only a screen reader hears, and
+    // dockview's margin between a tab's name and its close button, which a
+    // rail's tab moves.
     const offsets = [
       ".blockr-dock-visually-hidden",
-      ".blockr-dock-menu",
-      '.blockr-dock-menu:not([data-depth="0"])',
       ".blockr-dock .dv-tabs-container-vertical .dv-default-tab-content",
     ];
     // The drawings, whose heights stay in pixels: the dots, the line where a
     // drag would land, a rule, and the output, at whose height a plot is
     // drawn.
-    const drawings = /::before|::after|\.blockr-dock-visually-hidden|\.blockr-dock-menu-divider|^\.blockr-card-output$/;
+    const drawings = /::before|::after|\.blockr-dock-visually-hidden|^\.blockr-card-output$/;
     for (const { selector, property, value } of OWN) {
       const at = `${selector} { ${property}: ${value} }`;
       // A hairline: the 1px edge of a field, which the margin of its frame
@@ -1378,7 +1375,7 @@ describe("the dock's stylesheet", () => {
 
   test("draws each shadow from a theme variable, and its rings and lines without a blur", () => {
     const shadows = OWN.filter(({ property }) => property === "box-shadow" || property === "--blockr-card-focus-ring");
-    expect(shadows.map(({ value }) => value)).toContain("var(--bk-shadow-md)");
+    expect(shadows.map(({ value }) => value)).toContain("var(--bk-shadow-lg)");
     for (const { selector, property, value } of shadows) {
       if (/^var\(--(?:bk-shadow-(?:sm|md|lg)|blockr-card-focus-ring)\)$/.test(value)) continue;
       // Each layer of the shadow, outside the commas of its colour's mix: its

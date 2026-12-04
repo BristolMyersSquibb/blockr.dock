@@ -1,10 +1,11 @@
-// The rows of a menu of views and folders, and where a drag among them lands.
+// The items of a tree of views and folders, and where a drag among them
+// lands.
 
 import { describe, expect, test } from "vitest";
 import { defaultState } from "../../state/index.ts";
 import type { DockState, Entry, Folder, FolderId, View } from "../../state/index.ts";
-import { dropAt, rowsOf } from "./views-list.ts";
-import type { Row } from "./views-list.ts";
+import { dropOn, entryOf, itemsOf, keyOf } from "./views-list.ts";
+import type { Item, Target } from "./views-list.ts";
 
 function view(folder: FolderId | null, index: string): View {
   return { name: "View", folder, index, grid: { orientation: "horizontal", children: [], sizes: [] } };
@@ -28,143 +29,90 @@ const state: DockState = {
   active: "overview",
 };
 
-// Each row as its entry and its depth.
-function listed(rows: readonly Row[]): [Entry, number][] {
-  return rows.map((row) => [row.entry, row.depth]);
+// Each item as its key, followed by the items that a folder holds, indented by
+// two spaces.
+function listed(items: readonly Item[], depth = 0): string[] {
+  return items.flatMap(({ entry, items: held }) => [`${"  ".repeat(depth)}${keyOf(entry)}`, ...listed(held ?? [], depth + 1)]);
 }
 
-describe("rowsOf()", () => {
-  test("lists the views and folders of the top, with what an open folder holds below its row", () => {
-    expect(listed(rowsOf(state, null, new Set()))).toEqual([
-      [{ view: "overview" }, 0],
-      [{ folder: "safety" }, 0],
-      [{ view: "listing" }, 0],
+describe("itemsOf()", () => {
+  test("lists the views and folders of the top, each folder with what it holds", () => {
+    expect(listed(itemsOf(state, null))).toEqual([
+      "view:overview",
+      "folder:safety",
+      "  view:ae",
+      "  folder:nested",
+      "    view:labs",
+      "view:listing",
     ]);
-    expect(listed(rowsOf(state, null, new Set(["safety", "nested"])))).toEqual([
-      [{ view: "overview" }, 0],
-      [{ folder: "safety" }, 0],
-      [{ view: "ae" }, 1],
-      [{ folder: "nested" }, 1],
-      [{ view: "labs" }, 2],
-      [{ view: "listing" }, 0],
-    ]);
-    // A closed folder hides what it holds, the folders open in it included.
-    expect(listed(rowsOf(state, null, new Set(["nested"])))).toHaveLength(3);
+    // A view holds no items, and an empty folder holds none.
+    expect(itemsOf(state, null)[0]?.items).toBeUndefined();
+    expect(itemsOf({ ...defaultState, folders: { empty: folder(null, "a0") } }, null)).toEqual([{ entry: { folder: "empty" }, items: [] }]);
   });
 
-  test("gives each row the folder that lists it, and whether a folder shows open", () => {
-    const rows = rowsOf(state, null, new Set(["safety"]));
-    expect(rows.map((row) => row.folder)).toEqual([null, null, "safety", "safety", null]);
-    expect(rows.map((row) => row.open)).toEqual([false, true, false, false, false]);
+  test("lists what a folder holds, for the popover of its tab", () => {
+    expect(listed(itemsOf(state, "safety"))).toEqual(["view:ae", "folder:nested", "  view:labs"]);
   });
 
-  test("lists what a folder holds, for the menu of its tab", () => {
-    expect(listed(rowsOf(state, "safety", new Set(["nested"])))).toEqual([
-      [{ view: "ae" }, 0],
-      [{ folder: "nested" }, 0],
-      [{ view: "labs" }, 1],
-    ]);
-  });
-
-  test("shows a folder closed where the menu lists it again inside itself", () => {
+  test("lists at the top the folders that sit in themselves", () => {
     const loop: DockState = {
       ...defaultState,
       views: { inside: view("x", "a0") },
       folders: { x: folder("y", "a0"), y: folder("x", "a1") },
     };
-    // Both folders sit in themselves, so the navigation lists both at the top.
-    expect(listed(rowsOf(loop, null, new Set(["x", "y"])))).toEqual([
-      [{ folder: "x" }, 0],
-      [{ view: "inside" }, 1],
-      [{ folder: "y" }, 0],
-    ]);
-    expect(listed(rowsOf(loop, "x", new Set(["x"])))).toEqual([[{ view: "inside" }, 0]]);
+    expect(listed(itemsOf(loop, null))).toEqual(["folder:x", "  view:inside", "folder:y"]);
+    expect(listed(itemsOf(loop, "x"))).toEqual(["view:inside"]);
   });
 });
 
-describe("dropAt()", () => {
-  // The rows with Safety open, each 34 pixels high from the top of the
-  // window: Overview, Safety, Adverse events, Nested and Listing.
-  const rows = rowsOf(state, null, new Set(["safety"]));
-  const spans = rows.map((_, i) => ({ top: 34 * i, bottom: 34 * (i + 1) }));
-  const at = (y: number, moving: Entry) => dropAt(state, rows, spans, y, moving);
+describe("the key of an item", () => {
+  test("names a view or a folder, and gives it back", () => {
+    expect(keyOf({ view: "ae" })).toBe("view:ae");
+    expect(keyOf({ folder: "safety" })).toBe("folder:safety");
+    expect(entryOf("view:ae")).toEqual({ view: "ae" });
+    expect(entryOf("folder:safety")).toEqual({ folder: "safety" });
+    // An id may hold the separator.
+    expect(entryOf(keyOf({ view: "a:b" }))).toEqual({ view: "a:b" });
+    expect(entryOf("ae")).toBeUndefined();
+  });
+});
 
-  test("puts a view before or after the view under the pointer, in that view's folder", () => {
-    expect(at(10, { view: "listing" })).toEqual({
-      folder: null,
-      before: { view: "overview" },
-      mark: { row: 0, at: "above", depth: 0 },
-    });
-    expect(at(95, { view: "listing" })).toEqual({
-      folder: "safety",
-      before: { folder: "nested" },
-      mark: { row: 2, at: "below", depth: 1 },
-    });
-    expect(at(-5, { view: "listing" })?.before).toEqual({ view: "overview" });
+describe("dropOn()", () => {
+  const on = (moving: Entry, entry: Entry, position: Target["position"]) => dropOn(state, moving, { entry, position });
+
+  test("puts a view or a folder last in a folder that it drops on", () => {
+    expect(on({ view: "listing" }, { folder: "safety" }, "on")).toEqual({ folder: "safety", before: undefined });
+    expect(on({ view: "overview" }, { folder: "nested" }, "on")).toEqual({ folder: "nested", before: undefined });
   });
 
-  test("puts it before or after a folder over the edges of the folder's row, and first in an open one", () => {
-    expect(at(40, { view: "listing" })).toEqual({
-      folder: null,
-      before: { folder: "safety" },
-      mark: { row: 1, at: "above", depth: 0 },
-    });
-    expect(at(66, { view: "listing" })).toEqual({
-      folder: "safety",
-      before: { view: "ae" },
-      mark: { row: 1, at: "below", depth: 1 },
-    });
-    // Nested is closed, so a drop below its row goes after it, last in Safety.
-    expect(at(132, { view: "listing" })).toEqual({
-      folder: "safety",
-      before: undefined,
-      mark: { row: 3, at: "below", depth: 1 },
-    });
+  test("puts it before or after a view or a folder, in the folder that lists it", () => {
+    expect(on({ view: "listing" }, { view: "overview" }, "before")).toEqual({ folder: null, before: { view: "overview" } });
+    expect(on({ view: "listing" }, { view: "ae" }, "after")).toEqual({ folder: "safety", before: { folder: "nested" } });
+    expect(on({ view: "listing" }, { folder: "safety" }, "before")).toEqual({ folder: null, before: { folder: "safety" } });
+    // After the last in its folder, it goes last there.
+    expect(on({ view: "listing" }, { folder: "nested" }, "after")).toEqual({ folder: "safety", before: undefined });
+    expect(on({ view: "overview" }, { view: "listing" }, "after")).toEqual({ folder: null, before: undefined });
   });
 
-  test("puts it last in a folder over the middle of the folder's row", () => {
-    expect(at(51, { view: "listing" })).toEqual({
-      folder: "safety",
-      before: undefined,
-      mark: { row: 1, at: "into", depth: 1 },
-    });
-    expect(at(119, { view: "overview" })).toEqual({
-      folder: "nested",
-      before: undefined,
-      mark: { row: 3, at: "into", depth: 2 },
-    });
-  });
-
-  test("puts it last at the top below the last row", () => {
-    expect(at(200, { view: "overview" })).toEqual({
-      folder: null,
-      before: undefined,
-      mark: { row: 4, at: "below", depth: 0 },
-    });
+  test("lands nowhere on a view", () => {
+    expect(on({ view: "listing" }, { view: "overview" }, "on")).toBeUndefined();
   });
 
   test("lands nowhere where the view or folder would stay where it is", () => {
-    expect(at(140, { view: "listing" })).toBeUndefined();
-    expect(at(160, { view: "listing" })).toBeUndefined();
-    expect(at(200, { view: "listing" })).toBeUndefined();
+    expect(on({ view: "listing" }, { view: "listing" }, "before")).toBeUndefined();
+    expect(on({ view: "listing" }, { folder: "safety" }, "after")).toBeUndefined();
     // Overview sits right before Safety already.
-    expect(at(25, { view: "overview" })).toBeUndefined();
-    expect(at(40, { view: "overview" })).toBeUndefined();
+    expect(on({ view: "overview" }, { folder: "safety" }, "before")).toBeUndefined();
+    // Labs sits alone in Nested already.
+    expect(on({ view: "labs" }, { folder: "nested" }, "on")).toBeUndefined();
   });
 
   test("lands nowhere where a folder would go into itself or into a folder that it holds", () => {
-    expect(at(51, { folder: "safety" })).toBeUndefined();
-    expect(at(80, { folder: "safety" })).toBeUndefined();
-    expect(at(119, { folder: "safety" })).toBeUndefined();
-    expect(at(10, { folder: "safety" })).toEqual({
-      folder: null,
-      before: { view: "overview" },
-      mark: { row: 0, at: "above", depth: 0 },
-    });
-    expect(at(140, { folder: "nested" })?.folder).toBeNull();
-  });
-
-  test("lands nowhere in a menu without rows", () => {
-    expect(dropAt(defaultState, [], [], 10, { view: "overview" })).toBeUndefined();
+    expect(on({ folder: "safety" }, { folder: "safety" }, "on")).toBeUndefined();
+    expect(on({ folder: "safety" }, { folder: "nested" }, "on")).toBeUndefined();
+    expect(on({ folder: "safety" }, { view: "ae" }, "before")).toBeUndefined();
+    expect(on({ folder: "safety" }, { view: "labs" }, "after")).toBeUndefined();
+    expect(on({ folder: "safety" }, { view: "overview" }, "before")).toEqual({ folder: null, before: { view: "overview" } });
+    expect(on({ folder: "nested" }, { view: "listing" }, "after")).toEqual({ folder: null, before: undefined });
   });
 });

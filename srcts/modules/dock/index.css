@@ -5,10 +5,9 @@
  * root, `.blockr-dock`, under the bar above it, `.blockr-dock-bar`, under the
  * options sidebar beside it, `.blockr-dock-sidebar`, under the region of
  * toasts, `.blockr-dock-toasts`, under the dock's pickers,
- * `.blockr-dock-picker`, and under the dock's
- * tooltips, `.blockr-dock-tip`, which blockr.ui's components draw at the end
- * of the page's body, and under the views menu's own menus,
- * `.blockr-dock-menu`, which the browser draws in the top layer.
+ * `.blockr-dock-picker`, under the dock's tooltips, `.blockr-dock-tip`, and
+ * under the popovers of the views menu, `.blockr-dock-views-popover`, which
+ * blockr.ui's components draw at the end of the page's body.
  */
 @import "dockview-react/dist/styles/dockview.css";
 @import "./card/card.css";
@@ -246,170 +245,6 @@
 
 .blockr-dock-tip .blockr-dock-tip-line[data-muted] {
   color: var(--bk-color-muted-foreground);
-}
-
-/*
- * A menu of the views menu's own (./menu.tsx): the views menu and the menu of
- * a folder's tab.
- * It is the design system's floating surface, a popover in the top layer:
- * the popover's colours, a 1px border, the large radius and shadow-md, 180 to
- * 320 pixels wide and up to 320 pixels tall, then scrolling.
- * Its rows are 32 pixels tall, as the rows of blockr.ui's lists are, in the
- * base size of text, with the small radius and 10px to the sides, inside 4px
- * of padding, as blockr.ui's menu has.
- * It sits 4px below the button that opened it, lined up with the button's
- * left edge, or its right edge for a menu that its data-align puts at the
- * end, and flips where the window has no room for it there.
- * The button takes the menu's anchor name while the menu is open, which the
- * menu names as its anchor.
- */
-.blockr-dock-menu {
-  box-sizing: border-box;
-  min-width: 180px;
-  max-width: min(320px, calc(100vw - 16px));
-  max-height: min(320px, calc(100vh - 16px));
-  overflow-y: auto;
-  padding: calc(var(--bk-spacing) * 1);
-  border: 1px solid var(--bk-color-border);
-  border-radius: var(--bk-radius);
-  background: var(--bk-color-popover);
-  box-shadow: var(--bk-shadow-md);
-  color: var(--bk-color-popover-foreground);
-  font-family: var(--bk-font-sans);
-  font-size: var(--bk-text-base);
-  outline: none;
-}
-
-@supports (position-area: block-end) {
-  .blockr-dock-menu {
-    position-area: block-end span-inline-end;
-    position-try-fallbacks:
-      flip-block,
-      flip-inline,
-      flip-block flip-inline;
-    inset: auto;
-    margin: 4px 0;
-  }
-
-  .blockr-dock-menu[data-align="end"] {
-    position-area: block-end span-inline-start;
-  }
-}
-
-/* Without anchor positioning, script places the menu in the window. */
-@supports not (position-area: block-end) {
-  .blockr-dock-menu {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-  }
-}
-
-/*
- * A row is a button.
- * A row that a fold holds sits 16px deeper for each fold that holds it.
- */
-.blockr-dock-menu-row {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--bk-spacing) * 2);
-  box-sizing: border-box;
-  width: 100%;
-  min-height: calc(var(--bk-spacing) * 8);
-  margin: 0;
-  padding: calc(var(--bk-spacing) * 1.5) calc(var(--bk-spacing) * 2.5);
-  padding-left: calc(var(--bk-spacing) * 2.5 + var(--depth, 0) * var(--bk-spacing) * 4);
-  border: 0;
-  border-radius: calc(var(--bk-radius) * 0.6);
-  background: transparent;
-  color: var(--bk-color-popover-foreground);
-  font: inherit;
-  text-align: start;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.blockr-dock-menu-row[data-active] {
-  background: var(--bk-color-accent);
-  color: var(--bk-color-accent-foreground);
-}
-
-/* The current pick of a set, as the active view, is set in weight 600. */
-.blockr-dock-menu-row[role="menuitemradio"][aria-checked="true"] {
-  font-weight: 600;
-}
-
-/*
- * A toggle that is on ends on a check, at the row's weight, in a span of its
- * own, as a chevron sits.
- */
-.blockr-dock-menu-row .blockr-dock-check {
-  display: flex;
-  flex: none;
-}
-
-/*
- * The chevron of a fold, before its label, which points right while the fold
- * is closed and down while it is open, as the design system's folds do.
- * Every row of a group that has a fold leaves its room, so that the labels
- * line up.
- */
-.blockr-dock-menu-fold {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 12px;
-}
-
-.blockr-dock-menu-fold .blockr-dock-chevron {
-  transition: transform 0.15s ease;
-}
-
-[aria-expanded="false"] > .blockr-dock-menu-fold .blockr-dock-chevron {
-  transform: rotate(-90deg);
-}
-
-/* The chevron of a fold is in the muted colour. */
-.blockr-dock-menu-row .blockr-dock-chevron {
-  flex: none;
-  color: var(--bk-color-muted-foreground);
-}
-
-.blockr-dock-menu-lead {
-  display: inline-flex;
-  flex-shrink: 0;
-  justify-content: center;
-  min-width: 16px;
-  color: var(--bk-color-muted-foreground);
-}
-
-.blockr-dock-menu-row[data-active] .blockr-dock-menu-lead {
-  color: var(--bk-color-accent-foreground);
-}
-
-.blockr-dock-menu-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.blockr-dock-menu-divider {
-  height: 1px;
-  margin: calc(var(--bk-spacing) * 1.5) calc(var(--bk-spacing) * -1);
-  border: 0;
-  background: var(--bk-color-border);
-}
-
-/* What the menu says where it lists no row. */
-.blockr-dock-menu-note {
-  margin: 0;
-  padding: calc(var(--bk-spacing) * 2) calc(var(--bk-spacing) * 2.5);
-  color: var(--bk-color-muted-foreground);
-  font-style: italic;
-  text-align: center;
 }
 
 /*
@@ -1133,8 +968,9 @@ button.blockr-dock-bar-name:hover {
  * A tab: its name in muted-foreground, which takes the fill of a hover.
  * The tab of the active view, or of the folder that holds it, takes the
  * card's text at weight 600, over a line in the brand colour, primary.
- * A folder's tab follows its name with the chevron, which flips up while the
- * folder's menu is open.
+ * A folder's tab, a quiet button of blockr.ui without its rounded corners,
+ * follows its name with the chevron, which flips up while the folder's
+ * popover is open.
  */
 .blockr-dock-tab {
   display: inline-flex;
@@ -1143,6 +979,7 @@ button.blockr-dock-bar-name:hover {
   gap: calc(var(--bk-spacing) * 1);
   padding: 0 calc(var(--bk-spacing) * 3);
   border: 0;
+  border-radius: 0;
   background: transparent;
   color: var(--bk-color-muted-foreground);
   font: inherit;
@@ -1179,115 +1016,123 @@ button.blockr-dock-bar-name:hover {
 }
 
 /*
- * The views menu in manage mode, a popover in the look of the dock's menus,
- * at least 260 pixels wide, so that its foot holds its three buttons.
- * A row holds its grip, a folder's chevron, which opens and closes the folder,
- * the name, which shows a field's edge under the pointer, since a click
- * renames it, and the cross, which turns red under the pointer.
- * A row sits 16 pixels deeper for each folder that holds it.
+ * The popover of the views menu and of a folder's tab, which blockr.ui draws
+ * in a portal at the end of the page's body (./views-menu.tsx): 180 to 320
+ * pixels wide, as the dock's pickers are, and up to 320 pixels tall, which
+ * React Aria gives it as its most.
+ * Its dialog stacks the tree over what follows it, inside 4px of padding, and
+ * the tree alone scrolls.
+ * The item of the active view shows in weight 600, as the current pick of a
+ * set does in the design system's menus.
+ */
+.blockr-dock-views-popover {
+  box-sizing: border-box;
+  min-width: 180px;
+  max-width: min(320px, calc(100vw - 16px));
+}
+
+.blockr-dock-views-popover .blockr-dock-views-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--bk-spacing) * 0.5);
+  padding: calc(var(--bk-spacing) * 1);
+}
+
+.blockr-dock-views-tree {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.blockr-dock-views-tree [data-current] {
+  font-weight: 600;
+}
+
+.blockr-dock-views-dialog .blockr-dock-views-divider {
+  margin: calc(var(--bk-spacing) * 1) 0;
+}
+
+/* A name that the views menu cuts short, with an ellipsis. */
+.blockr-dock-views-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What the tree of a folder's tab says where the folder holds nothing. */
+.blockr-dock-views-note {
+  margin: 0;
+  padding: calc(var(--bk-spacing) * 2) calc(var(--bk-spacing) * 2.5);
+  color: var(--bk-color-muted-foreground);
+  font-style: italic;
+  text-align: center;
+}
+
+/*
+ * The buttons below the tree of the views menu, Manage views and Show views
+ * as tabs, quiet buttons of blockr.ui in the look of the tree's items: as
+ * wide as the popover and 32 pixels high, in the small size of text and the
+ * popover's colour of text, with the label at the start.
+ * Show views as tabs ends on a check while the line of tabs shows.
+ */
+.blockr-dock-views-dialog .blockr-dock-views-action {
+  justify-content: flex-start;
+  gap: calc(var(--bk-spacing) * 2);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(var(--bk-spacing) * 8);
+  padding: 0 calc(var(--bk-spacing) * 2);
+  color: var(--bk-color-popover-foreground);
+  font-size: var(--bk-text-sm);
+}
+
+.blockr-dock-views-action .blockr-dock-views-label {
+  flex: 1 1 auto;
+  text-align: start;
+}
+
+.blockr-dock-views-action .blockr-dock-check {
+  display: flex;
+  flex: none;
+}
+
+/*
+ * The views menu in manage mode, at least 260 pixels wide, so that its foot
+ * holds its three buttons.
+ * After the button that drags it and a folder's chevron, which blockr.ui's
+ * tree draws, an item holds the name, which takes the fill of a hover, since
+ * a click renames it, and the cross, which turns red under the pointer.
  */
 .blockr-dock-views-manage {
   min-width: 260px;
 }
 
-.blockr-dock-views-managed {
-  position: relative;
+.blockr-dock-views-dialog .blockr-dock-views-name {
+  flex: 1 1 auto;
+  justify-content: flex-start;
   box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: calc(var(--bk-spacing) * 1);
-  min-height: calc(var(--bk-spacing) * 8);
-  padding: 0 calc(var(--bk-spacing) * 1);
-  padding-left: calc(var(--bk-spacing) * 1 + var(--depth, 0) * var(--bk-spacing) * 4);
-  border-radius: calc(var(--bk-radius) * 0.6);
-}
-
-/* The room of a folder's chevron, which a view's row leaves. */
-.blockr-dock-views-slot {
-  flex: none;
-  width: calc(var(--bk-spacing) * 6);
-}
-
-/*
- * The grip, which a row can always be dragged by, in muted-foreground at full
- * strength, as the row's other icons are at rest.
- */
-.blockr-dock-views-grip {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
+  min-width: 0;
   height: calc(var(--bk-spacing) * 6);
-  color: var(--bk-color-muted-foreground);
-  cursor: grab;
-  touch-action: none;
+  padding: 0 calc(var(--bk-spacing) * 1.5);
+  color: inherit;
+  font-size: var(--bk-text-sm);
+  cursor: text;
 }
 
-.blockr-dock-views-managed[data-dragging] {
-  opacity: 0.4;
-}
-
-.blockr-dock-views-fold,
-.blockr-dock-views-remove {
-  display: inline-flex;
+.blockr-dock-views-dialog .blockr-dock-views-remove {
   flex: none;
-  align-items: center;
   justify-content: center;
   width: calc(var(--bk-spacing) * 6);
   height: calc(var(--bk-spacing) * 6);
   padding: 0;
-  border: 0;
-  border-radius: calc(var(--bk-radius) * 0.6);
-  background: transparent;
-  color: var(--bk-color-muted-foreground);
-  cursor: pointer;
 }
 
-.blockr-dock-views-fold:hover {
-  background: var(--bk-color-accent);
-  color: var(--bk-color-accent-foreground);
-}
-
-/* A folder's chevron points right while it is closed, and down while open. */
-.blockr-dock-views-fold .blockr-dock-chevron {
-  transition: transform 0.15s ease;
-}
-
-.blockr-dock-views-fold[aria-expanded="false"] .blockr-dock-chevron {
-  transform: rotate(-90deg);
-}
-
-.blockr-dock-views-remove:hover {
-  background: var(--bk-color-accent);
+.blockr-dock-views-dialog .blockr-dock-views-remove[data-hovered] {
   color: var(--bk-color-destructive-text);
 }
 
-.blockr-dock-views-name {
-  flex: 1 1 auto;
-  box-sizing: border-box;
-  min-width: 0;
-  height: calc(var(--bk-spacing) * 6);
-  overflow: hidden;
-  padding: 0 calc(var(--bk-spacing) * 1.5);
-  border: 1px solid transparent;
-  border-radius: calc(var(--bk-radius) * 0.6);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: text;
-}
-
-.blockr-dock-views-name:hover {
-  border-color: var(--bk-color-border);
-  background: var(--bk-color-muted);
-}
-
 /*
- * The field that renames a view or a folder, at the row's size, in the place
+ * The field that renames a view or a folder, at the item's size, in the place
  * of the name, as the board's name on the bar has it.
  */
 .blockr-dock-views-field {
@@ -1304,131 +1149,58 @@ button.blockr-dock-bar-name:hover {
   font: inherit;
 }
 
-.blockr-dock-views-field:focus-visible,
-.blockr-dock-views-name:focus-visible,
-.blockr-dock-views-fold:focus-visible,
-.blockr-dock-views-remove:focus-visible,
-.blockr-dock-views-confirm:focus-visible,
-.blockr-dock-views-add:focus-visible,
-.blockr-dock-views-done:focus-visible {
+.blockr-dock-views-field:focus-visible {
   outline: 2px solid var(--bk-color-ring);
   outline-offset: 1px;
 }
 
 /*
- * A row that asks whether to remove its view or folder, on the tint of
- * destructive, with a Remove button, as today's.
+ * An item that asks whether to remove its view or folder, on the tint of
+ * destructive, with blockr.ui's destructive Remove button, as today's.
  */
-.blockr-dock-views-managed[data-confirming] {
+.blockr-dock-views-confirming {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
   gap: calc(var(--bk-spacing) * 2);
-  padding-left: calc(var(--bk-spacing) * 2.5 + var(--depth, 0) * var(--bk-spacing) * 4);
+  min-width: 0;
+  padding: 0 calc(var(--bk-spacing) * 1) 0 calc(var(--bk-spacing) * 1.5);
+  border-radius: calc(var(--bk-radius) * 0.6);
   background: color-mix(in oklab, var(--bk-color-destructive) 10%, transparent);
   color: var(--bk-color-destructive-text);
 }
 
-.blockr-dock-views-confirm-text {
+.blockr-dock-views-confirming .blockr-dock-views-label {
   flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.blockr-dock-views-confirm {
+.blockr-dock-views-dialog .blockr-dock-views-confirm {
   flex: none;
   height: calc(var(--bk-spacing) * 6);
-  padding: 0 calc(var(--bk-spacing) * 2);
-  border: 1px solid color-mix(in oklab, var(--bk-color-destructive) 35%, transparent);
-  border-radius: calc(var(--bk-radius) * 0.6);
-  background: var(--bk-color-popover);
-  color: var(--bk-color-destructive-text);
-  font: inherit;
   font-size: var(--bk-text-xs);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.blockr-dock-views-confirm:hover {
-  border-color: var(--bk-color-destructive);
 }
 
 /*
- * Where a drag would land: a line in the brand colour, primary, above or
- * below a row, which starts at the depth of the place, or the wash of primary
- * on the row of the folder that takes the view or folder.
- */
-.blockr-dock-views-managed[data-drop="above"]::before,
-.blockr-dock-views-managed[data-drop="below"]::after {
-  position: absolute;
-  right: calc(var(--bk-spacing) * 1);
-  left: calc(14px + var(--bk-spacing) * 2 + var(--drop-depth, 0) * var(--bk-spacing) * 4);
-  height: 2px;
-  border-radius: 999px;
-  background: var(--bk-color-primary);
-  content: "";
-  pointer-events: none;
-}
-
-.blockr-dock-views-managed[data-drop="above"]::before {
-  top: -1px;
-}
-
-.blockr-dock-views-managed[data-drop="below"]::after {
-  bottom: -1px;
-}
-
-.blockr-dock-views-managed[data-drop="into"] {
-  background: color-mix(in oklab, var(--bk-color-primary) 7%, transparent);
-  box-shadow: inset 0 0 0 1px var(--bk-color-primary);
-}
-
-/*
- * The foot of the menu in manage mode: "New view" and "New folder", quiet
- * buttons with the plus, and Done at the end, on the accent tint, as today's.
+ * The foot of manage mode: New view and New folder, quiet buttons of
+ * blockr.ui with the plus, and Done at the end, a secondary one.
  */
 .blockr-dock-views-foot {
   display: flex;
   align-items: center;
   gap: calc(var(--bk-spacing) * 2);
-  padding: 0 calc(var(--bk-spacing) * 1) 0 calc(var(--bk-spacing) * 1.5);
+  padding: 0 calc(var(--bk-spacing) * 1) 0 calc(var(--bk-spacing) * 0.5);
 }
 
-.blockr-dock-views-add {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--bk-spacing) * 1.5);
+.blockr-dock-views-dialog .blockr-dock-views-add {
   height: calc(var(--bk-spacing) * 7.5);
   padding: 0 calc(var(--bk-spacing) * 1);
-  border: 0;
-  border-radius: calc(var(--bk-radius) * 0.6);
-  background: transparent;
-  color: var(--bk-color-muted-foreground);
-  font: inherit;
+  font-size: var(--bk-text-sm);
   white-space: nowrap;
-  cursor: pointer;
-}
-
-.blockr-dock-views-add:hover {
-  color: var(--bk-color-popover-foreground);
 }
 
 .blockr-dock-views-done {
   flex: none;
-  height: calc(var(--bk-spacing) * 6);
   margin-left: auto;
-  padding: 0 calc(var(--bk-spacing) * 2.5);
-  border: 1px solid color-mix(in oklab, var(--bk-color-primary) 35%, transparent);
-  border-radius: calc(var(--bk-radius) * 0.6);
-  background: color-mix(in oklab, var(--bk-color-primary) 7%, transparent);
-  color: var(--bk-color-primary-text);
-  font: inherit;
-  font-size: var(--bk-text-xs);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.blockr-dock-views-done:hover {
-  border-color: var(--bk-color-primary);
 }
 
 /*

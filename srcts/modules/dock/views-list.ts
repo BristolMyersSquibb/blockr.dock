@@ -1,117 +1,97 @@
-// The rows of a menu that lists the views and folders of the navigation, and
+// The items of a tree that lists the views and folders of the navigation, and
 // where a view or folder that a drag moves among them lands
 // (./views-menu.tsx).
-// A menu lists the views and folders of a folder, or of the top, in the order
-// of the navigation, with what each open folder holds below the folder's row,
-// one level deeper (../../state/navigation.ts).
+// A tree lists the views and folders of a folder, or of the top, in the order
+// of the navigation, with what each folder holds as the items below the
+// folder's item (../../state/navigation.ts).
 //
-// A drag lands where the pointer lets go, by the row under it:
-// - Over the upper half of a view's row, the view or folder goes before the
-//   view, in the view's folder, and over the lower half, after it.
-// - Over the upper quarter of a folder's row, it goes before the folder, and
-//   over the lower quarter, after it, or first in the folder where the folder
-//   is open, since its row then sits above what it holds.
-// - Over the middle of a folder's row, it goes last in that folder.
-// - Above the first row, it goes before the first, and below the last row, it
-//   goes last at the top, which a drop after the last row could not reach
-//   where that row sits in a folder.
-// A drop that leaves the view or folder where it is lands nowhere, and so
-// does a drop of a folder into itself or into a folder that it holds.
+// React Aria's tree says where a drag would land, as a drop target: on an
+// item, or before or after it.
+// The dock moves the view or folder there:
+// - On a folder, it goes last in the folder.
+// - Before or after a view or a folder, it goes right before or after it, in
+//   the folder that lists it.
+// A drop on a view lands nowhere, and so does a drop that leaves the view or
+// folder where it is, or that moves a folder into itself or into a folder that
+// it holds.
 
-import { inFolder, sameEntry, sitsAt, within } from "../../state/index.ts";
+import { foldersHolding, inFolder, sameEntry, sitsAt, within } from "../../state/index.ts";
 import type { DockState, Entry, FolderId } from "../../state/index.ts";
 
-export interface Row {
+export interface Item {
   readonly entry: Entry;
-  // How many of the menu's folders hold it.
-  readonly depth: number;
-  // The folder that the navigation lists it in, or null at the top.
-  readonly folder: FolderId | null;
-  // Whether it is a folder that the menu shows open, with what it holds below
-  // its row.
-  readonly open: boolean;
+  // The items that a folder holds, or undefined for a view.
+  readonly items: readonly Item[] | undefined;
 }
 
-// The rows that a menu lists from a folder, or from the top for null, given
-// the folders that are open.
-// A folder that sits in itself, which only a patch set with core's command
-// can leave, shows closed where the menu lists it again inside itself.
-export function rowsOf(state: DockState, root: FolderId | null, open: ReadonlySet<FolderId>): Row[] {
-  const rows: Row[] = [];
+// The items that a tree lists from a folder, or from the top for null.
+// A folder that the tree has listed already, which only a patch set with
+// core's command could leave, holds no items where the tree lists it again,
+// so that the tree ends.
+export function itemsOf(state: DockState, root: FolderId | null): Item[] {
   const walked = new Set<FolderId>(root === null ? [] : [root]);
-  const walk = (folder: FolderId | null, depth: number) => {
-    for (const entry of inFolder(state, folder)) {
-      const opens = "folder" in entry && open.has(entry.folder) && !walked.has(entry.folder);
-      rows.push({ entry, depth, folder, open: opens });
-      if (opens) {
-        walked.add(entry.folder);
-        walk(entry.folder, depth + 1);
-      }
-    }
-  };
-  walk(root, 0);
-  return rows;
+  const walk = (folder: FolderId | null): Item[] =>
+    inFolder(state, folder).map((entry) => {
+      if ("view" in entry) return { entry, items: undefined };
+      if (walked.has(entry.folder)) return { entry, items: [] };
+      walked.add(entry.folder);
+      return { entry, items: walk(entry.folder) };
+    });
+  return walk(root);
 }
 
-// Where a row sits on the screen, from its top to its bottom.
-export interface Span {
-  readonly top: number;
-  readonly bottom: number;
+// The key of a view's or a folder's item, which differs between a view and a
+// folder of the same id.
+export function keyOf(entry: Entry): string {
+  return "view" in entry ? `view:${entry.view}` : `folder:${entry.folder}`;
 }
 
-// What the menu marks where a drag would land: the line above or below a
-// row, which starts at the depth of the place, or the row of the folder that
-// takes the view or folder.
-export interface Mark {
-  readonly row: number;
-  readonly at: "above" | "below" | "into";
-  readonly depth: number;
+// The view or folder that an item's key names, or undefined for a key that
+// names neither.
+export function entryOf(key: string | number): Entry | undefined {
+  const text = String(key);
+  if (text.startsWith("view:")) return { view: text.slice("view:".length) };
+  if (text.startsWith("folder:")) return { folder: text.slice("folder:".length) };
+  return undefined;
 }
 
-// Where a view or folder that a drag moves lands: in a folder, or at the top
-// for null, before the view or folder that `before` names, or last where it
-// names none, as the dock's commands move_view and move_folder take it.
+// Where React Aria's tree would drop a drag: on the item, or before or after
+// it.
+export interface Target {
+  readonly entry: Entry;
+  readonly position: "on" | "before" | "after";
+}
+
+// Where a view or folder that a drag moves lands, as the dock's commands
+// move_view and move_folder take it: in a folder, or at the top for null,
+// before the view or folder that `before` names, or last where it names none.
 export interface Drop {
   readonly folder: FolderId | null;
   readonly before: Entry | undefined;
-  readonly mark: Mark;
 }
 
-// Where `moving` lands as the pointer lets go at the height `y`, given the
-// rows of the menu and where each sits, or undefined where it lands nowhere.
-export function dropAt(state: DockState, rows: readonly Row[], spans: readonly Span[], y: number, moving: Entry): Drop | undefined {
-  const drop = placeAt(state, rows, spans, y);
+// Where `moving` lands on the target, or undefined where it lands nowhere, as
+// the comment at the top of this file says.
+export function dropOn(state: DockState, moving: Entry, target: Target): Drop | undefined {
+  const drop = placeOf(state, target);
   if (drop === undefined) return undefined;
   if ("folder" in moving && drop.folder !== null && within(state, drop.folder, moving.folder)) return undefined;
   if (drop.before !== undefined && sameEntry(drop.before, moving)) return undefined;
-  const folder = "view" in moving ? state.views[moving.view]?.folder : state.folders[moving.folder]?.folder;
-  if (folder === drop.folder && sitsAt(state, moving, drop.folder, drop.before)) return undefined;
+  if (folderOf(state, moving) === drop.folder && sitsAt(state, moving, drop.folder, drop.before)) return undefined;
   return drop;
 }
 
-// The place under the height `y`, whatever moves there.
-function placeAt(state: DockState, rows: readonly Row[], spans: readonly Span[], y: number): Drop | undefined {
-  const last = rows.length - 1;
-  const lastSpan = spans[last];
-  if (last < 0 || lastSpan === undefined) return undefined;
-  if (y >= lastSpan.bottom) return { folder: null, before: undefined, mark: { row: last, at: "below", depth: 0 } };
-  const at = spans.findIndex((span) => y < span.bottom);
-  const row = rows[at];
-  const span = spans[at];
-  if (row === undefined || span === undefined) return undefined;
-  const share = (y - span.top) / Math.max(1, span.bottom - span.top);
-  const { entry } = row;
-  const isFolder = "folder" in entry;
-  if (share < (isFolder ? 0.25 : 0.5)) return { folder: row.folder, before: entry, mark: { row: at, at: "above", depth: row.depth } };
-  if (!isFolder) return { folder: row.folder, before: after(state, row), mark: { row: at, at: "below", depth: row.depth } };
-  if (share <= 0.75) return { folder: entry.folder, before: undefined, mark: { row: at, at: "into", depth: row.depth + 1 } };
-  if (row.open) return { folder: entry.folder, before: inFolder(state, entry.folder)[0], mark: { row: at, at: "below", depth: row.depth + 1 } };
-  return { folder: row.folder, before: after(state, row), mark: { row: at, at: "below", depth: row.depth } };
+// The place of the target, whatever moves there.
+function placeOf(state: DockState, { entry, position }: Target): Drop | undefined {
+  if (position === "on") return "folder" in entry ? { folder: entry.folder, before: undefined } : undefined;
+  const folder = folderOf(state, entry);
+  if (position === "before") return { folder, before: entry };
+  const listed = inFolder(state, folder);
+  return { folder, before: listed[listed.findIndex((other) => sameEntry(other, entry)) + 1] };
 }
 
-// The view or folder that follows a row's in its folder, or undefined where
-// the row's is the last.
-function after(state: DockState, row: Row): Entry | undefined {
-  const listed = inFolder(state, row.folder);
-  return listed[listed.findIndex((entry) => sameEntry(entry, row.entry)) + 1];
+// The folder that the navigation lists a view or folder in, or null at the
+// top.
+function folderOf(state: DockState, entry: Entry): FolderId | null {
+  return foldersHolding(state, entry)[0] ?? null;
 }
