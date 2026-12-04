@@ -355,8 +355,10 @@ describe("the options sidebar as the dock's place for advanced actions", () => {
   });
 
   test("leaves an advanced action to core's dialog where the dock draws no board", () => {
-    expect(() =>
-      showAdvanced({ id: TAG, title: "Tag block", target: { block: "b" }, mount: () => () => undefined, close: () => undefined }),
-    ).toThrow("The dock draws no board");
+    // What core hands the place, built apart from the call, so that the test
+    // holds as core stops handing a place the board action's id
+    // (https://github.com/BristolMyersSquibb/blockr.core/issues/961).
+    const args = { id: TAG, title: "Tag block", target: { block: "b" }, mount: () => () => undefined, close: () => undefined };
+    expect(() => showAdvanced(args)).toThrow("The dock draws no board");
   });
 });
