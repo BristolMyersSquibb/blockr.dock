@@ -33,9 +33,9 @@
 //    onScreen to those blocks and to the plugins whose panels are on screen
 //    (./demand.ts).
 // 5. It starts to follow whether the logo turns (./busy.ts), and holds
-//    whether the options sidebar is open, whether it is pinned, which
-//    categories it has expanded and what it shows (./sidebar.ts), and which
-//    folders are open in the views menu (./open-folders.ts).
+//    whether the options sidebar is open, which categories it has expanded
+//    and what it shows (./sidebar.ts), and which folders are open in the
+//    views menu (./open-folders.ts).
 //    It makes the sidebar the place in which the frontend shows advanced
 //    actions (./advanced.ts).
 // 6. It starts the toasts of the opening, which follow the notifications of
@@ -115,7 +115,7 @@ const frontend = {
     const release = demandShown(core, drawn, narrow);
     const busy = trackBusy(core, drawn, narrow, settings.spinnerDelay);
     const sidebar = createSidebar();
-    const place = createPlace(core, sidebar);
+    const place = createPlace(sidebar);
     const openFolders = createOpenFolders();
     const toasts = createToasts(core, drawn);
     const unbind = bindShortcuts(el.ownerDocument, core, () => barButtons(core, items));
@@ -136,7 +136,6 @@ const frontend = {
             narrow={narrow}
             drawn={drawn}
             viewsMenu={holdsPart(items, "views")}
-            sidebar={sidebar}
           />
           <DockContext value={shared}>
             <OptionsSidebar sidebar={sidebar} />

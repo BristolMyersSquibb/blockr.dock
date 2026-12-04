@@ -330,7 +330,7 @@ Besides the panel, the dock draws what every frontend draws for plugins:
 - The board actions that a plugin's class lists in `boardActions`.
   The "…" button of a block's card opens core's menu of board actions on the block, which offers each board action that applies to the block, as every menu of the block does.
   The dock shows the advanced action of a board action in its options sidebar, in place of core's dialog, unless the package that opened the menu shows it in room of its own.
-  The sidebar shows one advanced action at a time, in place of the board options, and a sidebar that the user pinned follows a selection of one board object on which the board action applies.
+  The sidebar shows one advanced action at a time, in place of the board options, and closes once the advanced action has run its edit.
 
 The navbar's other items are the app's.
 An app script gives them to `serve()` in `navbar` (see `?default_navbar`), and no plugin adds to the navbar.

@@ -43,8 +43,6 @@
 // pill, follows the pointer on the part itself (./tip.tsx), as does a tooltip
 // whose text the bar works out as it shows, such as a label in full where the
 // bar cuts it short.
-// While the options sidebar is pinned, the bar makes room for it at its right
-// end (./index.css).
 // Core tells the user why the store refused a rename, an undo or a redo,
 // through its notification board_edit_failed, which the dock shows as a toast.
 //
@@ -129,13 +127,12 @@ export interface NavbarProps {
 export function Navbar({ items, busy, sidebar, mac, openFolders }: NavbarProps): ReactElement {
   const { core } = useDock();
   const storage = useStorage(core);
-  const { pinned } = useSyncExternalStore(sidebar.subscribe, sidebar.state);
   // The ids of the controls that storage items place apart.
   const apart = new Set(items.flatMap((item) => (item.kind === "storage" ? [item.id] : [])));
   // Whether the views menu draws its line of tabs, under the bar's row.
   const tabs = useViewTabs(core) && holdsPart(items, "views");
   return (
-    <header className="blockr-dock-bar" data-tabs={tabs ? "" : undefined} data-pushed={pinned ? "" : undefined}>
+    <header className="blockr-dock-bar" data-tabs={tabs ? "" : undefined}>
       {items.map((item) => (
         <Item
           key={item.id}

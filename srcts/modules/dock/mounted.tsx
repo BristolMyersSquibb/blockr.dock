@@ -19,13 +19,9 @@
 // Where `deferred` is set, core mounts the module only once the commit is
 // done too, and not at all where the component has gone by then, as core's
 // dialog mounts an advanced action. The options sidebar sets it for an
-// advanced action, for two reasons:
-// - A form of core's draws with flushSync() as core renders it. Within the
-//   commit, flushSync() would flush nothing, and React would log an error.
-// - A pinned sidebar mounts the advanced action again in the same element,
-//   with another `mount`. The mount before then ends before the next starts,
-//   since both wait for the commit, in order. Were the next to start at once,
-//   the end of the one before would empty the element after it.
+// advanced action, since a form of core's draws with flushSync() as core
+// renders it. Within the commit, flushSync() would flush nothing, and React
+// would log an error.
 
 import { useLayoutEffect, useRef } from "react";
 import type { ReactElement } from "react";

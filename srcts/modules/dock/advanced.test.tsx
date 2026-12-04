@@ -6,7 +6,7 @@
 // actions on a block, Tag block and Mark block. Each has an advanced action
 // alone, which says the target that it shows on.
 // The buttons of Tag block's end it: Rename runs a batch that names the block
-// "Tagged", Add one that adds a head block of the id "added", and Close none.
+// "Tagged", and Close none.
 // Mark block's draws in a React root of its own with flushSync(), as a form of
 // core's does, and its Close button ends it.
 
@@ -46,7 +46,6 @@ const tagger: AdvancedModule = {
     el.append(
       shows,
       button("Rename", [{ id: core.id("blockr.core", "change_block"), args: { id: block, name: "Tagged" } }]),
-      button("Add", [{ id: core.id("blockr.core", "add_block"), args: { registry_id: { package: "blockr.core", id: "head_block" }, id: "added" } }]),
       button("Close"),
     );
     return () => {
@@ -145,7 +144,6 @@ const sidebarIn = (el: HTMLElement): HTMLElement => find(el, ".blockr-dock-sideb
 const isOpen = (el: HTMLElement): boolean => sidebarIn(el).hasAttribute("data-open");
 const titleOf = (el: HTMLElement): string | null => find(sidebarIn(el), "h2").textContent;
 const optionsButton = (el: HTMLElement): HTMLElement => find(el, ".blockr-dock-bar-options");
-const pinOf = (el: HTMLElement): HTMLElement => find(sidebarIn(el), ".blockr-dock-sidebar-pin");
 const moreOf = (el: HTMLElement, name: string): HTMLElement => find(el, `.blockr-card[aria-label="${name}"] .blockr-card-tool[aria-label="More actions"]`);
 
 // The target that the advanced action in the sidebar shows on, as blockr.test's
@@ -235,7 +233,7 @@ describe("the options sidebar as the dock's place for advanced actions", () => {
     expect(started.advanced()).toBeUndefined();
   });
 
-  test("runs the batch of done() as one undo step, and then closes unpinned, giving the focus back", async () => {
+  test("runs the batch of done() as one undo step, and then closes, giving the focus back", async () => {
     const { core, el } = await startPlace();
 
     const more = moreOf(el, "Head");
@@ -282,124 +280,42 @@ describe("the options sidebar as the dock's place for advanced actions", () => {
     }
   });
 
-  test("shows the board options in place of the advanced action from the options button, which ends the advanced action and keeps the pin", async () => {
+  test("closes once done() ends the advanced action without a batch, and once the board no longer holds its target", async () => {
+    const { core, el } = await startPlace();
+
+    const ended = trigger(core, TAG, { block: "b" }, moreOf(el, "Merge"));
+    await showsOn(el, { block: "b" });
+    await press(el, "Close");
+    await ended;
+    await drawn();
+    expect(isOpen(el)).toBe(false);
+
+    const removed = trigger(core, TAG, { block: "b" }, moreOf(el, "Merge"));
+    await showsOn(el, { block: "b" });
+    await act(() => core.commands.run(id("blockr.core", "remove_block"), { id: "b" }));
+    await removed;
+    await waitFor(() => {
+      expect(isOpen(el)).toBe(false);
+    });
+  });
+
+  test("shows the board options in place of the advanced action from the options button, which ends the advanced action", async () => {
     const { core, el } = await startPlace();
 
     const ended = trigger(core, TAG, { block: "b" }, moreOf(el, "Head"));
     await showsOn(el, { block: "b" });
-    click(pinOf(el));
     click(optionsButton(el));
     await drawn();
     expect(await settled(ended)).toBe(true);
     expect(titleOf(el)).toBe("Board options");
     expect(targetIn(el)).toBeUndefined();
     expect(sidebarIn(el).querySelector(".blockr-dock-sidebar-category")).not.toBeNull();
-    expect(pinOf(el).getAttribute("aria-pressed")).toBe("true");
     expect(optionsButton(el).getAttribute("aria-expanded")).toBe("true");
 
     // A second press closes the sidebar.
     click(optionsButton(el));
     await drawn();
     expect(isOpen(el)).toBe(false);
-  });
-
-  test("shows an advanced action in place of the board options of a pinned sidebar, which stays pinned", async () => {
-    const { core, el } = await startPlace();
-
-    click(optionsButton(el));
-    await drawn();
-    click(pinOf(el));
-    await drawn();
-    expect(find(el, ".blockr-dock-bar").hasAttribute("data-pushed")).toBe(true);
-
-    void trigger(core, TAG, { block: "b" }, moreOf(el, "Head"));
-    await showsOn(el, { block: "b" });
-    expect(titleOf(el)).toBe("Tag block");
-    expect(pinOf(el).getAttribute("aria-pressed")).toBe("true");
-    expect(find(el, ".blockr-dock-bar").hasAttribute("data-pushed")).toBe(true);
-  });
-
-  test("stays open once done() runs a batch while pinned, and mounts the advanced action again on the block that the batch added, or else on the same target", async () => {
-    const { core, el } = await startPlace();
-
-    const ended = trigger(core, TAG, { block: "b" }, moreOf(el, "Head"));
-    await showsOn(el, { block: "b" });
-    click(pinOf(el));
-    const element = sidebarIn(el).querySelector(".blockr-dock-sidebar-advanced");
-
-    await press(el, "Rename");
-    await ended;
-    await drawn();
-    expect(core.store.board().blocks.b?.name).toBe("Tagged");
-    expect(isOpen(el)).toBe(true);
-    await showsOn(el, { block: "b" });
-    // The sidebar mounts the advanced action again in the same element.
-    expect(sidebarIn(el).querySelector(".blockr-dock-sidebar-advanced")).toBe(element);
-
-    await press(el, "Add");
-    await showsOn(el, { block: "added" });
-    expect(Object.keys(core.store.board().blocks)).toContain("added");
-
-    await press(el, "Rename");
-    await waitFor(() => {
-      expect(core.store.board().blocks.added?.name).toBe("Tagged");
-    });
-    await showsOn(el, { block: "added" });
-
-    await press(el, "Close");
-    await drawn();
-    expect(isOpen(el)).toBe(true);
-    await showsOn(el, { block: "added" });
-  });
-
-  test("follows a selection of one board object on which the board action applies while pinned, and no other selection", async () => {
-    const { core, el } = await startPlace();
-
-    void trigger(core, TAG, { block: "b" }, moreOf(el, "Head"));
-    await showsOn(el, { block: "b" });
-    // Unpinned, it follows no selection.
-    act(() => {
-      core.selection.set([{ block: "d" }]);
-    });
-    await drawn();
-    expect(targetIn(el)).toEqual({ block: "b" });
-
-    click(pinOf(el));
-    act(() => {
-      core.selection.set([{ block: "c" }]);
-    });
-    await showsOn(el, { block: "c" });
-
-    // Two board objects, and a link, on which Tag block does not apply.
-    act(() => {
-      core.selection.set([{ block: "a" }, { block: "d" }]);
-    });
-    await drawn();
-    act(() => {
-      core.selection.set([{ link: "ab" }]);
-    });
-    await drawn();
-    expect(targetIn(el)).toEqual({ block: "c" });
-    expect(titleOf(el)).toBe("Tag block");
-  });
-
-  test("says that it has nothing to show where the board no longer holds the target of a pinned advanced action, until a selection moves it on", async () => {
-    const { core, el } = await startPlace();
-
-    void trigger(core, TAG, { block: "b" }, moreOf(el, "Merge"));
-    await showsOn(el, { block: "b" });
-    click(pinOf(el));
-    await act(() => core.commands.run(id("blockr.core", "remove_block"), { id: "b" }));
-    await waitFor(() => {
-      expect(find(sidebarIn(el), ".blockr-dock-sidebar-note").textContent).toBe("Nothing to show here.");
-    });
-    expect(isOpen(el)).toBe(true);
-    expect(titleOf(el)).toBe("Tag block");
-
-    act(() => {
-      core.selection.set([{ block: "c" }]);
-    });
-    await showsOn(el, { block: "c" });
   });
 
   test("has core render an advanced action once React has drawn the sidebar, so that one that draws with flushSync() has drawn at once", async () => {

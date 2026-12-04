@@ -752,7 +752,7 @@ function shares(grid2) {
 }
 
 // srcts/state/navigation.ts
-import { generateKeyBetween, generateNKeysBetween } from "./vendor-b0aa3017.js";
+import { generateKeyBetween, generateNKeysBetween } from "./vendor-97c4a40f.js";
 function inFolder(state, folder2) {
   const views = Object.entries(state.views).filter(([, view2]) => holder(state, view2.folder) === folder2).map(([id, view2]) => ({ entry: { view: id }, id, index: view2.index }));
   const folders = Object.entries(state.folders).filter(([id, inner]) => holder(state, inner.folder, id) === folder2).map(([id, inner]) => ({ entry: { folder: id }, id, index: inner.index }));
@@ -1701,62 +1701,31 @@ var showAdvanced = (args) => {
   if (show === void 0) throw new Error("The dock draws no board, so its sidebar cannot show an advanced action.");
   return show(args);
 };
-function createPlace(core, sidebar) {
+function createPlace(sidebar) {
   let showing2;
   let opened = 0;
-  const mountOn = (current, target) => {
-    const { args } = current;
-    const shown = {
-      key: current.shown.key,
-      title: args.title,
-      mount: renders(core, args.id, target) ? (el) => args.mount(el, target) : null
-    };
-    current.target = target;
-    current.shown = shown;
-    sidebar.show(shown);
-  };
-  const offSidebar = sidebar.subscribe(() => {
+  const off = sidebar.subscribe(() => {
     const current = showing2;
     if (current === void 0 || sidebar.state().advanced === current.shown) return;
     showing2 = void 0;
     current.args.close();
-  });
-  const offSelection = core.selection.subscribe((objects) => {
-    const current = showing2;
-    const [object2] = objects;
-    if (current === void 0 || !sidebar.state().pinned || objects.length !== 1 || object2 === void 0) return;
-    if (sameJson(object2, current.target) || !renders(core, current.args.id, object2)) return;
-    mountOn(current, object2);
   });
   const show = (args) => {
     const before2 = showing2;
     showing2 = void 0;
     before2?.args.close();
     opened += 1;
-    const action = core.boardActions.on(args.target).find((each) => core.id(each.package, each.id) === args.id);
-    const current = {
-      args,
-      on: action?.on ?? [],
-      target: args.target,
-      shown: { key: opened, title: args.title, mount: null }
-    };
+    const current = { args, shown: { key: opened, title: args.title, mount: (el) => args.mount(el) } };
     showing2 = current;
-    mountOn(current, args.target);
-    return (deltas) => {
-      if (showing2 !== current) return;
-      if (!sidebar.state().pinned) {
-        sidebar.set(false);
-        return;
-      }
-      const added = deltas === void 0 ? void 0 : addedOne(deltas, current.on);
-      mountOn(current, added !== void 0 && renders(core, args.id, added) ? added : current.target);
+    sidebar.show(current.shown);
+    return () => {
+      if (showing2 === current) sidebar.set(false);
     };
   };
   places2.push(show);
   return {
     stop() {
-      offSidebar();
-      offSelection();
+      off();
       const at2 = places2.indexOf(show);
       if (at2 !== -1) places2.splice(at2, 1);
       const current = showing2;
@@ -1764,26 +1733,6 @@ function createPlace(core, sidebar) {
       current?.args.close();
     }
   };
-}
-function renders(core, id, target) {
-  if (!core.store.hasBoard() || !holds(core.store.board(), target)) return false;
-  return core.boardActions.on(target).some((action) => core.id(action.package, action.id) === id);
-}
-function holds(board, target) {
-  if ("selection" in target) return target.selection.every((object2) => holds(board, object2));
-  if ("block" in target) return Object.hasOwn(board.blocks, target.block);
-  if ("link" in target) return Object.hasOwn(board.links, target.link);
-  if ("stack" in target) return Object.hasOwn(board.stacks, target.stack);
-  return true;
-}
-function addedOne(deltas, on) {
-  const added = [];
-  for (const delta of deltas) {
-    if (on.includes("block")) for (const block of Object.keys(delta.blocks?.add ?? {})) added.push({ block });
-    if (on.includes("link")) for (const link of Object.keys(delta.links?.add ?? {})) added.push({ link });
-    if (on.includes("stack")) for (const stack of Object.keys(delta.stacks?.add ?? {})) added.push({ stack });
-  }
-  return added.length === 1 ? added[0] : void 0;
 }
 
 // srcts/modules/dock/api.ts
@@ -1869,7 +1818,7 @@ function railId(edge2) {
 }
 
 // srcts/layout/layout.ts
-import { Orientation } from "./vendor-b0aa3017.js";
+import { Orientation } from "./vendor-97c4a40f.js";
 var PANEL_COMPONENT = "panel";
 function gridToLayout(grid2, title, size) {
   const panels = {};
@@ -1911,11 +1860,11 @@ function gridToLayout(grid2, title, size) {
   const root = split(grid2);
   const edgeGroup = (edge2, rail2) => {
     const state = rail2 === void 0 ? { views: [] } : shown(rail2);
-    const holds2 = state.views.length > 0;
+    const holds = state.views.length > 0;
     return {
       size: rail2?.size ?? RAIL_SIZE,
-      visible: holds2,
-      collapsed: holds2 && rail2?.collapsed === true,
+      visible: holds,
+      collapsed: holds && rail2?.collapsed === true,
       group: { id: railId(edge2), ...state }
     };
   };
@@ -2135,9 +2084,9 @@ function trackBusy(core, drawn, narrow, delay) {
 import { idText as idText3 } from "@blockr/core/ids";
 import { useBoard as useBoard4, useNotified as useNotified2 } from "@blockr/core/react";
 import { Button as Button2, Icon as Icon4 } from "@blockr/ui";
-import { DockviewDefaultTab, DockviewReact, themeLightSpaced } from "./vendor-b0aa3017.js";
-import { useCallback as useCallback3, useEffect as useEffect5, useMemo as useMemo5, useRef as useRef7, useState as useState9, useSyncExternalStore as useSyncExternalStore2 } from "react";
-import { CirclePlus, Lock as Lock2, Plus as Plus2 } from "./vendor-b0aa3017.js";
+import { DockviewDefaultTab, DockviewReact, themeLightSpaced } from "./vendor-97c4a40f.js";
+import { useCallback as useCallback3, useEffect as useEffect5, useMemo as useMemo5, useRef as useRef7, useState as useState9 } from "react";
+import { CirclePlus, Lock as Lock2, Plus as Plus2 } from "./vendor-97c4a40f.js";
 
 // srcts/modules/dock/card/card.tsx
 import { useBoard, useNotified, useStatus } from "@blockr/core/react";
@@ -2172,7 +2121,7 @@ function Mounted({ mount, label, className, data, deferred = false }) {
 import { BlockIcon, StatusDot } from "@blockr/core/components";
 import { Button, Icon, ToggleButton, Tooltip as Tooltip2, TooltipTrigger as TooltipTrigger2 } from "@blockr/ui";
 import { useEffect as useEffect2, useId, useRef as useRef2, useState as useState2 } from "react";
-import { Ellipsis, Eye, Lock, LockOpen, SlidersHorizontal } from "./vendor-b0aa3017.js";
+import { Ellipsis, Eye, Lock, LockOpen, SlidersHorizontal } from "./vendor-97c4a40f.js";
 
 // srcts/modules/dock/tip.tsx
 import { Tooltip, TooltipTrigger } from "@blockr/ui";
@@ -2704,10 +2653,10 @@ function drawDock(options) {
     for (const edge2 of EDGES) {
       const group = api2.getGroup(railId(edge2));
       if (group === void 0) continue;
-      const holds2 = group.panels.length > 0;
-      if (holds2 && revealed.has(edge2) && group.api.isCollapsed()) group.api.expand();
+      const holds = group.panels.length > 0;
+      if (holds && revealed.has(edge2) && group.api.isCollapsed()) group.api.expand();
       if (!dragging) revealed.delete(edge2);
-      const wanted = !column && (holds2 || revealed.has(edge2));
+      const wanted = !column && (holds || revealed.has(edge2));
       if (api2.isEdgeGroupVisible(edge2) !== wanted) api2.setEdgeGroupVisible(edge2, wanted);
     }
   }
@@ -3076,12 +3025,12 @@ import { Icon as Icon3, Toolbar } from "@blockr/ui";
 import { useCallback as useCallback2, useLayoutEffect as useLayoutEffect5, useRef as useRef6, useState as useState8, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ToolbarContext } from "react-aria-components";
-import { ChevronDown as ChevronDown2, GripVertical, Plus, SlidersHorizontal as SlidersHorizontal2, X } from "./vendor-b0aa3017.js";
+import { ChevronDown as ChevronDown2, GripVertical, Plus, SlidersHorizontal as SlidersHorizontal2, X } from "./vendor-97c4a40f.js";
 
 // srcts/modules/dock/menu.tsx
 import { Icon as Icon2 } from "@blockr/ui";
 import { Fragment as Fragment3, useEffect as useEffect4, useId as useId4, useLayoutEffect as useLayoutEffect3, useMemo as useMemo4, useRef as useRef4, useState as useState6 } from "react";
-import { Check, ChevronDown } from "./vendor-b0aa3017.js";
+import { Check, ChevronDown } from "./vendor-97c4a40f.js";
 
 // srcts/modules/dock/floating.ts
 import { useLayoutEffect as useLayoutEffect2 } from "react";
@@ -4091,13 +4040,12 @@ function EmptyPrompt() {
     /* @__PURE__ */ jsx13(Button2, { variant: "quiet", className: "blockr-dock-empty-add", ...button, children: "Add panel" })
   ] });
 }
-function Dock({ core, plugin, settings, narrow, drawn, viewsMenu, sidebar }) {
+function Dock({ core, plugin, settings, narrow, drawn, viewsMenu }) {
   const root = useRef7(null);
   const stop = useRef7(void 0);
   const shared = useMemo5(() => ({ core, drawn }), [core, drawn]);
   const locked = core.lock.board;
   const tabs = useViewTabs(core) && viewsMenu;
-  const { pinned } = useSyncExternalStore2(sidebar.subscribe, sidebar.state);
   const onReady = useCallback3(
     (event) => {
       const el = root.current;
@@ -4128,7 +4076,7 @@ function Dock({ core, plugin, settings, narrow, drawn, viewsMenu, sidebar }) {
     ),
     /* @__PURE__ */ jsx13(EmptyView, {})
   ] });
-  return /* @__PURE__ */ jsx13(DockContext, { value: shared, children: /* @__PURE__ */ jsx13("div", { className: "blockr-dock", ref: root, "data-tabs": tabs ? "" : void 0, "data-pushed": pinned ? "" : void 0, children: locked ? view2 : /* @__PURE__ */ jsx13(PanelPicker, { children: view2 }) }) });
+  return /* @__PURE__ */ jsx13(DockContext, { value: shared, children: /* @__PURE__ */ jsx13("div", { className: "blockr-dock", ref: root, "data-tabs": tabs ? "" : void 0, children: locked ? view2 : /* @__PURE__ */ jsx13(PanelPicker, { children: view2 }) }) });
 }
 
 // srcts/modules/dock/navbar.tsx
@@ -4148,8 +4096,8 @@ import {
   Tooltip as Tooltip3,
   TooltipTrigger as TooltipTrigger3
 } from "@blockr/ui";
-import { useCallback as useCallback4, useEffect as useEffect6, useId as useId5, useReducer, useRef as useRef8, useState as useState10, useSyncExternalStore as useSyncExternalStore3 } from "react";
-import { ChevronDown as ChevronDown3, Lock as Lock3, TriangleExclamationPoint } from "./vendor-b0aa3017.js";
+import { useCallback as useCallback4, useEffect as useEffect6, useId as useId5, useReducer, useRef as useRef8, useState as useState10, useSyncExternalStore as useSyncExternalStore2 } from "react";
+import { ChevronDown as ChevronDown3, Lock as Lock3, TriangleExclamationPoint } from "./vendor-97c4a40f.js";
 
 // srcts/modules/dock/errors.ts
 function errorMessage(error) {
@@ -4394,10 +4342,9 @@ import { Fragment as Fragment6, jsx as jsx14, jsxs as jsxs9 } from "react/jsx-ru
 function Navbar({ items, busy, sidebar, mac, openFolders }) {
   const { core } = useDock();
   const storage = useStorage(core);
-  const { pinned } = useSyncExternalStore3(sidebar.subscribe, sidebar.state);
   const apart = new Set(items.flatMap((item) => item.kind === "storage" ? [item.id] : []));
   const tabs = useViewTabs(core) && holdsPart(items, "views");
-  return /* @__PURE__ */ jsx14("header", { className: "blockr-dock-bar", "data-tabs": tabs ? "" : void 0, "data-pushed": pinned ? "" : void 0, children: items.map((item) => /* @__PURE__ */ jsx14(
+  return /* @__PURE__ */ jsx14("header", { className: "blockr-dock-bar", "data-tabs": tabs ? "" : void 0, children: items.map((item) => /* @__PURE__ */ jsx14(
     Item,
     {
       item,
@@ -4458,7 +4405,7 @@ var CELLS = [
   [2, 2]
 ];
 function Logo({ busy }) {
-  const turning = useSyncExternalStore3(busy.subscribe, busy.get);
+  const turning = useSyncExternalStore2(busy.subscribe, busy.get);
   const [logo, setLogo] = useState10(null);
   return /* @__PURE__ */ jsxs9("span", { ref: setLogo, className: turning ? "blockr-dock-logo is-computing" : "blockr-dock-logo", children: [
     /* @__PURE__ */ jsx14("svg", { className: "blockr-dock-logo-mark", width: "20", height: "20", viewBox: "0 0 224 224", "aria-hidden": "true", focusable: "false", children: CELLS.map(([x, y], i) => /* @__PURE__ */ jsx14("rect", { style: { "--i": i }, x: x * 80, y: y * 80, width: "64", height: "64", rx: "7" }, i)) }),
@@ -4727,7 +4674,7 @@ function ReadOnlyPill() {
 }
 var WHY_READ_ONLY = "Editing is disabled by this deployment.";
 function OptionsButton({ sidebar }) {
-  const { open, advanced } = useSyncExternalStore3(sidebar.subscribe, sidebar.state);
+  const { open, advanced } = useSyncExternalStore2(sidebar.subscribe, sidebar.state);
   return /* @__PURE__ */ jsx14(
     Button3,
     {
@@ -4822,8 +4769,8 @@ function useHistory(core) {
     }),
     [core]
   );
-  const canUndo = useSyncExternalStore3(subscribe, () => core.store.canUndo());
-  const canRedo = useSyncExternalStore3(subscribe, () => core.store.canRedo());
+  const canUndo = useSyncExternalStore2(subscribe, () => core.store.canUndo());
+  const canRedo = useSyncExternalStore2(subscribe, () => core.store.canRedo());
   return { canUndo, canRedo };
 }
 
@@ -4892,12 +4839,11 @@ import {
   DisclosureHeader as DisclosureHeader2,
   DisclosurePanel as DisclosurePanel3,
   Icon as Icon6,
-  ToggleButton as ToggleButton2,
   Tooltip as Tooltip4,
   TooltipTrigger as TooltipTrigger4
 } from "@blockr/ui";
-import { useCallback as useCallback5, useEffect as useEffect7, useLayoutEffect as useLayoutEffect6, useRef as useRef9, useState as useState11, useSyncExternalStore as useSyncExternalStore4 } from "react";
-import { Pin, X as X2 } from "./vendor-b0aa3017.js";
+import { useCallback as useCallback5, useEffect as useEffect7, useLayoutEffect as useLayoutEffect6, useRef as useRef9, useState as useState11, useSyncExternalStore as useSyncExternalStore3 } from "react";
+import { X as X2 } from "./vendor-97c4a40f.js";
 
 // srcts/modules/dock/focus.ts
 var FOCUSABLE = [
@@ -4946,7 +4892,7 @@ function heldValue(board, id) {
 function OptionsSidebar({ sidebar }) {
   const { core } = useDock();
   const board = useBoard6(core);
-  const { open, pinned, expanded, advanced } = useSyncExternalStore4(sidebar.subscribe, sidebar.state);
+  const { open, expanded, advanced } = useSyncExternalStore3(sidebar.subscribe, sidebar.state);
   const grouped = categories(board, core.options.registered());
   const defaults = useDefaults(core, [...grouped.values()].flat());
   const ref2 = useRef9(null);
@@ -4959,7 +4905,7 @@ function OptionsSidebar({ sidebar }) {
   }
   useFocus(ref2, shows2);
   useKeys(ref2, sidebar);
-  usePressOutside(ref2, sidebar, open && !pinned);
+  usePressOutside(ref2, sidebar, open);
   return /* @__PURE__ */ jsxs10(
     "div",
     {
@@ -4977,21 +4923,6 @@ function OptionsSidebar({ sidebar }) {
           advanced !== null || grouped.size === 0 ? null : /* @__PURE__ */ jsx15(ExpandAll, { categories: [...grouped.keys()], expanded, sidebar }),
           /* @__PURE__ */ jsxs10(TooltipTrigger4, { children: [
             /* @__PURE__ */ jsx15(
-              ToggleButton2,
-              {
-                className: "blockr-dock-sidebar-button blockr-dock-sidebar-pin",
-                "aria-label": "Pin sidebar",
-                isSelected: pinned,
-                onChange: (pin) => {
-                  sidebar.pin(pin);
-                },
-                children: /* @__PURE__ */ jsx15(Icon6, { icon: Pin, size: 12 })
-              }
-            ),
-            /* @__PURE__ */ jsx15(Tooltip4, { children: "Pin" })
-          ] }),
-          /* @__PURE__ */ jsxs10(TooltipTrigger4, { children: [
-            /* @__PURE__ */ jsx15(
               Button4,
               {
                 variant: "quiet",
@@ -5006,7 +4937,7 @@ function OptionsSidebar({ sidebar }) {
             /* @__PURE__ */ jsx15(Tooltip4, { children: "Close" })
           ] })
         ] }),
-        /* @__PURE__ */ jsx15("div", { className: "blockr-dock-sidebar-body", children: advanced !== null ? /* @__PURE__ */ jsx15(AdvancedAction, { advanced }, advanced.key) : grouped.size === 0 ? /* @__PURE__ */ jsx15("p", { className: "blockr-dock-sidebar-note", children: "The board holds no board options." }) : /* @__PURE__ */ jsx15(
+        /* @__PURE__ */ jsx15("div", { className: "blockr-dock-sidebar-body", children: advanced !== null ? /* @__PURE__ */ jsx15(Mounted, { mount: advanced.mount, deferred: true, className: "blockr-dock-sidebar-advanced" }, advanced.key) : grouped.size === 0 ? /* @__PURE__ */ jsx15("p", { className: "blockr-dock-sidebar-note", children: "The board holds no board options." }) : /* @__PURE__ */ jsx15(
           DisclosureGroup,
           {
             className: "blockr-dock-sidebar-categories",
@@ -5040,11 +4971,6 @@ function ExpandAll({
       children: all ? "Collapse all" : "Expand all"
     }
   );
-}
-function AdvancedAction({ advanced }) {
-  const { mount } = advanced;
-  if (mount === null) return /* @__PURE__ */ jsx15("p", { className: "blockr-dock-sidebar-note", children: "Nothing to show here." });
-  return /* @__PURE__ */ jsx15(Mounted, { mount, deferred: true, className: "blockr-dock-sidebar-advanced" });
 }
 function Category({ category, ids, expanded, changed }) {
   const options = useRef9(null);
@@ -5139,7 +5065,7 @@ function useKeys(ref2, sidebar) {
         keepFocus(root, event);
         return;
       }
-      if (event.key !== "Escape" || sidebar.state().pinned) return;
+      if (event.key !== "Escape") return;
       sidebar.set(false);
       event.preventDefault();
     };
@@ -5221,21 +5147,19 @@ function numberIn(text2) {
 }
 
 // srcts/modules/dock/sidebar.ts
-var CLOSED = { open: false, pinned: false, expanded: [], advanced: null };
+var CLOSED = { open: false, expanded: [], advanced: null };
 var made = 0;
 function createSidebar() {
   made += 1;
   let state = CLOSED;
   const listeners = /* @__PURE__ */ new Set();
   const change = (next) => {
-    if (next.open === state.open && next.pinned === state.pinned && next.expanded === state.expanded && next.advanced === state.advanced) {
-      return;
-    }
+    if (next.open === state.open && next.expanded === state.expanded && next.advanced === state.advanced) return;
     state = next;
     for (const fn of [...listeners]) fn();
   };
   const close = () => {
-    change({ ...state, open: false, pinned: false, advanced: null });
+    change({ ...state, open: false, advanced: null });
   };
   return {
     id: `blockr-dock-sidebar-${String(made)}`,
@@ -5243,9 +5167,6 @@ function createSidebar() {
     set(open) {
       if (open) change({ ...state, open: true });
       else close();
-    },
-    pin(pinned) {
-      if (state.open) change({ ...state, pinned });
     },
     expand(category, expanded) {
       if (state.expanded.includes(category) === expanded) return;
@@ -5324,7 +5245,7 @@ function startOnBoard(core, plugin, drawn, view2) {
 import { idText as idText7 } from "@blockr/core/ids";
 import { useBoard as useBoard7 } from "@blockr/core/react";
 import { Button as Button5, Icon as Icon7, Link as Link2, Text as Text2, Toast, ToastContent, ToastQueue, ToastRegion } from "@blockr/ui";
-import { X as X3 } from "./vendor-b0aa3017.js";
+import { X as X3 } from "./vendor-97c4a40f.js";
 import { jsx as jsx16, jsxs as jsxs11 } from "react/jsx-runtime";
 var SHOWN_FOR = 5e3;
 function createToasts(core, drawn) {
@@ -5458,7 +5379,7 @@ var frontend = {
     const release = demandShown(core, drawn, narrow);
     const busy = trackBusy(core, drawn, narrow, settings.spinnerDelay);
     const sidebar = createSidebar();
-    const place = createPlace(core, sidebar);
+    const place = createPlace(sidebar);
     const openFolders = createOpenFolders();
     const toasts = createToasts(core, drawn);
     const unbind = bindShortcuts(el.ownerDocument, core, () => barButtons(core, items));
@@ -5476,8 +5397,7 @@ var frontend = {
               settings,
               narrow,
               drawn,
-              viewsMenu: holdsPart(items, "views"),
-              sidebar
+              viewsMenu: holdsPart(items, "views")
             }
           ),
           /* @__PURE__ */ jsx17(DockContext, { value: shared, children: /* @__PURE__ */ jsx17(OptionsSidebar, { sidebar }) }),
