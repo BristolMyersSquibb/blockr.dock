@@ -1351,19 +1351,20 @@ describe("the dock's stylesheet", () => {
   test("keeps pixels in no padding, margin, gap or height but those of the drawings, the hairlines and what only a screen reader hears", () => {
     const spacing = /^(?:padding|margin|gap|row-gap|column-gap)(?:-[\w-]+)?$/;
     const heights = /^(?:min-)?height$/;
-    // Where pixels stay: the margin of what only a screen reader hears.
-    const offsets = [".blockr-dock-visually-hidden"];
     // The drawings, whose heights stay in pixels: the dots, the line where a
     // drag would land, a rule, and the output, at whose height a plot is
     // drawn.
-    const drawings = /::before|::after|\.blockr-dock-visually-hidden|^\.blockr-card-output$/;
+    const drawings = /::before|::after|^\.blockr-card-output$/;
     for (const { selector, property, value } of OWN) {
+      // What only a screen reader hears keeps its margin and its height in
+      // pixels.
+      if (selector === ".blockr-dock-visually-hidden") continue;
       const at = `${selector} { ${property}: ${value} }`;
       // A hairline: the 1px edge of a field, which the margin of its frame
       // pulls back with its padding, or the 1px rule between a card's
       // sections, which the outputs' padding makes room for.
       const pixels = value.replace(/ [+-] 1px\)/g, ")").match(/-?[\d.]+(?:px|rem)\b/g) ?? [];
-      if (spacing.test(property) && !offsets.includes(selector)) expect(pixels, at).toEqual([]);
+      if (spacing.test(property)) expect(pixels, at).toEqual([]);
       if (heights.test(property) && !drawings.test(selector)) expect(pixels, at).toEqual([]);
     }
   });
