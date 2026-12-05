@@ -1696,11 +1696,11 @@ var dockCommands = [...viewCommands, ...panelCommands, ...sectionCommands];
 
 // srcts/modules/dock/advanced.ts
 var places2 = [];
-var showAdvanced = (args) => {
+function showAdvanced(args) {
   const show = places2.at(-1);
   if (show === void 0) throw new Error("The dock draws no board, so its sidebar cannot show an advanced action.");
   return show(args);
-};
+}
 function createPlace(sidebar) {
   let showing2;
   let opened = 0;
@@ -5039,6 +5039,10 @@ function ToastItem({ toast, title, show }) {
 import { Fragment as Fragment6, jsx as jsx16, jsxs as jsxs11 } from "react/jsx-runtime";
 var api = API;
 var frontend = {
+  /**
+   * Draws the bar, the active view, the options sidebar and the toasts in the
+   * page's element, and returns the cleanup that undoes what it set up.
+   */
   async render({ el, core, plugin, signal, args }) {
     const items = readNavbar(args);
     const settings = await readSettings(core);
@@ -5086,20 +5090,38 @@ var frontend = {
       narrow.stop();
     };
   },
+  /**
+   * Has the active view show the panel of a block or of a plugin, through the
+   * dock's command show_panel.
+   */
   async show({ object: object2, core }) {
     const panel2 = object2;
     const show = core.id("blockr.dock", "show_panel");
     if (!core.commands.preflight(show, { panel: panel2 })) return;
     await core.commands.run(show, { panel: panel2 });
   },
+  /** Shows an advanced action in the options sidebar, in place of core's dialog. */
   advanced: showAdvanced
 };
 var dock_default = {
-  // TypeScript gives the objects in the JSON's arrays properties that may be
-  // undefined, which no Json has, so it does not take the schema for a Json,
-  // though it is one.
-  state: { schema: dock_schema_default, default: defaultState, update },
+  /** The dock's state, with its schema, its default and its `update`. */
+  state: {
+    // TypeScript gives the objects in the JSON's arrays properties that may be
+    // undefined, which no Json has, so it does not take the schema for a Json,
+    // though it is one.
+    /** The schema of the dock's state, which the build generates from the state's types. */
+    schema: dock_schema_default,
+    /** The state of a board that holds none for the dock, with no view. */
+    default: defaultState,
+    /**
+     * Returns the patches that keep the dock's state in step with each change
+     * that the store applies, as when a block leaves the board.
+     */
+    update
+  },
+  /** The dock's commands, which core registers under the package of the class. */
   commands: dockCommands,
+  /** The frontend, which draws the page. */
   frontend
 };
 export {

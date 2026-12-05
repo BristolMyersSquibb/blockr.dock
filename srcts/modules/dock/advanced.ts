@@ -49,11 +49,14 @@ const places: ((args: PlaceArgs) => () => void)[] = [];
 // The `advanced` member of the dock's frontend module.
 // Without a board that the dock draws, it throws, so that core shows the
 // advanced action in its dialog.
-export const showAdvanced: Place = (args) => {
+// It is a function of its own, rather than a value of core's type, so that the
+// reference shows the comment of the frontend's `advanced` alone, without
+// core's.
+export function showAdvanced(args: PlaceArgs): ReturnType<Place> {
   const show = places.at(-1);
   if (show === undefined) throw new Error("The dock draws no board, so its sidebar cannot show an advanced action.");
   return show(args);
-};
+}
 
 // Makes the place of the board that the dock draws, whose sidebar is given.
 export function createPlace(sidebar: Sidebar): AdvancedPlace {

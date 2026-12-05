@@ -1,13 +1,23 @@
-// The module of the dock plugin's class, dock_plugin of blockr.dock, which
-// blockr.dock lists in R with the class's id. Its default export is the class
-// without its id, whose `frontend` core calls with the page's element
-// (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.1.12#the-frontend).
-// The frontend draws the page as a React app on the one copy of React that
-// core puts on the page, with the layout drawn by dockview, which the module's
-// bundle holds.
-// The dock reads four board options: its own, compact, view_tabs and
-// sync_rails, which ../../options defines, and core's dark_mode.
-// The method of R's plugin_options() for the class names them.
+/**
+ * The module of the dock plugin's class, dock_plugin of blockr.dock, which
+ * blockr.dock lists in R with the class's id.
+ * Its default export is the class without its id, whose `frontend` core calls
+ * with the page's element
+ * (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.1.12#the-frontend).
+ * The frontend draws the page as a React app on the one copy of React that
+ * core puts on the page, with the layout drawn by dockview, which the module's
+ * bundle holds.
+ * The dock reads four board options: its own compact, view_tabs and
+ * sync_rails, and core's dark_mode.
+ * The guide to the client of blockr.dock follows how the frontend starts on a
+ * board, how it draws the active view and how it writes into the dock's state
+ * what the user changes with a gesture
+ * (https://bristolmyerssquibb.github.io/blockr.dock/dev/articles/client.html).
+ * @module
+ */
+
+// The module ../../options defines the dock's own board options.
+// The method of R's plugin_options() for the class names the four.
 // R sends their ids in the class's entry of its reply to hello.
 // So core gives each board that lacks a value for one of them its default as
 // the board opens, before the dock draws it.
@@ -99,9 +109,17 @@ import { barButtons } from "./storage.ts";
 import { drawnPlugins, startOnBoard, urlView } from "./start.ts";
 import { createToasts, ToastList } from "./toasts.tsx";
 
+/**
+ * The major of core's JS API that the module was built against, which core
+ * checks as it loads the module.
+ */
 export const api = API;
 
 const frontend = {
+  /**
+   * Draws the bar, the active view, the options sidebar and the toasts in the
+   * page's element, and returns the cleanup that undoes what it set up.
+   */
   async render({ el, core, plugin, signal, args }) {
     const items = readNavbar(args);
     const settings = await readSettings(core);
@@ -154,20 +172,39 @@ const frontend = {
       narrow.stop();
     };
   },
+  /**
+   * Has the active view show the panel of a block or of a plugin, through the
+   * dock's command show_panel.
+   */
   async show({ object, core }) {
     const panel: Panel = object;
     const show = core.id("blockr.dock", "show_panel");
     if (!core.commands.preflight(show, { panel })) return;
     await core.commands.run(show, { panel });
   },
+  /** Shows an advanced action in the options sidebar, in place of core's dialog. */
   advanced: showAdvanced,
 } satisfies FrontendModule;
 
+/** The plugin class without its id, with its `state`, its `commands` and its `frontend`. */
 export default {
-  // TypeScript gives the objects in the JSON's arrays properties that may be
-  // undefined, which no Json has, so it does not take the schema for a Json,
-  // though it is one.
-  state: { schema: schema as unknown as JsonSchema, default: defaultState, update },
+  /** The dock's state, with its schema, its default and its `update`. */
+  state: {
+    // TypeScript gives the objects in the JSON's arrays properties that may be
+    // undefined, which no Json has, so it does not take the schema for a Json,
+    // though it is one.
+    /** The schema of the dock's state, which the build generates from the state's types. */
+    schema: schema as unknown as JsonSchema,
+    /** The state of a board that holds none for the dock, with no view. */
+    default: defaultState,
+    /**
+     * Returns the patches that keep the dock's state in step with each change
+     * that the store applies, as when a block leaves the board.
+     */
+    update,
+  },
+  /** The dock's commands, which core registers under the package of the class. */
   commands: dockCommands,
+  /** The frontend, which draws the page. */
   frontend,
 } satisfies Omit<PluginClass, "id">;
