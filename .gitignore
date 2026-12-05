@@ -5,3 +5,4 @@ inst/doc
 .claude/
 node_modules/
 coverage/
+/vignettes/articles/typescript/

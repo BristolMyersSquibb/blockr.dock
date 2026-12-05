@@ -18,3 +18,5 @@
 ^vignettes/.*_files$
 ^vignettes/\.quarto$
 ^coverage$
+^vignettes/articles$
+^typedoc\.config\.ts$

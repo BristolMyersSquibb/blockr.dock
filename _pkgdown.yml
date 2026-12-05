@@ -2,6 +2,46 @@ url: https://bristolmyerssquibb.github.io/blockr.dock/
 template:
   bootstrap: 5
   light-switch: true
+  # The style hides the link to the source of each page of the TypeScript
+  # reference, a file that npm run docs writes and git ignores.
+  includes:
+    in_header: >
+      <style>small.dont-index:has(a[href*="/vignettes/articles/typescript/"]) { display: none; }</style>
+
+# The TypeScript reference is the pages that npm run docs writes into
+# vignettes/articles/typescript.
+navbar:
+  structure:
+    left: [intro, reference, typescript, articles, news]
+  components:
+    reference:
+      text: R reference
+      href: reference/index.html
+    typescript:
+      text: TypeScript reference
+      href: articles/typescript/index.html
+    articles:
+      text: Articles
+      menu:
+      - text: Views and grids
+        href: articles/layouts.html
+      - text: How a plugin uses the dock's panels
+        href: articles/plugins.html
+      - text: Migration notes for app scripts
+        href: articles/migration-notes.html
+
+# Every article needs a place in the index.
+# The pages of the TypeScript reference are left out of it, since the navbar
+# links their index, and a build without them matches nothing here.
+articles:
+- title: All vignettes
+  contents:
+  - layouts
+  - plugins
+  - migration-notes
+- title: internal
+  contents:
+  - starts_with("articles/typescript/")
 
 reference:
 - title: Dock plugin
