@@ -29,8 +29,10 @@ import { checkboxUi } from "./ui.tsx";
 // What a board option's default reads of CoreApi.
 export type BlockrOptions = Pick<CoreApi, "blockrOption">;
 
-// Whether each block card shows a compact header, an eyebrow over the block's
-// content.
+/**
+ * Whether each block card shows a compact header, an eyebrow over the block's
+ * content.
+ */
 export const compact: Omit<Option, "id"> = {
   label: "Compact",
   category: "Theme options",
@@ -39,7 +41,7 @@ export const compact: Omit<Option, "id"> = {
   ui: checkboxUi("Compact"),
 };
 
-// Whether the views show as a line of tabs under the navbar.
+/** Whether the views show as a line of tabs under the navbar. */
 export const viewTabs: Omit<Option, "id"> = {
   label: "Views as tabs",
   category: "Theme options",
@@ -48,7 +50,7 @@ export const viewTabs: Omit<Option, "id"> = {
   ui: checkboxUi("Views as tabs"),
 };
 
-// Whether collapsing or opening a view's rail does so on every view at once.
+/** Whether a rail opens and collapses on every view at once. */
 export const syncRails: Omit<Option, "id"> = {
   label: "Sync rails across views",
   category: "Board options",

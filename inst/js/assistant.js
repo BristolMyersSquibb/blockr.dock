@@ -150,7 +150,16 @@ function placed(view) {
   const panels = gridPanels(view.grid).map((panel) => "block" in panel ? panel.block : `${panel.plugin.package}::${panel.plugin.id}`);
   return panels.length === 0 ? "empty" : panels.join(", ");
 }
-var assistant_default = { describe };
+var assistant_default = {
+  /**
+   * Returns the lines that tell the model what the dock's state holds now: the
+   * active view, and each view with the panels that its grid places.
+   * It returns none for another plugin class, or if the board holds no state
+   * for the dock.
+   * It throws if the state does not have the shape of the dock's state.
+   */
+  describe
+};
 export {
   assistant_default as default
 };

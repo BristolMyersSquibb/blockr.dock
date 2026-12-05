@@ -2,6 +2,62 @@ url: https://bristolmyerssquibb.github.io/blockr.dock/
 template:
   bootstrap: 5
   light-switch: true
+  # The first style hides the link to the source of each page of the
+  # TypeScript reference, a file that npm run docs writes and git ignores.
+  # The second style replaces two colours that pkgdown's stylesheet gives the
+  # guide's Mermaid diagrams.
+  # With pkgdown's colours, the text of the diagrams is hard to read.
+  # The messages are in a grey that stays the same in dark mode.
+  # The names of the participants are in the body's colour, on boxes of the
+  # theme's solid blue.
+  includes:
+    in_header: >
+      <style>small.dont-index:has(a[href*="/vignettes/articles/typescript/"]) { display: none; }</style>
+      <style>:root { --mermaid-edge-color: var(--bs-secondary-color); --mermaid-label-bg-color: var(--bs-primary-bg-subtle); }</style>
+
+# The TypeScript reference is the pages that npm run docs writes into
+# vignettes/articles/typescript, and the client guide is the Quarto file
+# directly in vignettes/articles.
+navbar:
+  structure:
+    left: [intro, reference, typescript, guides, articles, news]
+  components:
+    reference:
+      text: R reference
+      href: reference/index.html
+    typescript:
+      text: TypeScript reference
+      href: articles/typescript/index.html
+    guides:
+      text: Client guides
+      menu:
+      - text: The client of blockr.dock
+        href: articles/client.html
+    articles:
+      text: Articles
+      menu:
+      - text: Views and grids
+        href: articles/layouts.html
+      - text: How a plugin uses the dock's panels
+        href: articles/plugins.html
+      - text: Migration notes for app scripts
+        href: articles/migration-notes.html
+
+# Every article needs a place in the index.
+# The pages of the TypeScript reference are left out of it, since the navbar
+# links their index, and a build without them matches nothing here.
+articles:
+- title: All vignettes
+  contents:
+  - layouts
+  - plugins
+  - migration-notes
+- title: Client guides
+  contents:
+  - articles/client
+- title: internal
+  contents:
+  - starts_with("articles/typescript/")
 
 reference:
 - title: Dock plugin
