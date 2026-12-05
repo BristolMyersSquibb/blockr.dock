@@ -1348,27 +1348,23 @@ describe("the dock's stylesheet", () => {
     }
   });
 
-  test("keeps pixels in no padding, margin, gap or height but those of the drawings, the hairlines and the offsets that dockview takes in pixels", () => {
+  test("keeps pixels in no padding, margin, gap or height but those of the drawings, the hairlines and what only a screen reader hears", () => {
     const spacing = /^(?:padding|margin|gap|row-gap|column-gap)(?:-[\w-]+)?$/;
     const heights = /^(?:min-)?height$/;
-    // Where pixels stay: the margin of what only a screen reader hears, and
-    // dockview's margin between a tab's name and its close button, which a
-    // rail's tab moves.
-    const offsets = [
-      ".blockr-dock-visually-hidden",
-      ".blockr-dock .dv-tabs-container-vertical .dv-default-tab-content",
-    ];
     // The drawings, whose heights stay in pixels: the dots, the line where a
     // drag would land, a rule, and the output, at whose height a plot is
     // drawn.
-    const drawings = /::before|::after|\.blockr-dock-visually-hidden|^\.blockr-card-output$/;
+    const drawings = /::before|::after|^\.blockr-card-output$/;
     for (const { selector, property, value } of OWN) {
+      // What only a screen reader hears keeps its margin and its height in
+      // pixels.
+      if (selector === ".blockr-dock-visually-hidden") continue;
       const at = `${selector} { ${property}: ${value} }`;
       // A hairline: the 1px edge of a field, which the margin of its frame
       // pulls back with its padding, or the 1px rule between a card's
       // sections, which the outputs' padding makes room for.
       const pixels = value.replace(/ [+-] 1px\)/g, ")").match(/-?[\d.]+(?:px|rem)\b/g) ?? [];
-      if (spacing.test(property) && !offsets.includes(selector)) expect(pixels, at).toEqual([]);
+      if (spacing.test(property)) expect(pixels, at).toEqual([]);
       if (heights.test(property) && !drawings.test(selector)) expect(pixels, at).toEqual([]);
     }
   });
@@ -1730,26 +1726,6 @@ describe("the stylesheet of the dot on a plugin's tab", () => {
   test("draws the dot in destructive for an error and in warning for a warning", () => {
     expect(rules.get(`.blockr-dock-tab-frame[data-notified] ${dot}`)?.get("background-color")).toBe("var(--bk-color-destructive)");
     expect(rules.get(`.blockr-dock-tab-frame[data-notified="warning"] ${dot}`)?.get("background-color")).toBe("var(--bk-color-warning)");
-  });
-});
-
-describe("the stylesheet of a rail's tabs", () => {
-  // The declarations of each rule of a stylesheet, by the rule's selector, on
-  // one line.
-  const rules = (css: string) =>
-    new Map(
-      [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
-        ([, selector = "", body = ""]) => [selector.trim().replace(/\s+/g, " "), declarations(body)] as const,
-      ),
-    );
-  const dockview = rules(read("../../../node_modules/dockview-react/dist/styles/dockview.css"));
-  const own = rules(read("./index.css"));
-
-  test("puts the space between a tab's name and its close button at the end of the name's line, where dockview puts it on the name's right", () => {
-    expect(dockview.get(".dv-tab .dv-default-tab .dv-default-tab-content")?.get("margin-right")).toBe("4px");
-    const rail = own.get(".blockr-dock .dv-tabs-container-vertical .dv-default-tab-content");
-    expect(rail?.get("margin-right")).toBe("0");
-    expect(rail?.get("margin-inline-end")).toBe("4px");
   });
 });
 

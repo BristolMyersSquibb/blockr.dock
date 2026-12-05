@@ -9,7 +9,7 @@
 // prune_tree() and append_default_leaves() in R/dock-grid.R, and from
 // hint_to_position() in R/panel-ops.R, at 655e323.
 // The shares that a split gets where a tab group comes or goes follow
-// dockview 8.9.0 instead, as each helper says.
+// dockview 8.10.0 instead, as each helper says.
 //
 // In a grid in its canonical form, the shares of each split sum to 1.
 // No tab group, split or rail is empty, and each tab group and rail shows one
@@ -96,7 +96,7 @@ export function canonicalGrid(grid: Grid): Grid {
 // The grid without the panels that `keep` refuses.
 // Each tab group, split and rail that this empties is dropped.
 // The split that held such a tab group or split gives its other children
-// even shares, as dockview 8.9.0 does where it removes a group.
+// even shares, as dockview 8.10.0 does where it removes a group.
 // One that held no panel already is dropped as canonicalGrid() drops it.
 // A tab group or rail whose shown panel went shows its first panel.
 // The grid that it gives is in its canonical form.
@@ -331,7 +331,7 @@ export function placeFailures(grid: Grid, place: Place): string[] {
 // The grid with a panel placed where `place` says, which the grid holds
 // nowhere yet, as the tab group or rail that shows it.
 // A panel beside a tab group, or at an edge of the whole grid, goes in a new
-// tab group, with the share that dockview 8.9.0 gives a group that it adds
+// tab group, with the share that dockview 8.10.0 gives a group that it adds
 // there.
 // Beside a tab group in the split that holds it, the new tab group gets an
 // even share of the split, as dockview's addPanel() gives it, with `sizing`

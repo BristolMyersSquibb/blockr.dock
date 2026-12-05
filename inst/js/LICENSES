@@ -1,5 +1,5 @@
-dockview-core 8.9.0, by https://github.com/mathuo, in vendor-97c4a40f.js
-dockview-react 8.9.0, by https://github.com/mathuo, in vendor-61a00412.css and vendor-97c4a40f.js
+dockview-core 8.10.0, by https://github.com/mathuo, in vendor-43ef7980.js
+dockview-react 8.10.0, by https://github.com/mathuo, in vendor-43ef7980.js and vendor-e47d4ce8.css
 
 MIT License
 
@@ -25,7 +25,7 @@ SOFTWARE.
 
 ------------------------------------------------------------------------------
 
-fractional-indexing 4.0.0, by arv@rocicorp.dev, in vendor-97c4a40f.js
+fractional-indexing 4.0.0, by arv@rocicorp.dev, in vendor-43ef7980.js
 
 Creative Commons Legal Code
 
@@ -151,7 +151,7 @@ express Statement of Purpose.
 
 ------------------------------------------------------------------------------
 
-lucide 1.75.0, in vendor-97c4a40f.js
+lucide 1.75.0, in vendor-43ef7980.js
 
 ISC License
 
