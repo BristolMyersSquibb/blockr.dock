@@ -16,7 +16,7 @@ options from their definitions to the page
 > `const` **api**: `1` = `1`
 
 Defined in:
-[srcts/modules/compact-option/index.ts:20](https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/modules/compact-option/index.ts#L20)
+[srcts/modules/compact-option/index.ts:20](https://github.com/BristolMyersSquibb/blockr.dock/blob/766981c655c49d85279b0cb0804e9e588c638bcb/srcts/modules/compact-option/index.ts#L20)
 
 The major of core’s JS API that the module was built against, which core
 checks as it loads the module.
@@ -28,7 +28,7 @@ checks as it loads the module.
 > `const` **default**: `Omit`\<`Option`, `"id"`\>
 
 Defined in:
-[srcts/options/options.ts:36](https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/options/options.ts#L36)
+[srcts/options/options.ts:36](https://github.com/BristolMyersSquibb/blockr.dock/blob/766981c655c49d85279b0cb0804e9e588c638bcb/srcts/options/options.ts#L36)
 
 Whether each block card shows a compact header, an eyebrow over the
 block’s content.
@@ -47,7 +47,7 @@ their definitions to the page
 > `const` **api**: `1` = `1`
 
 Defined in:
-[srcts/modules/view-tabs-option/index.ts:20](https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/modules/view-tabs-option/index.ts#L20)
+[srcts/modules/view-tabs-option/index.ts:20](https://github.com/BristolMyersSquibb/blockr.dock/blob/766981c655c49d85279b0cb0804e9e588c638bcb/srcts/modules/view-tabs-option/index.ts#L20)
 
 The major of core’s JS API that the module was built against, which core
 checks as it loads the module.
@@ -59,7 +59,7 @@ checks as it loads the module.
 > `const` **default**: `Omit`\<`Option`, `"id"`\>
 
 Defined in:
-[srcts/options/options.ts:45](https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/options/options.ts#L45)
+[srcts/options/options.ts:45](https://github.com/BristolMyersSquibb/blockr.dock/blob/766981c655c49d85279b0cb0804e9e588c638bcb/srcts/options/options.ts#L45)
 
 Whether the views show as a line of tabs under the navbar.
 
@@ -77,7 +77,7 @@ dock’s board options from their definitions to the page
 > `const` **api**: `1` = `1`
 
 Defined in:
-[srcts/modules/sync-rails-option/index.ts:20](https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/modules/sync-rails-option/index.ts#L20)
+[srcts/modules/sync-rails-option/index.ts:20](https://github.com/BristolMyersSquibb/blockr.dock/blob/766981c655c49d85279b0cb0804e9e588c638bcb/srcts/modules/sync-rails-option/index.ts#L20)
 
 The major of core’s JS API that the module was built against, which core
 checks as it loads the module.
@@ -89,6 +89,6 @@ checks as it loads the module.
 > `const` **default**: `Omit`\<`Option`, `"id"`\>
 
 Defined in:
-[srcts/options/options.ts:54](https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/options/options.ts#L54)
+[srcts/options/options.ts:54](https://github.com/BristolMyersSquibb/blockr.dock/blob/766981c655c49d85279b0cb0804e9e588c638bcb/srcts/options/options.ts#L54)
 
 Whether a rail opens and collapses on every view at once.
