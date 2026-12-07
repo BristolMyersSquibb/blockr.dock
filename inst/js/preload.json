@@ -1,7 +1,7 @@
 {
   "assistant.js": [
     "@blockr/core/ids",
-    "./vendor-97c4a40f.js"
+    "./vendor-43ef7980.js"
   ],
   "compact-option.js": [
     "@blockr/core/react",
@@ -9,13 +9,13 @@
     "react/jsx-runtime"
   ],
   "dock.css": [
-    "./vendor-61a00412.css"
+    "./vendor-e47d4ce8.css"
   ],
   "dock.js": [
     "react-dom",
     "react-dom/client",
     "@blockr/core/ids",
-    "./vendor-97c4a40f.js",
+    "./vendor-43ef7980.js",
     "@blockr/core/react",
     "@blockr/ui",
     "react/jsx-runtime",
@@ -28,7 +28,7 @@
     "@blockr/ui",
     "react/jsx-runtime"
   ],
-  "vendor-97c4a40f.js": [
+  "vendor-43ef7980.js": [
     "react",
     "react-dom"
   ],

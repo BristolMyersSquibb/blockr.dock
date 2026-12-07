@@ -752,7 +752,7 @@ function shares(grid2) {
 }
 
 // srcts/state/navigation.ts
-import { generateKeyBetween, generateNKeysBetween } from "./vendor-97c4a40f.js";
+import { generateKeyBetween, generateNKeysBetween } from "./vendor-43ef7980.js";
 function inFolder(state, folder2) {
   const views = Object.entries(state.views).filter(([, view2]) => holder(state, view2.folder) === folder2).map(([id, view2]) => ({ entry: { view: id }, id, index: view2.index }));
   const folders = Object.entries(state.folders).filter(([id, inner]) => holder(state, inner.folder, id) === folder2).map(([id, inner]) => ({ entry: { folder: id }, id, index: inner.index }));
@@ -1818,7 +1818,7 @@ function railId(edge2) {
 }
 
 // srcts/layout/layout.ts
-import { Orientation } from "./vendor-97c4a40f.js";
+import { Orientation } from "./vendor-43ef7980.js";
 var PANEL_COMPONENT = "panel";
 function gridToLayout(grid2, title, size) {
   const panels = {};
@@ -2084,9 +2084,9 @@ function trackBusy(core, drawn, narrow, delay) {
 import { idText as idText3 } from "@blockr/core/ids";
 import { useBoard as useBoard4, useNotified as useNotified2 } from "@blockr/core/react";
 import { Button as Button3, Icon as Icon3 } from "@blockr/ui";
-import { DockviewDefaultTab, DockviewReact, themeLightSpaced } from "./vendor-97c4a40f.js";
+import { DockviewDefaultTab, DockviewReact, themeLightSpaced } from "./vendor-43ef7980.js";
 import { useCallback as useCallback3, useEffect as useEffect5, useMemo as useMemo4, useRef as useRef6, useState as useState8 } from "react";
-import { CirclePlus, Lock as Lock2, Plus as Plus2 } from "./vendor-97c4a40f.js";
+import { CirclePlus, Lock as Lock2, Plus as Plus2 } from "./vendor-43ef7980.js";
 
 // srcts/modules/dock/card/card.tsx
 import { useBoard, useNotified, useStatus } from "@blockr/core/react";
@@ -2121,7 +2121,7 @@ function Mounted({ mount, label, className, data, deferred = false }) {
 import { BlockIcon, StatusDot } from "@blockr/core/components";
 import { Button, Icon, ToggleButton, Tooltip as Tooltip2, TooltipTrigger as TooltipTrigger2 } from "@blockr/ui";
 import { useEffect as useEffect2, useId, useRef as useRef2, useState as useState2 } from "react";
-import { Ellipsis, Eye, Lock, LockOpen, SlidersHorizontal } from "./vendor-97c4a40f.js";
+import { Ellipsis, Eye, Lock, LockOpen, SlidersHorizontal } from "./vendor-43ef7980.js";
 
 // srcts/modules/dock/tip.tsx
 import { Tooltip, TooltipTrigger } from "@blockr/ui";
@@ -3038,7 +3038,7 @@ import {
 } from "@blockr/ui";
 import { useCallback as useCallback2, useEffect as useEffect4, useLayoutEffect as useLayoutEffect3, useRef as useRef5, useState as useState7, useSyncExternalStore } from "react";
 import { ToolbarContext, TreeContext } from "react-aria-components";
-import { Check, ChevronDown, Plus, SlidersHorizontal as SlidersHorizontal2, X } from "./vendor-97c4a40f.js";
+import { Check, ChevronDown, Plus, SlidersHorizontal as SlidersHorizontal2, X } from "./vendor-43ef7980.js";
 
 // srcts/modules/dock/name-field.tsx
 import { useLayoutEffect as useLayoutEffect2, useRef as useRef4, useState as useState6 } from "react";
@@ -3768,7 +3768,7 @@ import {
   TooltipTrigger as TooltipTrigger4
 } from "@blockr/ui";
 import { useCallback as useCallback4, useEffect as useEffect6, useId as useId4, useReducer, useRef as useRef7, useState as useState9, useSyncExternalStore as useSyncExternalStore2 } from "react";
-import { ChevronDown as ChevronDown2, Lock as Lock3, TriangleExclamationPoint } from "./vendor-97c4a40f.js";
+import { ChevronDown as ChevronDown2, Lock as Lock3, TriangleExclamationPoint } from "./vendor-43ef7980.js";
 
 // srcts/modules/dock/errors.ts
 function errorMessage(error) {
@@ -4514,7 +4514,7 @@ import {
   TooltipTrigger as TooltipTrigger5
 } from "@blockr/ui";
 import { useCallback as useCallback5, useEffect as useEffect7, useLayoutEffect as useLayoutEffect4, useRef as useRef8, useState as useState10, useSyncExternalStore as useSyncExternalStore3 } from "react";
-import { X as X2 } from "./vendor-97c4a40f.js";
+import { X as X2 } from "./vendor-43ef7980.js";
 
 // srcts/modules/dock/focus.ts
 var FOCUSABLE = [
@@ -4916,7 +4916,7 @@ function startOnBoard(core, plugin, drawn, view2) {
 import { idText as idText7 } from "@blockr/core/ids";
 import { useBoard as useBoard7 } from "@blockr/core/react";
 import { Button as Button6, Icon as Icon6, Link as Link2, Text as Text2, Toast, ToastContent, ToastQueue, ToastRegion } from "@blockr/ui";
-import { X as X3 } from "./vendor-97c4a40f.js";
+import { X as X3 } from "./vendor-43ef7980.js";
 import { jsx as jsx15, jsxs as jsxs10 } from "react/jsx-runtime";
 var SHOWN_FOR = 5e3;
 function createToasts(core, drawn) {

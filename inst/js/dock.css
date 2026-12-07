@@ -1,4 +1,4 @@
-@import "./vendor-61a00412.css";
+@import "./vendor-e47d4ce8.css";
 
 /* srcts/modules/dock/card/card.css */
 .blockr-card {
@@ -443,10 +443,6 @@
   --dv-tab-font-size: var(--bk-text-xs);
   --dv-scrollbar-background-color: color-mix(in oklab, var(--bk-color-foreground) 25%, transparent);
   --dv-icon-hover-background-color: var(--bk-color-accent);
-}
-.blockr-dock .dv-tabs-container-vertical .dv-default-tab-content {
-  margin-right: 0;
-  margin-inline-end: 4px;
 }
 .blockr-dock-tab-frame {
   display: contents;
