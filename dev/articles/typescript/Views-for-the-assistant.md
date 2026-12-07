@@ -20,7 +20,7 @@ describe() returns
 > **default**: `object`
 
 Defined in:
-[srcts/modules/assistant/index.ts:79](https://github.com/BristolMyersSquibb/blockr.dock/blob/c137596f326bb84120c25392050902fc1b2f1e93/srcts/modules/assistant/index.ts#L79)
+[srcts/modules/assistant/index.ts:79](https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/modules/assistant/index.ts#L79)
 
 What the module gives blockr.assistant, its describe().
 
@@ -28,4 +28,4 @@ What the module gives blockr.assistant, its describe().
 
 | Name | Type | Description | Defined in |
 |----|----|----|----|
-|  `describe()` | (`plugin`, `state`) =\> `string`\[\] | Returns the lines that tell the model what the dock’s state holds now: the active view, and each view with the panels that its grid places. It returns none for another plugin class, or if the board holds no state for the dock. It throws if the state does not have the shape of the dock’s state. | [srcts/modules/assistant/index.ts:87](https://github.com/BristolMyersSquibb/blockr.dock/blob/c137596f326bb84120c25392050902fc1b2f1e93/srcts/modules/assistant/index.ts#L87) |
+|  `describe()` | (`plugin`, `state`) =\> `string`\[\] | Returns the lines that tell the model what the dock’s state holds now: the active view, and each view with the panels that its grid places. It returns none for another plugin class, or if the board holds no state for the dock. It throws if the state does not have the shape of the dock’s state. | [srcts/modules/assistant/index.ts:87](https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/modules/assistant/index.ts#L87) |

@@ -11,8 +11,7 @@
 <link href="../../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../../deps/headroom-0.11.0/headroom.min.js"></script><script src="../../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../../deps/search-1.0.0/fuse.min.js"></script><script src="../../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../../pkgdown.js"></script><meta property="og:title" content="Dock plugin">
 <meta name="robots" content="noindex">
-<style>small.dont-index:has(a[href*="/vignettes/articles/typescript/"]) { display: none; }</style>
-<style>:root { --mermaid-edge-color: var(--bs-secondary-color); --mermaid-label-bg-color: var(--bs-primary-bg-subtle); }</style>
+<script>if (window.mermaid) mermaid.initialize({ startOnLoad: false, theme: "default" });</script>
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -107,7 +106,7 @@ what the user changes with a gesture (<a href="https://bristolmyerssquibb.github
 <p><code>const</code> <strong>api</strong>: <code>1</code> =
 <code>API</code></p>
 </blockquote>
-<p>Defined in: <a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/c137596f326bb84120c25392050902fc1b2f1e93/srcts/modules/dock/index.tsx#L116" class="external-link">srcts/modules/dock/index.tsx:116</a></p>
+<p>Defined in: <a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/modules/dock/index.tsx#L116" class="external-link">srcts/modules/dock/index.tsx:116</a></p>
 <p>The major of core’s JS API that the module was built against, which
 core checks as it loads the module.</p>
 <hr>
@@ -118,7 +117,7 @@ core checks as it loads the module.</p>
 <blockquote>
 <p><strong>default</strong>: <code>object</code></p>
 </blockquote>
-<p>Defined in: <a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/c137596f326bb84120c25392050902fc1b2f1e93/srcts/modules/dock/index.tsx#L190" class="external-link">srcts/modules/dock/index.tsx:190</a></p>
+<p>Defined in: <a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/modules/dock/index.tsx#L190" class="external-link">srcts/modules/dock/index.tsx:190</a></p>
 <p>The plugin class without its id, with its <code>state</code>, its
 <code>commands</code> and its <code>frontend</code>.</p>
 <div class="section level4">
@@ -148,7 +147,7 @@ core checks as it loads the module.</p>
 <td>-</td>
 <td>The dock’s state, with its schema, its default and its
 <code>update</code>.</td>
-<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/c137596f326bb84120c25392050902fc1b2f1e93/srcts/modules/dock/index.tsx#L192" class="external-link">srcts/modules/dock/index.tsx:192</a></td>
+<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/modules/dock/index.tsx#L192" class="external-link">srcts/modules/dock/index.tsx:192</a></td>
 </tr>
 <tr class="even">
 <td><code>state.schema</code></td>
@@ -158,7 +157,7 @@ core checks as it loads the module.</p>
 <td>-</td>
 <td>The schema of the dock’s state, which the build generates from the
 state’s types.</td>
-<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/c137596f326bb84120c25392050902fc1b2f1e93/srcts/modules/dock/index.tsx#L197" class="external-link">srcts/modules/dock/index.tsx:197</a></td>
+<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/modules/dock/index.tsx#L197" class="external-link">srcts/modules/dock/index.tsx:197</a></td>
 </tr>
 <tr class="odd">
 <td><code>state.default</code></td>
@@ -166,7 +165,7 @@ state’s types.</td>
 <td><code>defaultState</code></td>
 <td>The state of a board that holds none for the dock, with no
 view.</td>
-<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/c137596f326bb84120c25392050902fc1b2f1e93/srcts/modules/dock/index.tsx#L199" class="external-link">srcts/modules/dock/index.tsx:199</a></td>
+<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/modules/dock/index.tsx#L199" class="external-link">srcts/modules/dock/index.tsx:199</a></td>
 </tr>
 <tr class="even">
 <td><code>state.update()</code></td>
@@ -175,7 +174,7 @@ view.</td>
 <td>-</td>
 <td>Returns the patches that keep the dock’s state in step with each
 change that the store applies, as when a block leaves the board.</td>
-<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/c137596f326bb84120c25392050902fc1b2f1e93/srcts/modules/dock/index.tsx#L204" class="external-link">srcts/modules/dock/index.tsx:204</a></td>
+<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/modules/dock/index.tsx#L204" class="external-link">srcts/modules/dock/index.tsx:204</a></td>
 </tr>
 <tr class="odd">
 <td>
@@ -187,7 +186,7 @@ change that the store applies, as when a block leaves the board.</td>
 <td><code>dockCommands</code></td>
 <td>The dock’s commands, which core registers under the package of the
 class.</td>
-<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/c137596f326bb84120c25392050902fc1b2f1e93/srcts/modules/dock/index.tsx#L207" class="external-link">srcts/modules/dock/index.tsx:207</a></td>
+<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/modules/dock/index.tsx#L207" class="external-link">srcts/modules/dock/index.tsx:207</a></td>
 </tr>
 <tr class="even">
 <td>
@@ -197,7 +196,7 @@ class.</td>
 <td><code>object</code></td>
 <td>-</td>
 <td>The frontend, which draws the page.</td>
-<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/c137596f326bb84120c25392050902fc1b2f1e93/srcts/modules/dock/index.tsx#L209" class="external-link">srcts/modules/dock/index.tsx:209</a></td>
+<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/modules/dock/index.tsx#L209" class="external-link">srcts/modules/dock/index.tsx:209</a></td>
 </tr>
 <tr class="odd">
 <td><code>frontend.render()</code></td>
@@ -207,7 +206,7 @@ class.</td>
 <td>Draws the bar, the active view, the options sidebar and the toasts
 in the page’s element, and returns the cleanup that undoes what it set
 up.</td>
-<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/c137596f326bb84120c25392050902fc1b2f1e93/srcts/modules/dock/index.tsx#L123" class="external-link">srcts/modules/dock/index.tsx:123</a></td>
+<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/modules/dock/index.tsx#L123" class="external-link">srcts/modules/dock/index.tsx:123</a></td>
 </tr>
 <tr class="even">
 <td><code>frontend.show()</code></td>
@@ -216,7 +215,7 @@ up.</td>
 <td>-</td>
 <td>Has the active view show the panel of a block or of a plugin,
 through the dock’s command show_panel.</td>
-<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/c137596f326bb84120c25392050902fc1b2f1e93/srcts/modules/dock/index.tsx#L179" class="external-link">srcts/modules/dock/index.tsx:179</a></td>
+<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/modules/dock/index.tsx#L179" class="external-link">srcts/modules/dock/index.tsx:179</a></td>
 </tr>
 <tr class="odd">
 <td><code>frontend.advanced()</code></td>
@@ -225,7 +224,7 @@ through the dock’s command show_panel.</td>
 <td><code>showAdvanced</code></td>
 <td>Shows an advanced action in the options sidebar, in place of core’s
 dialog.</td>
-<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/c137596f326bb84120c25392050902fc1b2f1e93/srcts/modules/dock/index.tsx#L186" class="external-link">srcts/modules/dock/index.tsx:186</a></td>
+<td><a href="https://github.com/BristolMyersSquibb/blockr.dock/blob/967e2c83e35c50f45c19397b8f0e24c2c2e7d907/srcts/modules/dock/index.tsx#L186" class="external-link">srcts/modules/dock/index.tsx:186</a></td>
 </tr>
 </tbody>
 </table>
