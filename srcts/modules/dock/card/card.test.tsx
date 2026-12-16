@@ -157,14 +157,18 @@ const clickOn = (target: Element) => {
   });
 };
 
+// Presses the button, as a press of the mouse does.
+const pressButton = (button: Element) => {
+  mouse(button, "pointerdown");
+  mouse(button, "pointerup");
+  clickOn(button);
+};
+
 // Opens the block's menu of the card through its "…" button, as a press of
 // the mouse does, and returns the menu of board actions that core opened,
 // which the CoreApi for tests runs, drawing nothing.
 async function pressMenu(started: Started, card: HTMLElement): Promise<StubMenu> {
-  const button = toolOf(card, "More actions");
-  mouse(button, "pointerdown");
-  mouse(button, "pointerup");
-  clickOn(button);
+  pressButton(toolOf(card, "More actions"));
   await started.settled();
   const menu = started.menu();
   if (menu === undefined) throw new Error("No menu opened.");
@@ -629,19 +633,29 @@ describe("a block's menu", () => {
 
     const card = cardOf(el, "Head");
     const button = toolOf(card, "More actions");
-    // The button is blockr.ui's, React Aria's, and says that it opens a menu.
+    // The button is blockr.ui's, React Aria's, and says that it opens a menu,
+    // which is not open.
     expect(button.hasAttribute("data-rac")).toBe(true);
     expect(button.getAttribute("aria-haspopup")).toBe("menu");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(shownIcon(button)).toEqual(Ellipsis);
     const menu = await pressMenu(started, card);
-    expect(opening).toHaveBeenCalledWith({ block: "b" }, { el: button, anchor: button.getBoundingClientRect() });
+    expect(opening).toHaveBeenCalledWith(
+      { block: "b" },
+      { el: button, anchor: button.getBoundingClientRect(), closed: expect.any(Function) as () => void },
+    );
+    // The button says in aria-expanded that the menu is open, until it closes.
+    expect(button.getAttribute("aria-expanded")).toBe("true");
     // The menu offers every board action on the block, as every menu of the
     // block does, the four that the dock's own menu held among them.
     expect(labels(menu)).toEqual(core.boardActions.on({ block: "b" }).map((action) => action.label));
     expect(labels(menu)).toEqual(expect.arrayContaining(["Rename", "Append block", "Copy block ID", "Remove block"]));
 
-    menu.escape();
+    await inMenu(() => {
+      menu.escape();
+    });
     expect(menu.closed()).toBe(true);
+    expect(button.getAttribute("aria-expanded")).toBe("false");
   });
 
   test("opens on ArrowDown while the … button has the keyboard's focus", async () => {
@@ -651,9 +665,90 @@ describe("a block's menu", () => {
     act(() => {
       button.focus();
     });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(pressOn(button, "ArrowDown")).toBe(true);
     await started.settled();
-    expect(started.menu()).toBeDefined();
+    const menu = started.menu();
+    if (menu === undefined) throw new Error("No menu opened.");
+    // The button says in aria-expanded that the menu is open, until it closes.
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+
+    await inMenu(() => menu.close());
+    expect(menu.closed()).toBe(true);
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  test("is open exactly while its … button says so in aria-expanded, through presses, Escape and clicks outside it in any order", async () => {
+    const started = await startCards();
+    const names = ["Iris", "Head", "Bind"];
+    const button = (name: string): HTMLButtonElement => toolOf(cardOf(started.el, name), "More actions");
+    // The card whose menu the user opened last, while the menu is open.
+    let open: string | undefined;
+    const says = (): void => {
+      expect(names.map((name) => [name, button(name).getAttribute("aria-expanded")])).toEqual(
+        names.map((name) => [name, String(name === open)]),
+      );
+      expect(started.menu() === undefined).toBe(open === undefined);
+    };
+    says();
+
+    // Presses on the buttons, Escape and clicks outside the menu, in an order
+    // that a seed draws, so that every run takes the same walk. The menus of
+    // the CoreApi for tests let a press through to a button. So a press while
+    // a menu is open opens the menu of the button's card in its place, even
+    // while that card's own menu is open.
+    // ArrowDown opens the menu as a press does, so the walk leaves it to the
+    // test of ArrowDown.
+    // Core opens a menu within menu(), so a press need not wait for the board
+    // to settle.
+    let seed = 720;
+    const draw = (n: number): number => {
+      seed = (seed * 16807) % 2147483647;
+      return seed % n;
+    };
+    for (let step = 0; step < 40; step++) {
+      const move = draw(names.length + 2);
+      const name = names[move];
+      if (name === undefined) {
+        await inMenu(() => (move === names.length ? started.menu()?.escape() : started.menu()?.close()));
+        open = undefined;
+      } else {
+        pressButton(button(name));
+        open = name;
+      }
+      says();
+    }
+  });
+
+  test("leaves its … button saying that it is not open if core opens no menu on the press", async () => {
+    const started = await startCards();
+    const { core, el } = started;
+    const button = toolOf(cardOf(el, "Head"), "More actions");
+
+    // Another package opens the menu of Iris, and opens it once more as the
+    // menu closes. Core then keeps that menu open in place of the one that
+    // closed it, so the press on the … button opens no menu.
+    const other = document.createElement("button");
+    el.append(other);
+    const at = { el: other, anchor: other.getBoundingClientRect() };
+    let again = true;
+    act(() => {
+      core.boardActions.menu(
+        { block: "a" },
+        {
+          ...at,
+          closed: () => {
+            if (again) core.boardActions.menu({ block: "a" }, at);
+            again = false;
+          },
+        },
+      );
+    });
+    const first = started.menu();
+    await pressMenu(started, cardOf(el, "Head"));
+    expect(first?.closed()).toBe(true);
+    expect(started.menu()?.closed()).toBe(false);
+    expect(button.getAttribute("aria-expanded")).toBe("false");
   });
 
   test("renames the block with Rename, whose field core draws in the menu, as one undo step", async () => {
