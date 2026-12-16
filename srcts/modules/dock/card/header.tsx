@@ -51,6 +51,12 @@
 //    Core draws the menu with blockr.ui's components, in a portal at the end of
 //    the page's body, runs what the user picks in it, and gives the focus back
 //    to the button as the menu closes.
+//    The button says in aria-haspopup that it opens a menu, and in
+//    aria-expanded whether the menu is open, as the WAI-ARIA menu button has
+//    it (https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/).
+//    Core calls the closed() that the button hands menu() as the menu closes.
+//    While the menu is open, the button keeps the fill that a hover gives it
+//    (./card.css).
 //    The menu's quick actions show in the menu, as Append block's, and its
 //    advanced actions in the dock's options sidebar (../advanced.ts).
 // Under the board lock, the header has no toggle and no padlock, and its name
@@ -290,9 +296,28 @@ function Tool({
 // the comment at the top of this file says.
 function MenuButton({ button, id }: { readonly button: RefObject<HTMLButtonElement | null>; readonly id: BlockId }): ReactElement {
   const { core } = useDock();
+  const [expanded, setExpanded] = useState(false);
   const openMenu = () => {
     const el = button.current;
-    if (el !== null) core.boardActions.menu({ block: id }, { el, anchor: el.getBoundingClientRect() });
+    if (el === null) return;
+    // Core calls closed() within menu() if menu() opens no menu. If the
+    // button's menu is open already, core closes that menu within menu() too,
+    // and calls the closed() of the call that opened it. So the button says
+    // that its menu is open once menu() has returned, unless the closed() of
+    // this call has run by then.
+    let closedAlready = false;
+    core.boardActions.menu(
+      { block: id },
+      {
+        el,
+        anchor: el.getBoundingClientRect(),
+        closed: () => {
+          closedAlready = true;
+          setExpanded(false);
+        },
+      },
+    );
+    setExpanded(!closedAlready);
   };
   return (
     <TooltipTrigger>
@@ -302,6 +327,7 @@ function MenuButton({ button, id }: { readonly button: RefObject<HTMLButtonEleme
         className="blockr-card-tool"
         aria-label="More actions"
         aria-haspopup="menu"
+        aria-expanded={expanded}
         onPress={openMenu}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown") {

@@ -28,6 +28,9 @@
   The dock's "+" menu for Append block goes, since core draws Append block's
   quick action in the menu.
   A double-click on the block's name still renames the block in place.
+  The button says in `aria-expanded` whether its menu is open, as the WAI-ARIA
+  menu button has it (#720).
+  While the menu is open, the button keeps the fill that a hover gives it.
 
 * The dock shows the advanced actions of board actions in its options
   sidebar, in place of core's dialog (#713).

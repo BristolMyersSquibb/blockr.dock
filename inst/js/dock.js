@@ -2364,9 +2364,23 @@ function Tool({
 }
 function MenuButton({ button, id }) {
   const { core } = useDock();
+  const [expanded, setExpanded] = useState2(false);
   const openMenu = () => {
     const el = button.current;
-    if (el !== null) core.boardActions.menu({ block: id }, { el, anchor: el.getBoundingClientRect() });
+    if (el === null) return;
+    let closedAlready = false;
+    core.boardActions.menu(
+      { block: id },
+      {
+        el,
+        anchor: el.getBoundingClientRect(),
+        closed: () => {
+          closedAlready = true;
+          setExpanded(false);
+        }
+      }
+    );
+    setExpanded(!closedAlready);
   };
   return /* @__PURE__ */ jsxs(TooltipTrigger2, { children: [
     /* @__PURE__ */ jsx4(
@@ -2377,6 +2391,7 @@ function MenuButton({ button, id }) {
         className: "blockr-card-tool",
         "aria-label": "More actions",
         "aria-haspopup": "menu",
+        "aria-expanded": expanded,
         onPress: openMenu,
         onKeyDown: (event) => {
           if (event.key === "ArrowDown") {

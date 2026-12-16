@@ -260,6 +260,8 @@ The card holds a header, the errors about the block, and two sections, `inputs` 
 
 - The header holds core's block icon of the block's class with its status dot, the block's name, the toggles of the sections, and the "…" button.
   The "…" button opens core's menu of board actions on the block ([Board actions][core-board-actions]).
+  The button says in `aria-expanded` whether the menu is open.
+  It passes `menu()` a `closed()`, which core calls as the menu closes.
 - Core mounts the block's UI with `mountBlock()` in the section `inputs`, and the block's output with `mountOutput()` in the section `outputs` ([Mounting modules][core-mounting]).
   The card mounts both as dockview creates the panel, and ends both as dockview disposes of it.
   So both stay mounted while the panel sits behind another tab.
