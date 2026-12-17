@@ -26,7 +26,7 @@
 
 import type { Json } from "@blockr/core";
 import { isIdRecord } from "@blockr/core/ids";
-import { isObject } from "../../state/index.ts";
+import { isObject } from "@blockr/core/util";
 
 // The dock's own parts of the bar, by id, in the order of the default bar.
 export const PARTS = ["logo", "name", "storage", "undo_redo", "spacer", "views", "read_only", "options"] as const;

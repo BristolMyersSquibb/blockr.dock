@@ -109,7 +109,8 @@
 
 import type { Board, CoreApi, Json, Option, OptionId } from "@blockr/core";
 import { idText } from "@blockr/core/ids";
-import { useBoard } from "@blockr/core/react";
+import { runCommand, useBoard } from "@blockr/core/react";
+import { jsonEqual, own } from "@blockr/core/util";
 import {
   Button,
   Disclosure,
@@ -123,8 +124,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
 import { X } from "../../icons/index.ts";
-import { sameJson } from "../../state/index.ts";
-import { runEdit, useDock } from "./context.ts";
+import { useDock } from "./context.ts";
 import { useFold } from "./fold.ts";
 import { FOCUSABLE, keepFocus } from "./focus.ts";
 import { Mounted } from "./mounted.tsx";
@@ -156,8 +156,8 @@ function categories(board: Board, registered: ReadonlyMap<OptionId, Option>): Re
 // The value that the board holds for a board option, under the board option's
 // package and then its id, or undefined where it holds none.
 function heldValue(board: Board, id: OptionId): Json | undefined {
-  const byId = Object.hasOwn(board.options, id.package) ? board.options[id.package] : undefined;
-  return byId !== undefined && Object.hasOwn(byId, id.id) ? byId[id.id] : undefined;
+  const byId = own(board.options, id.package);
+  return byId === undefined ? undefined : own(byId, id.id);
 }
 
 export function OptionsSidebar({ sidebar }: { readonly sidebar: Sidebar }): ReactElement {
@@ -177,7 +177,7 @@ export function OptionsSidebar({ sidebar }: { readonly sidebar: Sidebar }): Reac
   const changed = new Map<OptionId, Json>();
   for (const [id, value] of defaults) {
     const held = heldValue(board, id);
-    if (held !== undefined && !sameJson(held, value)) changed.set(id, value);
+    if (held !== undefined && !jsonEqual(held, value)) changed.set(id, value);
   }
 
   useFocus(ref, shows);
@@ -331,7 +331,7 @@ function OptionLine({ option, reset }: { readonly option: OptionId; readonly res
             aria-label={`Reset ${label} to its default`}
             onPress={() => {
               line.current?.querySelector(".blockr-dock-sidebar-option-ui")?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-              runEdit(core, core.id("blockr.core", "set_option"), { id: option, value: reset });
+              void runCommand(core, core.id("blockr.core", "set_option"), { id: option, value: reset });
             }}
           >
             Reset

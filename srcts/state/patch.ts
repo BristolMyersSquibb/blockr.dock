@@ -7,7 +7,8 @@
 // state, and to write the patches that it returns.
 
 import type { Json, Patch, PluginClassId } from "@blockr/core";
-import { isList, isObject } from "./json.ts";
+import { isObject } from "@blockr/core/util";
+import { isList } from "./json.ts";
 
 // The JSON Pointer to the segments given, from the board's root.
 // It writes "~" as "~0" and "/" as "~1", and gives

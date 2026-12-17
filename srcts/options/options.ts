@@ -23,6 +23,7 @@
 // was set.
 
 import type { CoreApi, Json, Option } from "@blockr/core";
+import { asLogical, asNumber } from "@blockr/core/util";
 import { optionSchemas } from "./schemas.ts";
 import { checkboxUi } from "./ui.tsx";
 
@@ -107,22 +108,4 @@ async function readOption<T>(core: BlockrOptions, name: string, fallback: T, ref
   const value = read(sent);
   if (value !== undefined) return value;
   throw new TypeError(`The blockr option ${name} is ${JSON.stringify(sent)}, ${refused}.`);
-}
-
-// The finite number that a string holds, or undefined where it holds none, as
-// "", "a" and "Inf" do, as core reads the string that an environment variable
-// gives, which core keeps to itself.
-function asNumber(text: string): number | undefined {
-  const number = text.trim() === "" ? Number.NaN : Number(text);
-  return Number.isFinite(number) ? number : undefined;
-}
-
-// The logical that R's as.logical() reads a string as, or undefined where it
-// reads NA, as core reads the string that an environment variable gives,
-// which core keeps to itself.
-function asLogical(text: string): boolean | undefined {
-  const trimmed = text.trim();
-  if (["TRUE", "true", "True", "T"].includes(trimmed)) return true;
-  if (["FALSE", "false", "False", "F"].includes(trimmed)) return false;
-  return undefined;
 }

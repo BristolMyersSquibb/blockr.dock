@@ -4,11 +4,11 @@
 // Dockview draws the content of each panel and the header of each tab group
 // in a portal of the dock's React tree, so they read the context of the dock's
 // root as well.
-// The module also holds how the dock runs one of its commands, or a batch of
-// them, as an edit, how it gives a block focus, and how it makes the id of the
-// plugin whose panel its state names.
+// The module also holds how the dock gives a block focus, and how it makes the
+// id of the plugin whose panel its state names.
+// The dock runs its edits through runCommand() of core's React SDK.
 
-import type { BlockId, CommandCall, CommandId, CoreApi, Json, PluginClassId } from "@blockr/core";
+import type { BlockId, CoreApi, PluginClassId } from "@blockr/core";
 import { createContext, useContext } from "react";
 import type { Panel } from "../../state/index.ts";
 
@@ -25,27 +25,6 @@ export function useDock(): DockContextValue {
   const value = useContext(DockContext);
   if (value === null) throw new Error("A component of the dock is drawn outside the dock.");
   return value;
-}
-
-// Commands of the board, each by its id, as core.id() makes it, with its
-// args, which run in order as one step.
-export type Batch = readonly CommandCall[];
-
-// Runs one of the board's commands as an edit of the dock, or the commands of
-// a batch.
-// Where the board refuses the edit, core tells the user why, as an error of
-// the code board_edit_failed.
-export function runEdit(core: CoreApi, id: CommandId, args: Json): void;
-export function runEdit(core: CoreApi, batch: Batch): void;
-export function runEdit(core: CoreApi, edit: CommandId | Batch, args?: Json): void {
-  const running = isBatch(edit) ? core.commands.run(edit) : core.commands.run(edit, args);
-  running.catch(() => {
-    // Core tells the user why the board refused the edit.
-  });
-}
-
-function isBatch(edit: CommandId | Batch): edit is Batch {
-  return Array.isArray(edit);
 }
 
 // The id of the class of the plugin whose panel the dock's state names, as

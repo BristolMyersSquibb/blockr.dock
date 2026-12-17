@@ -1,5 +1,24 @@
 # blockr.dock 0.2.1
 
+* The dock uses the code that core ships in place of its own copies of it
+  (#640).
+  - The toasts, the storage controls on the bar and the shortcuts of Undo,
+    Redo and the storage buttons are core's.
+    The toast of core's request to reload the page offers a button that
+    reloads it.
+    The warning that takes the place of storage controls that failed names
+    the plugin by its name, rather than by its package.
+    Redo tells assistive technology of Meta+Y too, on which it already ran.
+  - The fields that rename the board, a view, a folder and a block are core's.
+    Each refuses an empty name on Enter and says so below itself, and gives
+    the empty name up when it loses the focus.
+    The fields of the board and of the views menu gave the empty name up on
+    Enter before.
+  - The search of the panel picker keeps the rows whose name, block class or
+    id holds the text typed, as the selects of core's UIs search.
+    So a search of two words keeps only the rows where one of these holds
+    both words in the order typed.
+
 * The views menu, the menus of the folders' tabs and the views menu's manage
   mode list the views and folders in a tree of blockr.ui, in a popover of
   blockr.ui (#647).
@@ -123,8 +142,7 @@
   (#630).
   Each opens below its button in React Aria's portal at the end of the page's
   body, with its caption, a search field and a menu.
-  They list the same rows as before, and the search still keeps the rows that
-  hold every word typed.
+  They list the same rows as before.
   Append block opens the "+" menu at once, and the "+" of a tab group and the
   "Add panel" button of an empty view are the SDK's Button.
   The keys are React Aria's.

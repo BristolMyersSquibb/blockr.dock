@@ -1,14 +1,17 @@
-// The toasts of the dock, followed from notifications and a board that the
-// test sets, as CoreApi would hold them. React Aria's queue holds them, and
+// The toasts of the dock, core's toasts with the dock's rule for which
+// notifications show as toasts, followed from notifications and a board that
+// the test sets, as CoreApi would hold them. React Aria's queue holds them, and
 // its region, which the page tests draw, times them (./index.test.tsx).
+// Core's tests cover what the toasts of every frontend share, such as how long
+// a toast shows and what its first line names.
 
 import type { Board, BoardObject, CoreApi, Notification, NotificationSource, PluginClassId } from "@blockr/core";
+import type { Toasts } from "@blockr/core/components";
 import { id } from "@blockr/core/stubs";
 import { afterEach, describe, expect, test } from "vitest";
 import { DOCK } from "../../commands/index.ts";
 import type { DockState, Grid, Panel } from "../../state/index.ts";
-import { concerned, createToasts, panelShowing, SHOWN_FOR, sourcePackage } from "./toasts.tsx";
-import type { Toasts } from "./toasts.tsx";
+import { panelShowing, startToasts } from "./toasts.tsx";
 
 // Notifications that hold what the test sets, the same array until it sets
 // another, as CoreApi's are.
@@ -130,7 +133,7 @@ function createTestToasts(
   notifications: Pick<CoreApi["notifications"], "get" | "subscribe">,
   store: Pick<CoreApi["store"], "board" | "subscribe"> = storing(plainBoard).store,
 ): Toasts {
-  const toasts = createToasts({ notifications, store }, drawn);
+  const toasts = startToasts({ notifications, store }, drawn);
   made.push(toasts);
   return toasts;
 }
@@ -140,7 +143,7 @@ afterEach(() => {
 });
 
 describe("the toasts", () => {
-  test("show each notification that no card shows, whatever its severity, in the order they came", () => {
+  test("show each notification that no card and no panel of the active view shows, whatever its severity, in the order they came", () => {
     const evaluation: NotificationSource = {
       kind: "r",
       class: ["simpleWarning", "warning", "condition"],
@@ -165,51 +168,8 @@ describe("the toasts", () => {
     const toasts = createTestToasts(given.notifications);
 
     expect(ids(toasts)).toEqual(["board", "stack", "edit"]);
-    const shown = toastOf(toasts, "board");
     given.set([...given.notifications.get(), raised("option", "message", { option: id("blockr.core", "n_rows") })]);
     expect(ids(toasts)).toEqual(["board", "stack", "edit", "option"]);
-    expect(toastOf(toasts, "board")).toBe(shown);
-  });
-
-  test("give a message's toast five seconds, and none to a warning's or an error's, which stay until the user closes them", () => {
-    const toasts = createTestToasts(holding([raised("m", "message"), raised("w", "warning"), raised("e", "error")]).notifications);
-
-    expect(toasts.queue.visibleToasts.map((toast) => [toast.content.id, toast.timeout])).toEqual([
-      ["e", undefined],
-      ["w", undefined],
-      ["m", SHOWN_FOR],
-    ]);
-  });
-
-  test("go as soon as core withdraws their notifications, and do not come back while a notification holds once they faded or the user closed them", () => {
-    const given = holding([raised("m", "message"), raised("w", "warning"), raised("e", "error")]);
-    const toasts = createTestToasts(given.notifications);
-
-    // The user closes w's toast, and m's goes after its five seconds.
-    close(toasts, "w");
-    close(toasts, "m");
-    expect(ids(toasts)).toEqual(["e"]);
-    // Core holds the same notifications in a new array.
-    given.set([...given.notifications.get()]);
-    expect(ids(toasts)).toEqual(["e"]);
-
-    given.set([raised("w", "warning")]);
-    expect(ids(toasts)).toEqual([]);
-    // A notification that core raises again once it withdrew it, with the
-    // same id, as one of core's own, shows again.
-    given.set([raised("m", "message"), raised("e", "error")]);
-    expect(ids(toasts)).toEqual(["m", "e"]);
-  });
-
-  test("keep one toast for a notification that core holds anew under the same id", () => {
-    const given = holding([raised("m", "message")]);
-    const toasts = createTestToasts(given.notifications);
-    const shown = toastOf(toasts, "m");
-
-    // R replied to the same request again, with the same condition, which
-    // core holds as a new object under the same id.
-    given.set([{ ...raised("m", "message") }]);
-    expect(toasts.queue.visibleToasts).toEqual([shown]);
   });
 
   test("stop following the notifications and the board once stopped", () => {
@@ -243,7 +203,7 @@ describe("the toast of a notification about a plugin whose panel the dock draws"
     board.set(boardWith({ main: groupGrid(), side: groupGrid(EDIT_PANEL) }, "main"));
     expect(ids(toasts)).toEqual(["board", "e", "m"]);
     expect(toastOf(toasts, "m")).not.toBe(before);
-    expect(toastOf(toasts, "m").timeout).toBe(SHOWN_FOR);
+    expect(toastOf(toasts, "m").timeout).toBe(before.timeout);
   });
 
   test("goes as the active view comes to hold the panel, which a command adds", () => {
@@ -313,92 +273,5 @@ describe("the link of a toast that shows a plugin's panel", () => {
 
   test("is none on a board that holds no state of the dock's", () => {
     expect(panelShowing({ ...plainBoard, plugins: {} }, EDIT_PLUGIN, passes)).toBeUndefined();
-  });
-});
-
-describe("what a toast names", () => {
-  const board: Board = {
-    id: "board",
-    name: "Iris review",
-    blocks: {
-      a: { registry_id: id("blockr.core", "dataset_block"), state: {}, name: "Iris", locked: null },
-      b: { registry_id: id("blockr.core", "head_block"), state: {}, name: "Head", locked: null },
-    },
-    links: { ab: { from: "a", to: "b", input: "data" } },
-    stacks: { s: { name: "Inputs", blocks: ["a"], color: null } },
-    options: {},
-    plugins: {},
-  };
-  const core = {
-    options: {
-      registered: () => new Map([[id("blockr.core", "n_rows"), { label: "Rows shown" }]]) as unknown as ReturnType<CoreApi["options"]["registered"]>,
-    },
-    plugins: { appPlugins: () => new Map([[EDIT_PLUGIN, { name: "Edit board" }]]) },
-  };
-
-  test("is the board object that the notification concerns, by the name the page shows for it, by its id where core no longer knows it, or the board", () => {
-    expect(
-      [
-        undefined,
-        { option: id("blockr.core", "n_rows") },
-        { option: id("blockr.test", "zoom") },
-        { plugin: EDIT_PLUGIN },
-        { plugin: id("blockr.gone", "gone_plugin") },
-        { stack: "s" },
-        { stack: "gone" },
-        { link: "ab" },
-        { link: "gone" },
-        { block: "b" },
-        { block: "gone" },
-      ].map((about) => concerned(about, core, board)),
-    ).toEqual([
-      "Board",
-      'Board option "Rows shown"',
-      'Board option "zoom of blockr.test"',
-      'Plugin "Edit board"',
-      'Plugin "gone_plugin of blockr.gone"',
-      'Stack "Inputs"',
-      'Stack "gone"',
-      'Link from "Iris" to "Head"',
-      'Link "gone"',
-      'Block "Head"',
-      'Block "gone"',
-    ]);
-  });
-
-  test("beside it, is the package that the notification's source names: the package of the module that made the request, failed or raised it", () => {
-    const failed: Notification = {
-      id: "failed",
-      severity: "error",
-      message: "No module.",
-      source: { kind: "core", code: "module_failed", module: { object: { plugin: EDIT_PLUGIN }, package: "blockr.core" } },
-      about: { plugin: EDIT_PLUGIN },
-    };
-    const replied: Notification = {
-      id: "replied",
-      severity: "error",
-      message: "No layout.",
-      source: {
-        kind: "r",
-        class: ["simpleError", "error", "condition"],
-        request: { type: "plugin", name: "layout" },
-        module: { object: { plugin: EDIT_PLUGIN }, package: "blockr.core" },
-      },
-      about: { plugin: EDIT_PLUGIN },
-    };
-    // What the store dropped as the board opened, which no module is behind.
-    const dropped: Notification = {
-      id: "dropped",
-      severity: "warning",
-      message: "The board opened without: package blockr.io 0.1.0",
-      source: { kind: "core", code: "board_objects_dropped" },
-    };
-
-    expect([raised("own", "error"), failed, replied, dropped].map(sourcePackage)).toEqual([
-      "blockr.core",
-      "blockr.core",
-      "blockr.core",
-      undefined,
-    ]);
   });
 });

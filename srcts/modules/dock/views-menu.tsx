@@ -33,8 +33,8 @@
 // - Each item of manage mode holds the name of its view or folder, and a
 //   cross, which asks in the item before it removes the view or folder.
 //   The last view has no cross, since the dock refuses to remove it.
-// - A press on a name turns it into a field, which renames the view or folder
-//   as the board's name on the bar renames the board (./name-field.tsx).
+// - A press on a name turns it into core's NameField, which renames the view
+//   or folder as the board's name on the bar renames the board.
 //   While the field shows, the tree leaves every key to the field, rather than
 //   moving the focus by the arrow keys and to the item whose name starts with
 //   what the user types.
@@ -70,8 +70,9 @@
 // The name and the cross of an item in manage mode have blockr.ui's tooltips
 // too.
 
-import type { CommandId, CoreApi, Json } from "@blockr/core";
-import { useBoard } from "@blockr/core/react";
+import type { CoreApi, Json } from "@blockr/core";
+import { NameField } from "@blockr/core/components";
+import { runCommand, useBoard } from "@blockr/core/react";
 import {
   Button,
   Dialog,
@@ -95,8 +96,7 @@ import { dockState } from "../../commands/index.ts";
 import { Check, ChevronDown, Plus, SlidersHorizontal, X } from "../../icons/index.ts";
 import { foldersHolding, inFolder } from "../../state/index.ts";
 import type { DockState, Entry, FolderId, ViewId } from "../../state/index.ts";
-import { runEdit, useDock } from "./context.ts";
-import { NameField } from "./name-field.tsx";
+import { useDock } from "./context.ts";
 import type { OpenFolders } from "./open-folders.ts";
 import { ElementTooltip } from "./tip.tsx";
 import { cutText } from "./tips.ts";
@@ -203,7 +203,7 @@ function ViewsMenu({ state, openFolders, tabs }: ViewsMenuProps): ReactElement {
                     aria-pressed={tabs}
                     onPress={() => {
                       close();
-                      runEdit(core, core.id("blockr.core", "set_option"), { id: core.id("blockr.dock", "view_tabs"), value: !tabs });
+                      void runCommand(core, core.id("blockr.core", "set_option"), { id: core.id("blockr.dock", "view_tabs"), value: !tabs });
                     }}
                   >
                     <span className="blockr-dock-views-label">Show views as tabs</span>
@@ -370,7 +370,7 @@ function Manage({ state, openFolders, onDone }: ManageProps): ReactElement {
   });
 
   const addView = () => {
-    void applied(core, core.id("blockr.dock", "add_view"), {}).then((done) => {
+    void runCommand(core, core.id("blockr.dock", "add_view"), {}).then((done) => {
       const added = done ? dockState(core.store.board())?.active : null;
       if (added !== undefined && added !== null) setRenaming(keyOf({ view: added }));
     });
@@ -378,7 +378,7 @@ function Manage({ state, openFolders, onDone }: ManageProps): ReactElement {
 
   const addFolder = () => {
     const before = new Set(Object.keys(state.folders));
-    void applied(core, core.id("blockr.dock", "add_folder"), {}).then((done) => {
+    void runCommand(core, core.id("blockr.dock", "add_folder"), {}).then((done) => {
       const after = done ? Object.keys(dockState(core.store.board())?.folders ?? {}) : [];
       const added = after.find((id) => !before.has(id));
       if (added !== undefined) setRenaming(keyOf({ folder: added }));
@@ -408,8 +408,6 @@ function Manage({ state, openFolders, onDone }: ManageProps): ReactElement {
               />
             ) : (
               <Managed
-                tree={tree}
-                itemKey={key}
                 entry={entry}
                 name={name}
                 renaming={renaming === key}
@@ -471,9 +469,6 @@ function Manage({ state, openFolders, onDone }: ManageProps): ReactElement {
 }
 
 interface ManagedProps {
-  readonly tree: RefObject<HTMLDivElement | null>;
-  // The key of the item that holds it.
-  readonly itemKey: string;
   readonly entry: Entry;
   readonly name: string;
   readonly renaming: boolean;
@@ -489,7 +484,7 @@ interface ManagedProps {
 // cross.
 // Where the keyboard ends a rename, with Enter or Escape, the item's name takes
 // the focus back from the field, so that the keyboard stays on the item.
-function Managed({ tree, itemKey, entry, name, renaming, removable, onRename, onRenamed, onRenameDone, onConfirm }: ManagedProps): ReactElement {
+function Managed({ entry, name, renaming, removable, onRename, onRenamed, onRenameDone, onConfirm }: ManagedProps): ReactElement {
   const [nameButton, setNameButton] = useState<HTMLButtonElement | null>(null);
   const refocus = useRef(false);
   const isView = "view" in entry;
@@ -508,9 +503,8 @@ function Managed({ tree, itemKey, entry, name, renaming, removable, onRename, on
           label={isView ? "View name" : "Folder name"}
           className="blockr-dock-views-field"
           onSubmit={onRenamed}
-          onDone={() => {
-            const item = itemElement(tree, itemKey);
-            refocus.current = item?.contains(item.ownerDocument.activeElement) === true;
+          onDone={(keyboard) => {
+            refocus.current = keyboard;
             onRenameDone();
           }}
         />
@@ -747,28 +741,19 @@ function reveal(line: HTMLElement | null): void {
   else if (at.right > bounds.right) line.scrollLeft += at.right - bounds.right;
 }
 
-// Runs one of the dock's commands as an edit, and gives whether the board
-// took it, where core tells the user why it refused it.
-async function applied(core: CoreApi, id: CommandId, args: Readonly<Record<string, Json>>): Promise<boolean> {
-  return await core.commands.run(id, args).then(
-    () => true,
-    () => false,
-  );
-}
-
 // Makes a view the active one, unless it is already.
 function activate(core: CoreApi, state: DockState, view: ViewId): void {
-  if (view !== state.active) runEdit(core, core.id("blockr.dock", "activate_view"), { view });
+  if (view !== state.active) void runCommand(core, core.id("blockr.dock", "activate_view"), { view });
 }
 
 function rename(core: CoreApi, entry: Entry, name: string): void {
-  if ("view" in entry) runEdit(core, core.id("blockr.dock", "rename_view"), { view: entry.view, name });
-  else runEdit(core, core.id("blockr.dock", "rename_folder"), { folder: entry.folder, name });
+  if ("view" in entry) void runCommand(core, core.id("blockr.dock", "rename_view"), { view: entry.view, name });
+  else void runCommand(core, core.id("blockr.dock", "rename_folder"), { folder: entry.folder, name });
 }
 
 function remove(core: CoreApi, entry: Entry): void {
-  if ("view" in entry) runEdit(core, core.id("blockr.dock", "remove_view"), { view: entry.view });
-  else runEdit(core, core.id("blockr.dock", "remove_folder"), { folder: entry.folder });
+  if ("view" in entry) void runCommand(core, core.id("blockr.dock", "remove_view"), { view: entry.view });
+  else void runCommand(core, core.id("blockr.dock", "remove_folder"), { folder: entry.folder });
 }
 
 // Whether the dock removes a view or a folder: it refuses the last view.
@@ -787,7 +772,7 @@ function move(core: CoreApi, openFolders: OpenFolders, entry: Entry, drop: Drop)
   const id = core.id("blockr.dock", "view" in entry ? "move_view" : "move_folder");
   if (!core.commands.preflight(id, args)) return;
   if (drop.folder !== null) openFolders.open([drop.folder]);
-  runEdit(core, id, args);
+  void runCommand(core, id, args);
 }
 
 // The name of a view or a folder.

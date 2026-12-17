@@ -1,12 +1,10 @@
 // srcts/state/state.ts
 import { isIdRecord } from "@blockr/core/ids";
+import { isObject } from "@blockr/core/util";
 
 // srcts/state/json.ts
 function isList(value) {
   return Array.isArray(value);
-}
-function isObject(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 // srcts/state/state.ts
@@ -127,6 +125,9 @@ function insideItself(state, id) {
   const parent = state.folders[id]?.folder ?? null;
   return parent !== null && within(state, parent, id);
 }
+
+// srcts/state/patch.ts
+import { isObject as isObject2 } from "@blockr/core/util";
 
 // srcts/modules/assistant/index.ts
 var DOCK = { package: "blockr.dock", id: "dock_plugin" };

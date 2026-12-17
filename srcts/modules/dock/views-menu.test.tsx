@@ -5,7 +5,7 @@
 import type { CoreApi, Json, JsonBoard } from "@blockr/core";
 import { stubCore } from "@blockr/core/stubs";
 import { Check, ChevronDown, ChevronRight, GripVertical, Plus, SlidersHorizontal, X } from "@blockr/ui/icons";
-import { pressAndRelease, rowOf, rows, shownIcon, shownTip, step, tipOnFocus } from "@blockr/ui/stubs";
+import { fieldError, pressAndRelease, rowOf, rows, shownIcon, shownTip, step, tipOnFocus } from "@blockr/ui/stubs";
 import { act } from "react";
 import { describe, expect, onTestFinished, test } from "vitest";
 import type { DockState, Folder, FolderId, View } from "../../state/index.ts";
@@ -161,7 +161,7 @@ function nameOf(item: HTMLElement): HTMLElement {
 
 // The field that renames a view or a folder in manage mode.
 function field(root: HTMLElement): HTMLInputElement {
-  const found = root.querySelector<HTMLInputElement>(".blockr-dock-views-field");
+  const found = root.querySelector<HTMLInputElement>(".blockr-dock-views-field input");
   if (found === null) throw new Error("No field shows.");
   return found;
 }
@@ -493,7 +493,7 @@ describe("the views menu in manage mode", () => {
     expect(stateOf(core).active).toBe("ae");
   });
 
-  test("renames a view or a folder on a press of its name, and gives up on Escape or an empty name, while the popover stays open", async () => {
+  test("renames a view or a folder on a press of its name, gives up on Escape, and refuses an empty name, while the popover stays open", async () => {
     const { el, core } = await startViews();
     const menu = await openManage(el);
     // The keyboard moves on to the name from its item.
@@ -529,6 +529,15 @@ describe("the views menu in manage mode", () => {
     typeInto(name, "   ");
     pressOn(name, "Enter");
     await drawn();
+    // The field stays and says why, and gives the empty name up when it loses
+    // the focus.
+    expect(field(menu)).toBe(name);
+    expect(fieldError(menu)).toBe("A name cannot be empty.");
+    act(() => {
+      name.blur();
+    });
+    await drawn();
+    expect(menu.querySelector(".blockr-dock-views-field")).toBeNull();
     expect(stateOf(core).views.listing?.name).toBe("Listing");
     expect(viewsButton(el).getAttribute("aria-expanded")).toBe("true");
   });

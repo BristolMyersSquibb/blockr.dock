@@ -107,17 +107,21 @@
 }
 
 /*
- * The field that renames the block, at the name's own size and weight, in
- * the name's place, with the edge in ring and the card's focus ring.
- * Its margin pulls back its padding and its 1px edge, so that its text sits
- * where the name's does.
+ * Core's NameField, which renames the block, at the name's own size and
+ * weight, in the name's place, with the edge in ring and the card's focus
+ * ring in place of the outline of blockr.ui's text field.
+ * Its margin pulls back the padding and the 1px edge of its input, so that
+ * its text sits where the name's does.
+ * It says why it refuses an empty name below itself, in the extra small size
+ * of text, and draws the edge of an empty name as blockr.ui's text field
+ * draws it.
  */
-.blockr-card-name-edit {
+.blockr-card-name-field {
   margin-block: calc(var(--bk-spacing) * -1 - 1px);
   margin-inline: calc(var(--bk-spacing) * -2 - 1px) 0;
 }
 
-.blockr-card-name-field {
+.blockr-card-name-field input {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -132,17 +136,14 @@
   font-weight: 600;
   line-height: 1.3;
   color: inherit;
+}
+
+.blockr-card-name-field input:focus {
   outline: none;
 }
 
-.blockr-card-name-field[aria-invalid="true"] {
-  border-color: var(--bk-color-destructive);
-}
-
-.blockr-card-name-error {
-  margin-top: calc(var(--bk-spacing) * 1);
+.blockr-card-name-field [slot="errorMessage"] {
   font-size: var(--bk-text-xs);
-  color: var(--bk-color-destructive-text);
   white-space: nowrap;
 }
 
@@ -400,12 +401,12 @@
   color: var(--bk-color-muted-foreground);
 }
 
-.blockr-card[data-compact] .blockr-card-name-edit {
+.blockr-card[data-compact] .blockr-card-name-field {
   margin-block: calc(var(--bk-spacing) * -0.5 - 1px);
   margin-inline: calc(var(--bk-spacing) * -1.5 - 1px) 0;
 }
 
-.blockr-card[data-compact] .blockr-card-name-field {
+.blockr-card[data-compact] .blockr-card-name-field input {
   padding: calc(var(--bk-spacing) * 0.5) calc(var(--bk-spacing) * 1.5);
   font-size: var(--bk-text-sm);
 }

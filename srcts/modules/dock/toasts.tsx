@@ -3,21 +3,21 @@
 // them, the way core's basic frontend shows its toasts
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.2#proposal,
 // https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.1.14#cores-basic-frontend).
-// The toasts are those of blockr.ui, React Aria's, in a queue of the opening,
-// as core's basic frontend has them:
+// The toasts are core's, createToasts() of `@blockr/core/components`, in a
+// queue of blockr.ui's for the opening.
+// They take the dock's rule for which notifications show as toasts, asToast()
+// of ./notifications.ts, on the board as it is.
+// The dock has them apply the rule again as the board changes, since the
+// active view decides whether a notification about a plugin shows as a toast.
+// Core's toasts time each toast, and keep a toast that faded or that the user
+// closed from coming back while its notification holds.
+// The dock draws the toasts with blockr.ui's ToastRegion, React Aria's:
 // - The toasts sit in the window's bottom right corner, one above the other,
 //   the latest lowest.
-// - The first line of a toast names what its notification concerns, with the
-//   package that the notification's source names. Below it, the toast shows
-//   the message as text.
-// - A message's toast fades after five seconds, while a warning's or an
-//   error's toast stays until the user closes it. React Aria pauses the five
-//   seconds of every message's toast while the pointer rests on the toasts or
-//   the keyboard's focus is in them.
-// - A toast goes as soon as core withdraws its notification. A toast that
-//   faded or that the user closed does not come back while its notification
-//   holds. The dock keeps the ids of those notifications for the opening, and
-//   forgets each id once core withdraws its notification.
+// - The first line of a toast names what its notification concerns, as
+//   concerned() of `@blockr/core/components` names it, with the package that
+//   the notification's source names.
+//   Below it, the toast shows the message as text.
 // - The toast of a notification about a plugin whose panel the dock draws
 //   shows while the active view holds no panel of the plugin
 //   (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.2.4#places-besides-the-panel).
@@ -32,6 +32,8 @@
 //   closed it before.
 //   On a locked board, where no view holds the panel, the toast has no link,
 //   since a locked dock adds no panel.
+// - The toast of core's request to reload the page, for which isReload() of
+//   `@blockr/core/components` holds, offers a button that reloads the page.
 // - A message's toast is a status, and a warning's or an error's is an alert,
 //   which a screen reader reads out at once.
 // - The region of the toasts sits one above the overlays of blockr.ui, so
@@ -43,137 +45,41 @@
 //   message no colour, since blue means "on" there, so a message's toast is
 //   neutral.
 
-import type { Board, BoardObject, CoreApi, Notification, PluginClassId } from "@blockr/core";
-import { idText } from "@blockr/core/ids";
-import { useBoard } from "@blockr/core/react";
-import { Button, Icon, Link, Text, Toast, ToastContent, ToastQueue, ToastRegion } from "@blockr/ui";
+import type { Board, CommandCall, CoreApi, Notification, PluginClassId } from "@blockr/core";
+import { concerned, createToasts, isReload } from "@blockr/core/components";
+import type { Toasts } from "@blockr/core/components";
+import { runCommand, useBoard } from "@blockr/core/react";
+import { Button, Icon, Link, Text, Toast, ToastContent, ToastRegion } from "@blockr/ui";
 import type { QueuedToast } from "@blockr/ui";
 import type { ReactElement } from "react";
 import { dockState } from "../../commands/index.ts";
 import { X } from "../../icons/index.ts";
 import { places, viewOrder } from "../../state/index.ts";
 import type { Panel } from "../../state/index.ts";
-import { runEdit } from "./context.ts";
-import type { Batch } from "./context.ts";
 import { asToast, panelPlugin } from "./notifications.ts";
 
-// How long a message's toast shows before it goes, in milliseconds, its fade
-// included.
-export const SHOWN_FOR = 5000;
-
-// The toasts of one opening.
-export interface Toasts {
-  // The queue of the toasts, which blockr.ui's ToastRegion draws, each holding
-  // its notification.
-  readonly queue: ToastQueue<Notification>;
-  // Stops following the notifications.
-  readonly stop: () => void;
-}
-
-// Follows the notifications of CoreApi, and the board, on which the active
-// view decides whether a notification about a plugin shows as a toast, given
-// the plugins whose panels the dock draws.
-export function createToasts(
+// Starts the toasts of one opening, given the plugins whose panels the dock
+// draws: core's toasts of the notifications that show as toasts on the board
+// as it is, which apply that rule again as the board changes.
+// Their stop() stops following the board as well.
+export function startToasts(
   core: {
     readonly notifications: Pick<CoreApi["notifications"], "get" | "subscribe">;
     readonly store: Pick<CoreApi["store"], "board" | "subscribe">;
   },
   drawn: ReadonlyMap<PluginClassId, string>,
 ): Toasts {
-  const { notifications, store } = core;
-  const queue = new ToastQueue<Notification>();
-  // The key of the toast of each notification that shows, by the
-  // notification's id.
-  const keys = new Map<string, string>();
-  // The ids of the notifications whose toasts faded or that the user closed,
-  // while the notifications hold.
-  const gone = new Set<string>();
-  let heard = notifications.get();
-
-  // Follows the notifications that hold, on the board as it is: drops the
-  // toasts of those that core withdrew and of those that a panel of the
-  // active view now shows, and shows each new one that no card and no panel
-  // of the active view shows.
-  function update(): void {
-    const board = store.board();
-    const toasted = new Set(heard.filter((notification) => asToast(notification, board, drawn)).map((notification) => notification.id));
-    for (const [id, key] of keys) {
-      if (toasted.has(id)) continue;
-      keys.delete(id);
-      queue.close(key);
-    }
-    const holding = new Set(heard.map((notification) => notification.id));
-    for (const id of gone) {
-      if (!holding.has(id)) gone.delete(id);
-    }
-    for (const notification of heard) {
-      const { id } = notification;
-      if (!toasted.has(id) || gone.has(id) || keys.has(id)) continue;
-      const key = queue.add(notification, {
-        timeout: notification.severity === "message" ? SHOWN_FOR : undefined,
-        // A toast that faded or that the user closed, rather than one that
-        // the dock dropped, which no longer has its key.
-        onClose: () => {
-          if (keys.get(id) !== key) return;
-          keys.delete(id);
-          gone.add(id);
-        },
-      });
-      keys.set(id, key);
-    }
-  }
-
-  const offNotifications = notifications.subscribe((all) => {
-    heard = all;
-    update();
+  const toasts = createToasts(core.notifications, (notification) => asToast(notification, core.store.board(), drawn));
+  const off = core.store.subscribe(() => {
+    toasts.update();
   });
-  const offBoard = store.subscribe(() => {
-    update();
-  });
-  update();
-
   return {
-    queue,
+    ...toasts,
     stop() {
-      offNotifications();
-      offBoard();
+      off();
+      toasts.stop();
     },
   };
-}
-
-// What the first line of a toast names: the board object that its
-// notification concerns, by the name that the page shows for it, or the board
-// for none. A board object that core no longer knows goes by its id, a
-// plugin's by the id of its class, as core's messages name an id.
-export function concerned(
-  about: BoardObject | undefined,
-  core: {
-    readonly options: Pick<CoreApi["options"], "registered">;
-    readonly plugins: Pick<CoreApi["plugins"], "appPlugins">;
-  },
-  board: Board,
-): string {
-  if (about === undefined) return "Board";
-  if ("option" in about) return `Board option "${core.options.registered().get(about.option)?.label ?? idText(about.option)}"`;
-  if ("plugin" in about) return `Plugin "${core.plugins.appPlugins().get(about.plugin)?.name ?? idText(about.plugin)}"`;
-  if ("stack" in about) return `Stack "${own(board.stacks, about.stack)?.name ?? about.stack}"`;
-  const block = (id: string): string => `"${own(board.blocks, id)?.name ?? id}"`;
-  if ("block" in about) return `Block ${block(about.block)}`;
-  const link = own(board.links, about.link);
-  return link === undefined ? `Link "${about.link}"` : `Link from ${block(link.from)} to ${block(link.to)}`;
-}
-
-// The package that the notification's source names, if any: the package of
-// the module behind it, which made the request that R replied to, whose code
-// failed, or which raised the notification.
-export function sourcePackage(notification: Notification): string | undefined {
-  return notification.source.module?.package;
-}
-
-// The entry of the record under the key, where the record holds one of its
-// own.
-function own<T>(record: Readonly<Record<string, T>>, key: string): T | undefined {
-  return Object.hasOwn(record, key) ? record[key] : undefined;
 }
 
 // The commands that show the plugin's panel, which the link of a toast runs as
@@ -189,7 +95,7 @@ export function panelShowing(
   board: Board,
   plugin: PluginClassId,
   core: { readonly id: CoreApi["id"]; readonly commands: Pick<CoreApi["commands"], "preflight"> },
-): Batch | undefined {
+): readonly CommandCall[] | undefined {
   const state = dockState(board);
   if (state === undefined) return undefined;
   // The args hold the plugin's Id as JSON holds an id: a plain object of the
@@ -233,7 +139,7 @@ export function ToastList({ core, toasts, drawn }: ToastListProps): ReactElement
               showing === undefined
                 ? undefined
                 : () => {
-                    runEdit(core, showing);
+                    void runCommand(core, showing);
                   }
             }
           />
@@ -253,12 +159,13 @@ interface ToastItemProps {
 
 // A toast, blockr.ui's Toast: what its notification concerns, with the package
 // that its source names, its message, the link that shows the panel of the
-// plugin that it concerns, where it has one, and a button that closes it,
-// which shows Lucide's cross.
+// plugin that it concerns, where it has one, the button that reloads the page,
+// where core asks for that, and a button that closes it, which shows Lucide's
+// cross.
 function ToastItem({ toast, title, show }: ToastItemProps): ReactElement {
   const notification = toast.content;
   const { severity } = notification;
-  const pkg = sourcePackage(notification);
+  const pkg = notification.source.module?.package;
   return (
     <Toast toast={toast} className="blockr-dock-toast" data-severity={severity}>
       <ToastContent role={severity === "message" ? "status" : undefined} className="blockr-dock-toast-text">
@@ -274,6 +181,17 @@ function ToastItem({ toast, title, show }: ToastItemProps): ReactElement {
             Show panel
           </Link>
         )}
+        {isReload(notification) ? (
+          <Button
+            variant="secondary"
+            className="blockr-dock-toast-reload"
+            onPress={() => {
+              window.location.reload();
+            }}
+          >
+            Reload
+          </Button>
+        ) : null}
       </ToastContent>
       <Button slot="close" variant="quiet" className="blockr-dock-toast-close">
         <Icon icon={X} size={14} />

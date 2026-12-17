@@ -11,7 +11,7 @@
 import type { CoreApi, Json, LogLine, PluginClass, StorageControl } from "@blockr/core";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
 import { ChevronDown, ChevronRight, Lock, TriangleExclamationPoint } from "@blockr/ui/icons";
-import { expectedErrors, menuItem, menuItems, openMenu, pointerPress, shownIcon, shownTip, tipOnFocus } from "@blockr/ui/stubs";
+import { expectedErrors, fieldError, menuItem, menuItems, openMenu, pointerPress, shownIcon, shownTip, tipOnFocus } from "@blockr/ui/stubs";
 import { act } from "react";
 import { describe, expect, onTestFinished, test } from "vitest";
 import * as compactOption from "../compact-option/index.ts";
@@ -452,7 +452,7 @@ describe("the storage plugin's controls on the bar", () => {
   });
 
   test("log a run() that rejects, while the storage plugin tells the user why through a notification of its own", async () => {
-    // The dock logs the run() that rejects.
+    // Core's runButton() logs the run() that rejects.
     const taken = expectedErrors(/HTTP 503/);
     let core: CoreApi | undefined;
     const storageClass: Omit<PluginClass, "id"> = {
@@ -478,15 +478,15 @@ describe("the storage plugin's controls on the bar", () => {
     click(button(dockBar(s.el), "Save"));
     await drawn();
     expect(core).toBe(s.core);
-    expect(errors(s.logged, "blockr.dock")).toContain("HTTP 503");
+    expect(errors(s.logged, "blockr.core")).toContain("HTTP 503");
     const toasts = [...document.querySelectorAll(".blockr-dock-toast")].map((t) => t.textContent);
     expect(toasts.filter((t) => t.includes("Connect is down."))).toHaveLength(1);
     expect(toasts.some((t) => t.includes("HTTP 503"))).toBe(false);
     expect(taken).toHaveLength(1);
   });
 
-  test("leave a warning in their place where controls() throws, which names the plugin's package", async () => {
-    // The dock logs the controls() that throws.
+  test("leave a warning in their place where controls() throws, which names the plugin and says why", async () => {
+    // Core's useStorageControls() logs the controls() that throws.
     const taken = expectedErrors(/No token\./);
     const storageClass: Omit<PluginClass, "id"> = {
       storage: {
@@ -503,16 +503,16 @@ describe("the storage plugin's controls on the bar", () => {
     // The warning takes the focus as the trigger of its tooltip, and its label
     // holds the message for a screen reader.
     const tip = await tipOnFocus(warning);
-    expect(tip).toContain("blockr.test");
+    expect(tip).toContain('"Test storage"');
     expect(tip).toContain("No token.");
     expect(warning.getAttribute("aria-label")).toBe(tip);
     expect(barItems(s.el)).toEqual(["logo", "name", "warning", "undo_redo", "spacer", "views", "options"]);
-    expect(errors(s.logged, "blockr.dock").filter((m) => m.includes("No token."))).toHaveLength(1);
+    expect(errors(s.logged, "blockr.core").filter((m) => m.includes("No token."))).toHaveLength(1);
     expect(taken).toHaveLength(1);
   });
 
   test("draw the first of two controls of one list that share an id, and log the second", async () => {
-    // The dock logs the second control.
+    // Core's useStorageControls() logs the second control.
     const taken = expectedErrors(/share the ids "save"/);
     const run = () => Promise.resolve();
     const storageClass: Omit<PluginClass, "id"> = {
@@ -526,7 +526,7 @@ describe("the storage plugin's controls on the bar", () => {
     const s = await startBar({ storage: "test", storageClass });
 
     expect(s.el.querySelector(".blockr-dock-bar-storage")?.textContent).toBe("Save");
-    expect(errors(s.logged, "blockr.dock").filter((m) => m.includes('"save"'))).toHaveLength(1);
+    expect(errors(s.logged, "blockr.core").filter((m) => m.includes('"save"'))).toHaveLength(1);
     expect(taken).toHaveLength(1);
   });
 
@@ -664,7 +664,7 @@ describe("the dock's own parts", () => {
     expect(name?.textContent).toBe(before);
     click(name);
     await drawn();
-    const field = dockBar(el).querySelector<HTMLInputElement>("input.blockr-dock-bar-field");
+    const field = dockBar(el).querySelector<HTMLInputElement>(".blockr-dock-bar-field input");
     if (field === null) throw new Error("No field.");
     expect(document.activeElement).toBe(field);
     typeInto(field, "  Quarterly  ");
@@ -678,24 +678,34 @@ describe("the dock's own parts", () => {
     expect(core.store.canUndo()).toBe(true);
   });
 
-  test("give up a rename on Escape, and keep the name where the field is empty", async () => {
+  test("give up a rename on Escape, refuse an empty name on Enter, and give the empty name up when the field loses the focus", async () => {
     const { el, core } = await startBar();
     const before = core.store.board().name;
-
-    for (const [text, key] of [
-      ["Other", "Escape"],
-      ["   ", "Enter"],
-    ] as const) {
+    const rename = async () => {
       click(dockBar(el).querySelector("button.blockr-dock-bar-name"));
       await drawn();
-      const field = dockBar(el).querySelector<HTMLInputElement>("input.blockr-dock-bar-field");
+      const field = dockBar(el).querySelector<HTMLInputElement>(".blockr-dock-bar-field input");
       if (field === null) throw new Error("No field.");
-      typeInto(field, text);
-      act(() => {
-        field.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
-      });
-      await drawn();
-    }
+      return field;
+    };
+
+    const first = await rename();
+    typeInto(first, "Other");
+    pressOn(first, "Escape");
+    await drawn();
+    expect(dockBar(el).querySelector(".blockr-dock-bar-field")).toBeNull();
+
+    const second = await rename();
+    typeInto(second, "   ");
+    pressOn(second, "Enter");
+    await drawn();
+    expect(fieldError(dockBar(el))).toBe("A name cannot be empty.");
+    expect(second.getAttribute("aria-invalid")).toBe("true");
+    act(() => {
+      second.blur();
+    });
+    await drawn();
+    expect(dockBar(el).querySelector(".blockr-dock-bar-field")).toBeNull();
     expect(core.store.board().name).toBe(before);
     expect(core.store.canUndo()).toBe(false);
   });
@@ -712,7 +722,7 @@ describe("the dock's own parts", () => {
     expect(undo.disabled).toBe(true);
     expect(redo.disabled).toBe(true);
     expect(undo.getAttribute("aria-keyshortcuts")).toBe("Control+Z Meta+Z");
-    expect(redo.getAttribute("aria-keyshortcuts")).toBe("Control+Shift+Z Meta+Shift+Z Control+Y");
+    expect(redo.getAttribute("aria-keyshortcuts")).toBe("Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y");
 
     await act(() => core.commands.run(id("blockr.core", "change_board"), { name: "Renamed" }));
     await drawn();

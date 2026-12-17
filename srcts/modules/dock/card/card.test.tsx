@@ -7,7 +7,7 @@ import type { BlockId, JsonBoard } from "@blockr/core";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
 import type { StubCoreOptions, StubMenu } from "@blockr/core/stubs";
 import { ChevronRight, Ellipsis, Eye, Lock, LockOpen, SlidersHorizontal } from "@blockr/ui/icons";
-import { pointTo, shownIcon, tipOnFocus } from "@blockr/ui/stubs";
+import { fieldError, pointTo, shownIcon, tipOnFocus } from "@blockr/ui/stubs";
 import { act } from "react";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import type { DockState } from "../../../state/index.ts";
@@ -355,7 +355,7 @@ describe("a block's card", () => {
       card.querySelector(".blockr-card-name")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     });
     await settled();
-    const field = card.querySelector<HTMLInputElement>(".blockr-card-name-field");
+    const field = card.querySelector<HTMLInputElement>(".blockr-card-name-field input");
     if (field === null) throw new Error("No field renames the block.");
     expect(field.value).toBe("Head");
     expect(document.activeElement).toBe(field);
@@ -383,7 +383,7 @@ describe("a block's card", () => {
         card.querySelector(".blockr-card-name")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
       });
       await settled();
-      const field = card.querySelector<HTMLInputElement>(".blockr-card-name-field");
+      const field = card.querySelector<HTMLInputElement>(".blockr-card-name-field input");
       if (field === null) throw new Error("No field renames the block.");
       return field;
     };
@@ -399,7 +399,7 @@ describe("a block's card", () => {
     typeInto(second, "  ");
     pressOn(second, "Enter");
     await settled();
-    expect(card.querySelector(".blockr-card-name-error")?.textContent).toBe("A block needs a name");
+    expect(fieldError(card)).toBe("A name cannot be empty.");
     expect(second.getAttribute("aria-invalid")).toBe("true");
     act(() => {
       second.blur();

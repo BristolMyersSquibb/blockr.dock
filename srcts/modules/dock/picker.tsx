@@ -13,8 +13,14 @@
 // - React Aria's Autocomplete holds the SearchField and the Menu of blockr.ui
 //   below the caption.
 //   The menu's rows come in groups, a group under its title where it has one.
-//   The search keeps the rows whose label, detail or search text holds every
-//   word typed, in any case, and the menu says so where it keeps none.
+//   The search keeps the rows whose label, detail or search text holds the
+//   query, the text that the user typed without the spaces around it, as the
+//   selects of core's UIs search.
+//   So a query of two words finds a row only where one of its texts holds
+//   both words, in the order typed.
+//   The search ignores case and accents by the rules of the browser's
+//   language, as `contains()` of React Aria's `useFilter()` does.
+//   The menu says so where the search keeps no row.
 // - Where the picker has no row to list at all, a note says why in place of
 //   the search and the menu.
 // The keys are React Aria's:
@@ -31,7 +37,7 @@
 // the picker opened, as the button.
 // A button that opens a picker says whether its picker is open.
 
-import { Autocomplete, Menu, MenuItem, MenuSection, Popover, SearchField } from "@blockr/ui";
+import { Autocomplete, Menu, MenuItem, MenuSection, Popover, SearchField, useFilter } from "@blockr/ui";
 import { useId, useMemo } from "react";
 import type { ReactElement, ReactNode } from "react";
 
@@ -73,18 +79,11 @@ export interface PickerProps {
   readonly onClose: () => void;
 }
 
-// Whether a row holds every word of what the user searched, in its label, its
-// detail or its search text, in any case.
-export function matches(row: PickerRow, searched: string): boolean {
-  const words = searched.toLowerCase().split(/\s+/).filter((word) => word !== "");
-  const text = [row.label, row.detail ?? "", row.search ?? ""].join(" ").toLowerCase();
-  return words.every((word) => text.includes(word));
-}
-
 // A picker, open, as the comment at the top of this file says.
 export function Picker({ button, align, label, caption, search, groups, note, onClose }: PickerProps): ReactElement {
   const captionId = useId();
   const trigger = useMemo(() => ({ current: button }), [button]);
+  const { contains } = useFilter({ sensitivity: "base" });
   const rows = useMemo(() => new Map(groups.flatMap((group) => group.rows.map((row) => [row.key, row]))), [groups]);
 
   return (
@@ -109,7 +108,8 @@ export function Picker({ button, align, label, caption, search, groups, note, on
           filter={(_, searched, node) => {
             // A node that is no row, if React Aria hands one, stays.
             const row = rows.get(String(node.key));
-            return row === undefined || matches(row, searched);
+            const query = searched.trim();
+            return row === undefined || [row.label, row.detail ?? "", row.search ?? ""].some((text) => contains(text, query));
           }}
         >
           <SearchField autoFocus aria-label={search.label} placeholder={search.label} className="blockr-dock-picker-search" />

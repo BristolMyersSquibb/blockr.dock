@@ -1,9 +1,11 @@
 {
   "assistant.js": [
     "@blockr/core/ids",
+    "@blockr/core/util",
     "./vendor-43ef7980.js"
   ],
   "compact-option.js": [
+    "@blockr/core/util",
     "@blockr/core/react",
     "@blockr/ui",
     "react/jsx-runtime"
@@ -14,9 +16,10 @@
   "dock.js": [
     "react-dom",
     "react-dom/client",
+    "@blockr/core/react",
+    "@blockr/core/util",
     "@blockr/core/ids",
     "./vendor-43ef7980.js",
-    "@blockr/core/react",
     "@blockr/ui",
     "react/jsx-runtime",
     "react",
@@ -24,6 +27,7 @@
     "react-aria-components"
   ],
   "sync-rails-option.js": [
+    "@blockr/core/util",
     "@blockr/core/react",
     "@blockr/ui",
     "react/jsx-runtime"
@@ -33,6 +37,7 @@
     "react-dom"
   ],
   "view-tabs-option.js": [
+    "@blockr/core/util",
     "@blockr/core/react",
     "@blockr/ui",
     "react/jsx-runtime"
