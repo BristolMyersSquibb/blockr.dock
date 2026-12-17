@@ -6,7 +6,6 @@
 // root as well.
 // The module also holds how the dock gives a block focus, and how it makes the
 // id of the plugin whose panel its state names.
-// The dock runs its edits through runCommand() of core's React SDK.
 
 import type { BlockId, CoreApi, PluginClassId } from "@blockr/core";
 import { createContext, useContext } from "react";

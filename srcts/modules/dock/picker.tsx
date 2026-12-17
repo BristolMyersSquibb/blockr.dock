@@ -14,10 +14,10 @@
 //   below the caption.
 //   The menu's rows come in groups, a group under its title where it has one.
 //   The search keeps the rows whose label, detail or search text holds the
-//   query, the text that the user typed without the spaces around it, as the
-//   selects of core's UIs search.
-//   So a query of two words finds a row only where one of its texts holds
-//   both words, in the order typed.
+//   query: the text that the user typed, without the spaces around it.
+//   So a query of two words finds a row only if one of its texts holds both
+//   words, in the order typed.
+//   The selects of core's UIs search the same way.
 //   The search ignores case and accents by the rules of the browser's
 //   language, as `contains()` of React Aria's `useFilter()` does.
 //   The menu says so where the search keeps no row.

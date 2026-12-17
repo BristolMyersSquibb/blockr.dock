@@ -9,7 +9,9 @@
 // reply names.
 
 import type { CoreApi, Json, LogLine, PluginClass, StorageControl } from "@blockr/core";
+import { REDO_SHORTCUTS, UNDO_SHORTCUTS } from "@blockr/core/react";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
+import { ariaShortcuts, onMac, shortcutLabel } from "@blockr/core/util";
 import { ChevronDown, ChevronRight, Lock, TriangleExclamationPoint } from "@blockr/ui/icons";
 import { expectedErrors, fieldError, menuItem, menuItems, openMenu, pointerPress, shownIcon, shownTip, tipOnFocus } from "@blockr/ui/stubs";
 import { act } from "react";
@@ -721,8 +723,8 @@ describe("the dock's own parts", () => {
     expect([undo.hasAttribute("data-rac"), redo.hasAttribute("data-rac")]).toEqual([true, true]);
     expect(undo.disabled).toBe(true);
     expect(redo.disabled).toBe(true);
-    expect(undo.getAttribute("aria-keyshortcuts")).toBe("Control+Z Meta+Z");
-    expect(redo.getAttribute("aria-keyshortcuts")).toBe("Control+Shift+Z Meta+Shift+Z Control+Y Meta+Y");
+    expect(undo.getAttribute("aria-keyshortcuts")).toBe(ariaShortcuts(UNDO_SHORTCUTS));
+    expect(redo.getAttribute("aria-keyshortcuts")).toBe(ariaShortcuts(REDO_SHORTCUTS));
 
     await act(() => core.commands.run(id("blockr.core", "change_board"), { name: "Renamed" }));
     await drawn();
@@ -730,7 +732,8 @@ describe("the dock's own parts", () => {
     // Each tooltip names its shortcut.
     // The focus leaves each button again before the button turns disabled,
     // which React Aria hears through an observer that runs outside act().
-    expect(await tipOnFocus(undo)).toMatch(/^Undo \((Ctrl\+Z|⌘Z)\)$/);
+    const mac = onMac(window);
+    expect(await tipOnFocus(undo)).toBe(`Undo (${shortcutLabel(UNDO_SHORTCUTS[0], mac) ?? ""})`);
     act(() => {
       undo.blur();
     });
@@ -739,7 +742,7 @@ describe("the dock's own parts", () => {
     await drawn();
     expect(core.store.board().name).toBe(before);
     expect(redo.disabled).toBe(false);
-    expect(await tipOnFocus(redo)).toMatch(/^Redo \((Ctrl\+Shift\+Z|⌘⇧Z)\)$/);
+    expect(await tipOnFocus(redo)).toBe(`Redo (${shortcutLabel(REDO_SHORTCUTS[0], mac) ?? ""})`);
     act(() => {
       redo.blur();
     });

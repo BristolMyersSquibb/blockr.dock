@@ -366,11 +366,12 @@ The sidebar shows the board options on a locked board too, since the board lock 
 ### The storage controls
 
 The bar draws the storage controls that the app's storage plugin gives ([What a storage plugin gives a frontend][core-storage]).
-It takes them from `useStorageControls()` of core's React SDK, and binds their shortcuts with `bindShortcuts()` ([`storage.ts`][storage-ts]).
-Both call `controls()` afresh, the first each time the bar draws and the second each time the user presses a key.
+The bar takes them from `useStorageControls()` of core's React SDK, and the dock binds their shortcuts with `bindShortcuts()` ([`storage.ts`][storage-ts]).
+The hook `useStorageControls()` calls `controls()` afresh each time the bar draws, and the dock calls `controls()` afresh each time the user presses a key.
 So the dock draws and runs what the plugin gives at that moment.
 When the user presses a key, the dock runs the first button whose shortcut matches the key, unless the button is disabled.
-If `controls()` throws, a warning takes the place of the controls, which names the plugin and says why the controls failed.
+If `controls()` throws, a warning takes the place of the controls.
+The warning names the plugin and says why the controls failed.
 
 ### A module on the bar
 

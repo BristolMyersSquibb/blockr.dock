@@ -1,6 +1,5 @@
-// A check of whether a Json value is an array, which TypeScript takes to narrow
-// the value's type.
-// Core's isObject() of `@blockr/core/util` checks whether a value is an object.
+// A check of whether a Json value is an array, for TypeScript to narrow the
+// value's type.
 
 import type { Json } from "@blockr/core";
 

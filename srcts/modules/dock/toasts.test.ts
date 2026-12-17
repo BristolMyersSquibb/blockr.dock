@@ -1,7 +1,9 @@
-// The toasts of the dock, core's toasts with the dock's rule for which
-// notifications show as toasts, followed from notifications and a board that
-// the test sets, as CoreApi would hold them. React Aria's queue holds them, and
-// its region, which the page tests draw, times them (./index.test.tsx).
+// The toasts of the dock: core's toasts with the dock's rule for which
+// notifications show as toasts.
+// The tests set the notifications and the board, as CoreApi would hold them,
+// and the toasts follow them.
+// React Aria's queue holds the toasts, and its region, which the page tests
+// draw, times them (./index.test.tsx).
 // Core's tests cover what the toasts of every frontend share, such as how long
 // a toast shows and what its first line names.
 

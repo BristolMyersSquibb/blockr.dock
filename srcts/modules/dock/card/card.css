@@ -107,14 +107,15 @@
 }
 
 /*
- * Core's NameField, which renames the block, at the name's own size and
- * weight, in the name's place, with the edge in ring and the card's focus
- * ring in place of the outline of blockr.ui's text field.
+ * Core's NameField renames the block in the name's place, at the name's own
+ * size and weight.
+ * Its edge is in ring, and it shows the card's focus ring in place of the
+ * outline of blockr.ui's text field.
  * Its margin pulls back the padding and the 1px edge of its input, so that
  * its text sits where the name's does.
- * It says why it refuses an empty name below itself, in the extra small size
- * of text, and draws the edge of an empty name as blockr.ui's text field
- * draws it.
+ * When it refuses an empty name, it says why below itself, in the extra small
+ * size of text, and its edge takes the destructive color, as in blockr.ui's
+ * text field.
  */
 .blockr-card-name-field {
   margin-block: calc(var(--bk-spacing) * -1 - 1px);

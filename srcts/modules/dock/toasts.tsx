@@ -3,20 +3,21 @@
 // them, the way core's basic frontend shows its toasts
 // (https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.2#proposal,
 // https://github.com/BristolMyersSquibb/blockr/wiki/Rewrite-1.1.14#cores-basic-frontend).
-// The toasts are core's, createToasts() of `@blockr/core/components`, in a
-// queue of blockr.ui's for the opening.
+// The toasts are core's: createToasts() of `@blockr/core/components` makes
+// them for the opening, in a queue of blockr.ui's.
 // They take the dock's rule for which notifications show as toasts, asToast()
-// of ./notifications.ts, on the board as it is.
+// of ./notifications.ts, and apply it on the board as it is.
 // The dock has them apply the rule again as the board changes, since the
 // active view decides whether a notification about a plugin shows as a toast.
-// Core's toasts time each toast, and keep a toast that faded or that the user
-// closed from coming back while its notification holds.
+// Core's toasts time each toast.
+// A toast that faded or that the user closed does not come back while its
+// notification holds.
 // The dock draws the toasts with blockr.ui's ToastRegion, React Aria's:
 // - The toasts sit in the window's bottom right corner, one above the other,
 //   the latest lowest.
 // - The first line of a toast names what its notification concerns, as
-//   concerned() of `@blockr/core/components` names it, with the package that
-//   the notification's source names.
+//   concerned() of `@blockr/core/components` names it.
+//   The line also names the package that the notification's source names.
 //   Below it, the toast shows the message as text.
 // - The toast of a notification about a plugin whose panel the dock draws
 //   shows while the active view holds no panel of the plugin
@@ -32,8 +33,10 @@
 //   closed it before.
 //   On a locked board, where no view holds the panel, the toast has no link,
 //   since a locked dock adds no panel.
-// - The toast of core's request to reload the page, for which isReload() of
-//   `@blockr/core/components` holds, offers a button that reloads the page.
+// - The toast of core's request to reload the page offers a button that
+//   reloads the page.
+//   The dock tells that request apart with isReload() of
+//   `@blockr/core/components`.
 // - A message's toast is a status, and a warning's or an error's is an alert,
 //   which a screen reader reads out at once.
 // - The region of the toasts sits one above the overlays of blockr.ui, so
@@ -59,8 +62,9 @@ import type { Panel } from "../../state/index.ts";
 import { asToast, panelPlugin } from "./notifications.ts";
 
 // Starts the toasts of one opening, given the plugins whose panels the dock
-// draws: core's toasts of the notifications that show as toasts on the board
-// as it is, which apply that rule again as the board changes.
+// draws.
+// They are core's toasts of the notifications that show as toasts on the
+// board as it is, and they apply the dock's rule again as the board changes.
 // Their stop() stops following the board as well.
 export function startToasts(
   core: {

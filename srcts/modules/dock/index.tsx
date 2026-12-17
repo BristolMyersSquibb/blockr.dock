@@ -48,12 +48,13 @@
 //    views menu (./open-folders.ts).
 //    It makes the sidebar the place in which the frontend shows advanced
 //    actions (./advanced.ts).
-// 6. It starts the toasts of the opening, with createToasts() of
-//    `@blockr/core/components`, which follow the notifications of CoreApi and
-//    the active view (./toasts.tsx).
+// 6. It starts the toasts of the opening with createToasts() of
+//    `@blockr/core/components`.
+//    The toasts follow the notifications of CoreApi and the active view
+//    (./toasts.tsx).
 // 7. It binds the shortcuts of the bar on the page's document, with
 //    bindShortcuts() of core's React SDK: undo, redo and the buttons among the
-//    storage controls that the bar draws (./storage.ts).
+//    storage controls that the bar's items place (./storage.ts).
 // 8. It draws the page: the bar across the top, with the navbar items
 //    (./navbar.tsx), below it the active view, with dockview (./dock.tsx,
 //    ./drawing.ts), and beside them the options sidebar

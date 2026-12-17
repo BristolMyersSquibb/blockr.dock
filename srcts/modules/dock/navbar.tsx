@@ -14,9 +14,9 @@
 //   change_board with the name that the user gives.
 //   Enter and leaving the field rename the board, unless the name is
 //   unchanged, and Escape gives up.
-//   Enter refuses an empty name, and the field says so below itself, while
-//   leaving the field gives the empty name up.
-//   Its tooltip names the gesture.
+//   The field refuses an empty name on Enter and says so below itself, but
+//   gives the empty name up when the user leaves the field.
+//   The name's tooltip names the gesture.
 //   Under the board lock, the name only shows.
 // - The storage plugin's controls, those that no storage item places apart,
 //   as useStorageControls() of core's React SDK gives them.

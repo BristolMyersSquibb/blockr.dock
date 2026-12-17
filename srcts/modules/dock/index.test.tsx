@@ -985,9 +985,10 @@ describe("the panel picker", () => {
     // The search has the focus once the picker has opened.
     const search = await openByKeyboard(el.querySelector(".blockr-dock-empty-add"));
     expect(entries()).toHaveLength(4);
+    const all = entries();
 
     // The search finds an entry by its name, its block class or its id, and a
-    // plugin's by the id of its class and the package, whatever the case.
+    // plugin's by the id of its class and the package, in upper or lower case.
     typeInto(search, "set");
     await drawn();
     expect(entries()).toEqual([["Dataset", "dataset block"]]);
@@ -999,12 +1000,16 @@ describe("the panel picker", () => {
     expect(entries()).toEqual([["Notes"]]);
     // The spaces around the text typed do not count, nor does a search of
     // spaces alone.
+    typeInto(search, "tail");
+    await drawn();
+    const tail = entries();
+    expect(tail).toContainEqual(["Head", "head/tail block"]);
     typeInto(search, " tail ");
     await drawn();
-    expect(entries()).toEqual([["Head", "head/tail block"]]);
+    expect(entries()).toEqual(tail);
     typeInto(search, "   ");
     await drawn();
-    expect(entries()).toHaveLength(4);
+    expect(entries()).toEqual(all);
 
     typeInto(search, "zzz");
     await drawn();
@@ -1480,8 +1485,9 @@ function toastWithMessage(el: ParentNode, message: string): HTMLElement {
   return found;
 }
 
-// The names of the toast's buttons, in order: the label of each that has one,
-// and its text otherwise.
+// The names of the toast's buttons, in order.
+// A button that shows only an icon, as the close button, has its name in its
+// label.
 const buttonNames = (toast: HTMLElement): string[] =>
   [...toast.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent);
 
@@ -1641,8 +1647,10 @@ describe("the toasts", () => {
       message: "Reload, please.",
       source: { kind: "module", module: { object: { plugin: DOCK }, package: "blockr.dock" }, code: "page_reload_needed" },
     };
-    // The frontend drawn with notifications that hold core's and the dock's,
-    // the same array while they hold, as CoreApi's are.
+    // The test draws the frontend with one notification of core's and one of
+    // the dock's.
+    // The stub's get() gives the same array on every call, as CoreApi's get()
+    // does while the notifications hold.
     const holding = [reloading, posing];
     const notifications: CoreApi["notifications"] = {
       notify: () => () => undefined,

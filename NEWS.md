@@ -6,18 +6,20 @@
     Redo and the storage buttons are core's.
     The toast of core's request to reload the page offers a button that
     reloads it.
-    The warning that takes the place of storage controls that failed names
-    the plugin by its name, rather than by its package.
-    Redo tells assistive technology of Meta+Y too, on which it already ran.
+    If the storage controls fail, a warning takes their place.
+    The warning now names the plugin by its name, rather than by its package.
+    Meta+Y already ran Redo, and now Redo tells assistive technology of Meta+Y
+    too.
   - The fields that rename the board, a view, a folder and a block are core's.
     Each refuses an empty name on Enter and says so below itself, and gives
     the empty name up when it loses the focus.
     The fields of the board and of the views menu gave the empty name up on
     Enter before.
   - The search of the panel picker keeps the rows whose name, block class or
-    id holds the text typed, as the selects of core's UIs search.
-    So a search of two words keeps only the rows where one of these holds
-    both words in the order typed.
+    id holds the text typed.
+    So a search of two words keeps only the rows whose name, block class or id
+    holds both words in the order typed.
+    The selects of core's UIs search the same way.
 
 * The views menu, the menus of the folders' tabs and the views menu's manage
   mode list the views and folders in a tree of blockr.ui, in a popover of
