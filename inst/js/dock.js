@@ -4196,7 +4196,7 @@ function createOpenFolders() {
 // srcts/modules/dock/options-sidebar.tsx
 import { idText as idText5 } from "@blockr/core/ids";
 import { runCommand as runCommand5, useBoard as useBoard6 } from "@blockr/core/react";
-import { jsonEqual, own } from "@blockr/core/util";
+import { jsonEqual } from "@blockr/core/util";
 import {
   Button as Button5,
   Disclosure as Disclosure3,
@@ -4241,8 +4241,8 @@ function keepFocus(root, event) {
 // srcts/modules/dock/options-sidebar.tsx
 import { jsx as jsx13, jsxs as jsxs9 } from "react/jsx-runtime";
 var TITLE = "Board options";
-function categories(board, registered) {
-  const held = [...registered].filter(([id]) => heldValue(board, id) !== void 0);
+function categories(core) {
+  const held = [...core.options.registered()].filter(([id]) => core.options.value(id) !== void 0);
   held.sort(
     ([a, x], [b, y]) => x.category.localeCompare(y.category) || x.label.localeCompare(y.label) || a.package.localeCompare(b.package) || a.id.localeCompare(b.id)
   );
@@ -4250,22 +4250,18 @@ function categories(board, registered) {
   for (const [id, { category }] of held) grouped.set(category, [...grouped.get(category) ?? [], id]);
   return grouped;
 }
-function heldValue(board, id) {
-  const byId = own(board.options, id.package);
-  return byId === void 0 ? void 0 : own(byId, id.id);
-}
 function OptionsSidebar({ sidebar }) {
   const { core } = useDock();
-  const board = useBoard6(core);
+  useBoard6(core);
   const { open, expanded, advanced } = useSyncExternalStore3(sidebar.subscribe, sidebar.state);
-  const grouped = categories(board, core.options.registered());
+  const grouped = categories(core);
   const defaults = useDefaults(core, [...grouped.values()].flat());
   const ref2 = useRef7(null);
   const title = `${sidebar.id}-title`;
   const shows2 = !open ? null : advanced === null ? "options" : advanced.key;
   const changed = /* @__PURE__ */ new Map();
   for (const [id, value] of defaults) {
-    const held = heldValue(board, id);
+    const held = core.options.value(id);
     if (held !== void 0 && !jsonEqual(held, value)) changed.set(id, value);
   }
   useFocus(ref2, shows2);
