@@ -12,7 +12,8 @@
 //    The tooltips are blockr.ui's, so the block icon and the dot take the
 //    focus, and the keyboard reaches their tooltips too.
 // 2. The block's name, which wraps to a second line and is cut after it.
-//    A double-click on it turns it into a field that holds the name, selected.
+//    A double-click on it turns it into core's NameField, which holds the
+//    name, selected.
 //    Enter or a click elsewhere runs core's command change_block with the new
 //    name, Escape keeps the name, and an empty name, or one of spaces alone,
 //    is refused on Enter and dropped on a click elsewhere.
@@ -59,14 +60,15 @@
 // of core's Copy block ID alone.
 
 import type { Block, BlockId } from "@blockr/core";
-import { BlockIcon, StatusDot } from "@blockr/core/components";
+import { BlockIcon, NameField, StatusDot } from "@blockr/core/components";
+import { runCommand } from "@blockr/core/react";
 import { Button, Icon, ToggleButton, Tooltip, TooltipTrigger } from "@blockr/ui";
-import { useEffect, useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactElement, ReactNode, RefObject } from "react";
 import { SECTIONS } from "../../../commands/index.ts";
 import { Ellipsis, Eye, Lock, LockOpen, SlidersHorizontal } from "../../../icons/index.ts";
 import type { Section } from "../../../state/index.ts";
-import { runEdit, useDock } from "../context.ts";
+import { useDock } from "../context.ts";
 import { ElementTooltip } from "../tip.tsx";
 
 const GESTURE = "Double-click to edit";
@@ -96,7 +98,7 @@ export function Header({
 
   const toggle = (section: Section) => {
     const shown = sections.includes(section) ? sections.filter((each) => each !== section) : [...sections, section];
-    runEdit(core, core.id("blockr.dock", "set_sections"), {
+    void runCommand(core, core.id("blockr.dock", "set_sections"), {
       block: id,
       sections: SECTIONS.filter((each) => shown.includes(each)),
     });
@@ -114,13 +116,15 @@ export function Header({
       <div className="blockr-card-title">
         {renaming ? (
           <NameField
+            label="Block name"
             name={block.name}
-            onCommit={(name) => {
-              runEdit(core, core.id("blockr.core", "change_block"), { id, name });
+            className="blockr-card-name-field"
+            onSubmit={(name) => {
+              void runCommand(core, core.id("blockr.core", "change_block"), { id, name });
             }}
-            onDone={(restore) => {
+            onDone={(keyboard) => {
               setRenaming(false);
-              if (restore) menuButton.current?.focus({ preventScroll: true });
+              if (keyboard) menuButton.current?.focus({ preventScroll: true });
             }}
           />
         ) : (
@@ -154,7 +158,7 @@ export function Header({
               label={open ? "Open to readers" : "Locked for readers"}
               pressed={open}
               onPress={() => {
-                runEdit(core, core.id("blockr.core", "change_block"), { id, locked: open ? null : false });
+                void runCommand(core, core.id("blockr.core", "change_block"), { id, locked: open ? null : false });
               }}
             >
               <Icon icon={open ? LockOpen : Lock} />
@@ -191,75 +195,6 @@ function Name({ name, editable, onRename }: { name: string; editable: boolean; o
         }}
       />
     </>
-  );
-}
-
-function NameField({
-  name,
-  onCommit,
-  onDone,
-}: {
-  name: string;
-  onCommit: (name: string) => void;
-  // Ends the rename, and gives the focus back to the "…" button where the
-  // keyboard ended it.
-  onDone: (restore: boolean) => void;
-}): ReactElement {
-  const [value, setValue] = useState(name);
-  const [refused, setRefused] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
-  const ended = useRef(false);
-  const error = useId();
-
-  // The field takes the focus, with the name selected, once React has drawn
-  // it.
-  useEffect(() => {
-    field.current?.focus({ preventScroll: true });
-    field.current?.select();
-  }, []);
-
-  const end = (commit: boolean, restore: boolean) => {
-    if (ended.current) return;
-    ended.current = true;
-    const given = value.trim();
-    if (commit && given !== name) onCommit(given);
-    onDone(restore);
-  };
-
-  return (
-    <div className="blockr-card-name-edit">
-      <input
-        ref={field}
-        className="blockr-card-name-field"
-        aria-label="Block name"
-        aria-invalid={refused}
-        aria-describedby={refused ? error : undefined}
-        value={value}
-        onChange={(event) => {
-          setValue(event.target.value);
-          if (event.target.value.trim() !== "") setRefused(false);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            if (value.trim() === "") setRefused(true);
-            else end(true, true);
-          } else if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            end(false, true);
-          }
-        }}
-        onBlur={() => {
-          end(value.trim() !== "", false);
-        }}
-      />
-      {refused ? (
-        <div id={error} className="blockr-card-name-error">
-          A block needs a name
-        </div>
-      ) : null}
-    </div>
   );
 }
 

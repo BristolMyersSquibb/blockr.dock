@@ -9,18 +9,24 @@
 // - The logo, which turns while R evaluates a block that the dock demands
 //   (./busy.ts). Its tooltip says "Computing" while it turns, and a screen
 //   reader hears it from a status of its own.
-// - The board's name. A click turns it into a field, which runs core's
-//   command change_board with the name that the user gives. Enter
-//   and leaving the field rename the board, unless the name is empty or
-//   unchanged, and Escape gives up. Its tooltip names the gesture. Under the
-//   board lock, the name only shows.
-// - The storage plugin's controls, those that no storage item places apart
-//   (./storage.ts).
+// - The board's name.
+//   A click turns it into core's NameField, which runs core's command
+//   change_board with the name that the user gives.
+//   Enter and leaving the field rename the board, unless the name is
+//   unchanged, and Escape gives up.
+//   The field refuses an empty name on Enter and says so below itself, but
+//   gives the empty name up when the user leaves the field.
+//   The name's tooltip names the gesture.
+//   Under the board lock, the name only shows.
+// - The storage plugin's controls, those that no storage item places apart,
+//   as useStorageControls() of core's React SDK gives them.
 // - Undo and Redo, two quiet buttons with their labels, as the storage
 //   plugin's buttons beside them have, which run the store's undo() and
 //   redo(), each greyed out while the store has nothing to take back or to
-//   apply again. Their keys are bound on the document (./shortcuts.ts), and
-//   each tooltip names its shortcut, while the button is not greyed out.
+//   apply again.
+//   Their keys are bound on the document, by bindShortcuts() of core's React
+//   SDK (./index.tsx).
+//   Each tooltip names its shortcut, while the button is not greyed out.
 //   Both stay under the board lock, since what that lock leaves open still
 //   takes undo steps.
 // - The spacer, which takes the free space, so that what follows it sits at
@@ -77,8 +83,19 @@
 // has changes with the window.
 
 import type { CoreApi, StorageControl } from "@blockr/core";
+import { NameField } from "@blockr/core/components";
 import { idText } from "@blockr/core/ids";
-import { useBoard } from "@blockr/core/react";
+import {
+  REDO_SHORTCUTS,
+  runButton,
+  runCommand,
+  UNDO_SHORTCUTS,
+  useBoard,
+  useHistory,
+  useStorageControls,
+} from "@blockr/core/react";
+import type { DrawnStorageControls } from "@blockr/core/react";
+import { ariaShortcuts, asError, errorMessage, isObject, shortcutLabel } from "@blockr/core/util";
 import {
   Button,
   Focusable,
@@ -93,22 +110,16 @@ import {
   Tooltip,
   TooltipTrigger,
 } from "@blockr/ui";
-import { useCallback, useEffect, useId, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 import { ChevronDown, Lock, TriangleExclamationPoint } from "../../icons/index.ts";
-import { isObject } from "../../state/index.ts";
 import { API } from "./api.ts";
 import type { Busy } from "./busy.ts";
 import { useDock } from "./context.ts";
-import { asError, errorMessage } from "./errors.ts";
-import { NameField } from "./name-field.tsx";
 import { holdsPart } from "./navbar-items.ts";
 import type { LinkItem, MenuItem, ModuleItem, NavbarItem, PartId } from "./navbar-items.ts";
 import type { OpenFolders } from "./open-folders.ts";
-import { ariaShortcuts, shortcutLabel } from "./shortcuts.ts";
 import type { Sidebar } from "./sidebar.ts";
-import { drawnControls, runButton } from "./storage.ts";
-import type { Drawn } from "./storage.ts";
 import { ElementTooltip } from "./tip.tsx";
 import type { Tip } from "./tip.tsx";
 import { cutText } from "./tips.ts";
@@ -126,7 +137,7 @@ export interface NavbarProps {
 
 export function Navbar({ items, busy, sidebar, mac, openFolders }: NavbarProps): ReactElement {
   const { core } = useDock();
-  const storage = useStorage(core);
+  const storage = useStorageControls(core);
   // The ids of the controls that storage items place apart.
   const apart = new Set(items.flatMap((item) => (item.kind === "storage" ? [item.id] : [])));
   // Whether the views menu draws its line of tabs, under the bar's row.
@@ -151,7 +162,7 @@ export function Navbar({ items, busy, sidebar, mac, openFolders }: NavbarProps):
 
 interface ItemProps {
   readonly item: NavbarItem;
-  readonly storage: Drawn | undefined;
+  readonly storage: DrawnStorageControls | undefined;
   readonly apart: ReadonlySet<string>;
   readonly busy: Busy;
   readonly sidebar: Sidebar;
@@ -166,7 +177,7 @@ function Item({ item, storage, apart, busy, sidebar, mac, openFolders }: ItemPro
         <Part id={item.id} storage={storage} apart={apart} busy={busy} sidebar={sidebar} mac={mac} openFolders={openFolders} />
       );
     case "storage": {
-      const control = storage?.failed === undefined ? storage?.controls.find((c) => c.id === item.id) : undefined;
+      const control = storage?.controls.find((c) => c.id === item.id);
       return control === undefined ? null : <StorageControlView control={control} mac={mac} />;
     }
     case "link":
@@ -246,8 +257,7 @@ function BoardName(): ReactElement {
         label="Board name"
         className="blockr-dock-bar-field"
         onSubmit={(name) => {
-          // Core tells the user why the store refused the name.
-          core.commands.run(core.id("blockr.core", "change_board"), { name }).catch(() => undefined);
+          void runCommand(core, core.id("blockr.core", "change_board"), { name });
         }}
         onDone={() => {
           setRenaming(false);
@@ -304,20 +314,19 @@ function ShownName({ name, locked, onRename }: { readonly name: string; readonly
 }
 
 // The storage controls that no storage item places apart, in the storage
-// plugin's order, or a warning in their place where controls() threw.
+// plugin's order, or a warning in their place where they failed, which names
+// the storage plugin and says why.
 function StorageControls({
   storage,
   apart,
   mac,
 }: {
-  readonly storage: Drawn | undefined;
+  readonly storage: DrawnStorageControls | undefined;
   readonly apart: ReadonlySet<string>;
   readonly mac: boolean;
 }): ReactElement | null {
   if (storage === undefined) return null;
-  if (storage.failed !== undefined) {
-    return <Warning message={`The storage controls of ${storage.package} failed: ${storage.failed}`} />;
-  }
+  if (storage.failure !== undefined) return <Warning message={storage.failure.message} />;
   const shown = storage.controls.filter((control) => !apart.has(control.id));
   if (shown.length === 0) return null;
   return (
@@ -483,7 +492,7 @@ function storageItems(core: CoreApi, items: readonly StorageControl[], mac: bool
       );
     }
     const label = item.kind === "button" ? item.label : item.text;
-    const shortcut = item.kind === "button" && item.shortcut !== undefined ? shortcutLabel(item.shortcut, mac) : undefined;
+    const shortcut = item.kind === "button" ? shortcutLabel(item.shortcut, mac) : undefined;
     return (
       <UiMenuItem
         key={item.id}
@@ -599,31 +608,38 @@ function UndoRedo({ mac }: { readonly mac: boolean }): ReactElement {
           variant="quiet"
           className="blockr-dock-bar-button"
           isDisabled={!canUndo}
-          aria-keyshortcuts="Control+Z Meta+Z"
+          aria-keyshortcuts={ariaShortcuts(UNDO_SHORTCUTS)}
           onPress={() => {
             step(true);
           }}
         >
           Undo
         </Button>
-        <Tooltip>{`Undo (${shortcutLabel("Mod+Z", mac)})`}</Tooltip>
+        <Tooltip>{stepTip("Undo", UNDO_SHORTCUTS, mac)}</Tooltip>
       </TooltipTrigger>
       <TooltipTrigger>
         <Button
           variant="quiet"
           className="blockr-dock-bar-button"
           isDisabled={!canRedo}
-          aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+          aria-keyshortcuts={ariaShortcuts(REDO_SHORTCUTS)}
           onPress={() => {
             step(false);
           }}
         >
           Redo
         </Button>
-        <Tooltip>{`Redo (${shortcutLabel("Mod+Shift+Z", mac)})`}</Tooltip>
+        <Tooltip>{stepTip("Redo", REDO_SHORTCUTS, mac)}</Tooltip>
       </TooltipTrigger>
     </div>
   );
+}
+
+// The tooltip of Undo or Redo: its label, and the first of the shortcuts that
+// bindShortcuts() binds for it, as "Redo (⌘⇧Z)" on a Mac.
+function stepTip(label: string, shortcuts: readonly string[], mac: boolean): string {
+  const shortcut = shortcutLabel(shortcuts[0], mac);
+  return shortcut === undefined ? label : `${label} (${shortcut})`;
 }
 
 // The read-only pill, with today's label and tooltip, as
@@ -744,45 +760,4 @@ function Warning({ message }: { readonly message: string }): ReactElement {
       <Tooltip>{message}</Tooltip>
     </TooltipTrigger>
   );
-}
-
-// The storage controls of the app's storage plugin, which the bar draws again
-// whenever the storage plugin's subscribe() calls back and as the board
-// changes.
-// The dock logs each problem that it finds as it reads them once, rather than
-// as each drawing finds it again.
-function useStorage(core: CoreApi): Drawn | undefined {
-  const storage = core.plugins.storage();
-  const [, redraw] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => {
-    if (storage?.subscribe === undefined) return undefined;
-    try {
-      return storage.subscribe(redraw);
-    } catch (error) {
-      core.log("blockr.dock").error(asError(error));
-      return undefined;
-    }
-  }, [core, storage]);
-  useBoard(core);
-  const drawn = drawnControls(core);
-  const problem = drawn?.problem;
-  useEffect(() => {
-    if (problem !== undefined) core.log("blockr.dock").error(problem);
-  }, [core, problem]);
-  return drawn;
-}
-
-// Whether the store's history holds a step to undo and one to redo, whoever
-// took them.
-function useHistory(core: CoreApi): { readonly canUndo: boolean; readonly canRedo: boolean } {
-  const subscribe = useCallback(
-    (changed: () => void) =>
-      core.store.subscribe(() => {
-        changed();
-      }),
-    [core],
-  );
-  const canUndo = useSyncExternalStore(subscribe, () => core.store.canUndo());
-  const canRedo = useSyncExternalStore(subscribe, () => core.store.canRedo());
-  return { canUndo, canRedo };
 }

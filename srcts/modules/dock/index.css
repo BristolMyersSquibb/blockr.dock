@@ -495,6 +495,15 @@
 }
 
 /*
+ * The button that reloads the page sits under the message, in the toast of
+ * core's request to reload the page.
+ * It is the secondary Button of blockr.ui, as wide as its label.
+ */
+.blockr-dock-toast-reload {
+  justify-self: start;
+}
+
+/*
  * The button that closes a toast, a quiet icon button of blockr.ui in the
  * toast's colour, with the fill of a hover.
  */
@@ -656,8 +665,13 @@
  * draws the workflow's name.
  * At rest it is plain text, and the fill of a hover shows that a click
  * renames it.
- * While the user renames the board, a field takes its place, at its size and
- * weight, with the edge and the focus outline in ring.
+ * While the user renames the board, core's NameField takes its place, at its
+ * size and weight, with the edge in ring.
+ * The field draws its focus outline as blockr.ui's text field draws it.
+ * When it refuses an empty name, its edge takes the destructive color, as in
+ * blockr.ui's text field.
+ * It says why below itself, in a box over the page, so that the bar keeps its
+ * height.
  */
 .blockr-dock-bar-name {
   box-sizing: border-box;
@@ -684,6 +698,10 @@ button.blockr-dock-bar-name:hover {
 }
 
 .blockr-dock-bar-field {
+  position: relative;
+}
+
+.blockr-dock-bar-field input {
   box-sizing: border-box;
   width: 16rem;
   max-width: 40vw;
@@ -698,9 +716,18 @@ button.blockr-dock-bar-name:hover {
   font-weight: 600;
 }
 
-.blockr-dock-bar-field:focus-visible {
-  outline: 2px solid var(--bk-color-ring);
-  outline-offset: 1px;
+.blockr-dock-bar-field [slot="errorMessage"] {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: calc(var(--bk-spacing) * 1);
+  padding: calc(var(--bk-spacing) * 1) calc(var(--bk-spacing) * 2);
+  border: 1px solid var(--bk-color-border);
+  border-radius: calc(var(--bk-radius) * 0.8);
+  background: var(--bk-color-card);
+  box-shadow: var(--bk-shadow-md);
+  font-size: var(--bk-text-xs);
+  white-space: nowrap;
 }
 
 /*
@@ -1116,14 +1143,20 @@ button.blockr-dock-bar-name:hover {
 }
 
 /*
- * The field that renames a view or a folder, at the item's size, in the place
- * of the name, as the board's name on the bar has it.
+ * Core's NameField, which renames a view or a folder, at the item's size, in
+ * the place of the name, as the board's name on the bar has it.
+ * When it refuses an empty name, it says why below itself, in the extra small
+ * size of text, and the item grows to hold the message.
  */
 .blockr-dock-views-field {
   flex: 1 1 auto;
-  box-sizing: border-box;
   width: 0;
   min-width: 0;
+}
+
+.blockr-dock-views-field input {
+  box-sizing: border-box;
+  width: 100%;
   height: calc(var(--bk-spacing) * 6);
   padding: 0 calc(var(--bk-spacing) * 1.5);
   border: 1px solid var(--bk-color-ring);
@@ -1133,9 +1166,8 @@ button.blockr-dock-bar-name:hover {
   font: inherit;
 }
 
-.blockr-dock-views-field:focus-visible {
-  outline: 2px solid var(--bk-color-ring);
-  outline-offset: 1px;
+.blockr-dock-views-field [slot="errorMessage"] {
+  font-size: var(--bk-text-xs);
 }
 
 /*

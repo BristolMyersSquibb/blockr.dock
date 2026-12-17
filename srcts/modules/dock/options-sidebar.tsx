@@ -107,9 +107,10 @@
 // code export becomes blockr.code's plugin. The sidebar shows no field for the
 // board's name either, since the board's name is on the bar.
 
-import type { Board, CoreApi, Json, Option, OptionId } from "@blockr/core";
+import type { CoreApi, Json, OptionId } from "@blockr/core";
 import { idText } from "@blockr/core/ids";
-import { useBoard } from "@blockr/core/react";
+import { runCommand, useBoard } from "@blockr/core/react";
+import { jsonEqual } from "@blockr/core/util";
 import {
   Button,
   Disclosure,
@@ -123,8 +124,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactElement } from "react";
 import { X } from "../../icons/index.ts";
-import { sameJson } from "../../state/index.ts";
-import { runEdit, useDock } from "./context.ts";
+import { useDock } from "./context.ts";
 import { useFold } from "./fold.ts";
 import { FOCUSABLE, keepFocus } from "./focus.ts";
 import { Mounted } from "./mounted.tsx";
@@ -139,8 +139,8 @@ const TITLE = "Board options";
 // Two board options of one label keep the order of their ids, by package and
 // then by id, as in core's dialog of board options.
 // A board option that no loaded package defines is left out.
-function categories(board: Board, registered: ReadonlyMap<OptionId, Option>): ReadonlyMap<string, readonly OptionId[]> {
-  const held = [...registered].filter(([id]) => heldValue(board, id) !== undefined);
+function categories(core: Pick<CoreApi, "options">): ReadonlyMap<string, readonly OptionId[]> {
+  const held = [...core.options.registered()].filter(([id]) => core.options.value(id) !== undefined);
   held.sort(
     ([a, x], [b, y]) =>
       x.category.localeCompare(y.category) ||
@@ -153,18 +153,13 @@ function categories(board: Board, registered: ReadonlyMap<OptionId, Option>): Re
   return grouped;
 }
 
-// The value that the board holds for a board option, under the board option's
-// package and then its id, or undefined where it holds none.
-function heldValue(board: Board, id: OptionId): Json | undefined {
-  const byId = Object.hasOwn(board.options, id.package) ? board.options[id.package] : undefined;
-  return byId !== undefined && Object.hasOwn(byId, id.id) ? byId[id.id] : undefined;
-}
-
 export function OptionsSidebar({ sidebar }: { readonly sidebar: Sidebar }): ReactElement {
   const { core } = useDock();
-  const board = useBoard(core);
+  // The sidebar draws again as the board changes, and reads the values that
+  // the board holds through core.options.value().
+  useBoard(core);
   const { open, expanded, advanced } = useSyncExternalStore(sidebar.subscribe, sidebar.state);
-  const grouped = categories(board, core.options.registered());
+  const grouped = categories(core);
   const defaults = useDefaults(core, [...grouped.values()].flat());
   const ref = useRef<HTMLDivElement>(null);
   const title = `${sidebar.id}-title`;
@@ -176,8 +171,8 @@ export function OptionsSidebar({ sidebar }: { readonly sidebar: Sidebar }): Reac
   // it, by the board option's id.
   const changed = new Map<OptionId, Json>();
   for (const [id, value] of defaults) {
-    const held = heldValue(board, id);
-    if (held !== undefined && !sameJson(held, value)) changed.set(id, value);
+    const held = core.options.value(id);
+    if (held !== undefined && !jsonEqual(held, value)) changed.set(id, value);
   }
 
   useFocus(ref, shows);
@@ -331,7 +326,7 @@ function OptionLine({ option, reset }: { readonly option: OptionId; readonly res
             aria-label={`Reset ${label} to its default`}
             onPress={() => {
               line.current?.querySelector(".blockr-dock-sidebar-option-ui")?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-              runEdit(core, core.id("blockr.core", "set_option"), { id: option, value: reset });
+              void runCommand(core, core.id("blockr.core", "set_option"), { id: option, value: reset });
             }}
           >
             Reset

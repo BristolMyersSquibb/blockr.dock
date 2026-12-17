@@ -3,7 +3,8 @@
 
 import type { Json } from "@blockr/core";
 import { isIdRecord } from "@blockr/core/ids";
-import { isList, isObject } from "./json.ts";
+import { isObject } from "@blockr/core/util";
+import { isList } from "./json.ts";
 import type { DockState, Folder, Grid, Node, Panel, Rail, Split, TabGroup, View } from "./types.ts";
 
 // The state that the store gives a board that holds none for the dock.

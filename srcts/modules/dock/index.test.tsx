@@ -5,12 +5,12 @@
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { CoreApi, JsonBoard, PluginModule } from "@blockr/core";
+import type { CoreApi, JsonBoard, Notification, PluginModule } from "@blockr/core";
 import { idText } from "@blockr/core/ids";
 import { HELLO, id, stubCore } from "@blockr/core/stubs";
 import { themeVariables } from "@blockr/ui/build";
 import { CirclePlus, Lock, Plus } from "@blockr/ui/icons";
-import { expectedErrors, pointTo, shownIcon } from "@blockr/ui/stubs";
+import { expectedErrors, shownIcon } from "@blockr/ui/stubs";
 import { themeLightSpaced } from "dockview-react";
 import { act } from "react";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
@@ -18,7 +18,6 @@ import { defaultState } from "../../state/index.ts";
 import type { DockState, Grid, Panel } from "../../state/index.ts";
 import * as dock from "./index.tsx";
 import { DOCK, click, drawn, hello, modules, offered, pressFocused, startDock, typeInto, waitFor } from "./testing.ts";
-import { SHOWN_FOR } from "./toasts.tsx";
 // The fixture of a board that R writes for a dock app script is a file of the
 // R package, which R's suite checks too.
 // eslint-disable-next-line no-restricted-imports
@@ -979,29 +978,38 @@ describe("the panel picker", () => {
     s.stop();
   });
 
-  test("filters its entries by every word typed into the search field, which has the focus as it opens, and Enter picks the first", async () => {
+  test("filters its entries by the text typed into the search field, which has the focus as it opens, and Enter picks the first", async () => {
     const el = attached();
     const s = await startWithNotes(el, boardWith(dockStateWith(EMPTY_GRID)));
 
     // The search has the focus once the picker has opened.
     const search = await openByKeyboard(el.querySelector(".blockr-dock-empty-add"));
     expect(entries()).toHaveLength(4);
+    const all = entries();
 
-    // The search finds an entry by its name, its block class or its id, a
-    // plugin's by the id of its class and the package, and by every word
-    // typed.
+    // The search finds an entry by its name, its block class or its id, and a
+    // plugin's by the id of its class and the package, in upper or lower case.
     typeInto(search, "set");
     await drawn();
     expect(entries()).toEqual([["Dataset", "dataset block"]]);
-    typeInto(search, "tail");
+    typeInto(search, "Tail Block");
     await drawn();
     expect(entries()).toEqual([["Head", "head/tail block"]]);
-    typeInto(search, "notes_plugin blockr.test");
+    typeInto(search, "notes_plugin of blockr.test");
     await drawn();
     expect(entries()).toEqual([["Notes"]]);
-    typeInto(search, "BLOCK head");
+    // The spaces around the text typed do not count, nor does a search of
+    // spaces alone.
+    typeInto(search, "tail");
     await drawn();
-    expect(entries()).toEqual([["Head", "head/tail block"]]);
+    const tail = entries();
+    expect(tail).toContainEqual(["Head", "head/tail block"]);
+    typeInto(search, " tail ");
+    await drawn();
+    expect(entries()).toEqual(tail);
+    typeInto(search, "   ");
+    await drawn();
+    expect(entries()).toEqual(all);
 
     typeInto(search, "zzz");
     await drawn();
@@ -1477,6 +1485,12 @@ function toastWithMessage(el: ParentNode, message: string): HTMLElement {
   return found;
 }
 
+// The names of the toast's buttons, in order.
+// A button that shows only an icon, as the close button, has its name in its
+// label.
+const buttonNames = (toast: HTMLElement): string[] =>
+  [...toast.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent);
+
 // The button that closes the toast.
 function closeButton(toast: HTMLElement): HTMLButtonElement {
   const button = toast.querySelector<HTMLButtonElement>('button[aria-label="Close"]');
@@ -1623,41 +1637,43 @@ describe("the toasts", () => {
     stop();
   });
 
-  test("take a message's toast away after five seconds, but not while the pointer rests on the toasts, and keep an error's", async () => {
-    const el = attached();
-    const { core, settled, stop } = await startDock(el);
-    await settled();
-    vi.useFakeTimers();
-    try {
+  test("offer a button that reloads the page in the toast of core's request to reload it, which no toast of a plugin's offers, whatever its code", async () => {
+    const s = await startDock();
+    const message = "R now runs other versions of packages than this page loaded (blockr.dock 0.2.1 to 0.2.2). Save the board, then reload the page.";
+    const reloading: Notification = { id: "reload", severity: "warning", message, source: { kind: "core", code: "page_reload_needed" } };
+    const posing: Notification = {
+      id: "posing",
+      severity: "error",
+      message: "Reload, please.",
+      source: { kind: "module", module: { object: { plugin: DOCK }, package: "blockr.dock" }, code: "page_reload_needed" },
+    };
+    // The test draws the frontend with one notification of core's and one of
+    // the dock's.
+    // The stub's get() gives the same array on every call, as CoreApi's get()
+    // does while the notifications hold.
+    const holding = [reloading, posing];
+    const notifications: CoreApi["notifications"] = {
+      notify: () => () => undefined,
+      get: () => holding,
+      subscribe: () => () => undefined,
+    };
+    const el = document.createElement("div");
+    const cleanup = await act(() =>
+      dock.default.frontend.render({ el, core: { ...s.core, notifications }, plugin: DOCK, signal: new AbortController().signal, args: {} }),
+    );
+    const reload = vi.spyOn(window.location, "reload").mockImplementation(() => undefined);
+    onTestFinished(() => {
+      reload.mockRestore();
       act(() => {
-        core.notifications.notify(DOCK, { severity: "message", code: "saved", message: "Saved." });
-        core.notifications.notify(DOCK, { severity: "error", code: "share_failed", message: "Not shared." });
+        cleanup?.();
       });
-      const region = toastWithMessage(el, "Saved.").closest<HTMLElement>(".blockr-dock-toasts");
-      if (region === null) throw new Error("The toasts sit in no region.");
-      act(() => {
-        pointTo(region);
-        vi.advanceTimersByTime(60_000);
-      });
-      expect(messages(el)).toEqual(["Saved.", "Not shared."]);
+      s.stop();
+    });
 
-      act(() => {
-        region.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse", relatedTarget: document.body }));
-        vi.advanceTimersByTime(SHOWN_FOR - 1);
-      });
-      expect(messages(el)).toEqual(["Saved.", "Not shared."]);
-      act(() => {
-        vi.advanceTimersByTime(1);
-      });
-      expect(messages(el)).toEqual(["Not shared."]);
-      act(() => {
-        vi.advanceTimersByTime(60_000);
-      });
-      expect(messages(el)).toEqual(["Not shared."]);
-    } finally {
-      vi.useRealTimers();
-      stop();
-    }
+    expect(buttonNames(toastWithMessage(el, message))).toEqual(["Reload", "Close"]);
+    expect(buttonNames(toastWithMessage(el, "Reload, please."))).toEqual(["Close"]);
+    click([...toastWithMessage(el, message).querySelectorAll("button")].find((button) => button.textContent === "Reload"));
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   test("go with what the frontend drew in its cleanup, which leaves the notifications unfollowed", async () => {

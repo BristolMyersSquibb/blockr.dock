@@ -322,9 +322,10 @@ The dock shows each notification of `CoreApi` in one place ([`notifications.ts`]
 | A plugin with a `ui` but without a panel in the active view | A toast with the link "Show panel". The link makes the first view that holds the panel the active one and shows the panel there. If no view holds the panel, the link adds it to the active view |
 | Anything else: the board, a link, a stack, a board option, or a plugin without a `ui` | A toast |
 
-The toasts are those of blockr.ui, in the window's bottom right corner ([`toasts.tsx`][toasts-tsx]).
+The dock keeps its toasts with `createToasts()` of core's components, and draws them with blockr.ui's toasts, in the window's bottom right corner ([`toasts.tsx`][toasts-tsx]).
 A message's toast fades after five seconds, while a warning's or an error's toast stays until the user closes it.
 A toast goes as soon as core withdraws its notification.
+When R runs other versions of packages than the page loaded, core asks the user to reload the page, and the toast of that request offers a button that reloads it.
 
 ### Advanced actions
 
@@ -365,10 +366,12 @@ The sidebar shows the board options on a locked board too, since the board lock 
 ### The storage controls
 
 The bar draws the storage controls that the app's storage plugin gives ([What a storage plugin gives a frontend][core-storage]).
-The dock calls `controls()` afresh each time it draws the bar and each time the user presses a key.
-So it draws and runs what the plugin gives at that moment ([`storage.ts`][storage-ts]).
+The bar takes them from `useStorageControls()` of core's React SDK, and the dock binds their shortcuts with `bindShortcuts()` ([`storage.ts`][storage-ts]).
+The hook `useStorageControls()` calls `controls()` afresh each time the bar draws, and the dock calls `controls()` afresh each time the user presses a key.
+So the dock draws and runs what the plugin gives at that moment.
 When the user presses a key, the dock runs the first button whose shortcut matches the key, unless the button is disabled.
-If `controls()` throws, a warning that names the plugin's package takes the place of the controls.
+If `controls()` throws, a warning takes the place of the controls.
+The warning names the plugin and says why the controls failed.
 
 ### A module on the bar
 
@@ -409,7 +412,7 @@ The views menu lists the views and folders of the navigation in a tree of blockr
 Each folder lists its views and folders in the order of their keys in `index`.
 When the user presses a view's item, the views menu runs `activate_view`, under every lock.
 While the board option `view_tabs` is on, the views menu draws a line of tabs under the bar's row instead, with a tab for each view and folder at the top of the navigation.
-The dock binds the shortcuts of the bar on the page's document: undo on Mod+Z, redo on Mod+Shift+Z or Mod+Y, and the shortcut of each button among the storage controls ([`shortcuts.ts`][shortcuts-ts]).
+The dock binds the shortcuts of the bar on the page's document with `bindShortcuts()` of core's React SDK: undo on Mod+Z, redo on Mod+Shift+Z or Mod+Y, and the shortcut of each button among the storage controls ([`index.tsx`][index-tsx]).
 
 ## Board options
 
@@ -569,7 +572,6 @@ The dock needs no dependency on blockr.assistant for the module, as for its skil
 [navbar-items-ts]: https://github.com/BristolMyersSquibb/blockr.dock/blob/js-state/srcts/modules/dock/navbar-items.ts
 [busy-ts]: https://github.com/BristolMyersSquibb/blockr.dock/blob/js-state/srcts/modules/dock/busy.ts
 [views-menu-tsx]: https://github.com/BristolMyersSquibb/blockr.dock/blob/js-state/srcts/modules/dock/views-menu.tsx
-[shortcuts-ts]: https://github.com/BristolMyersSquibb/blockr.dock/blob/js-state/srcts/modules/dock/shortcuts.ts
 [testing-ts]: https://github.com/BristolMyersSquibb/blockr.dock/blob/js-state/srcts/modules/dock/testing.ts
 [update-ts]: https://github.com/BristolMyersSquibb/blockr.dock/blob/js-state/srcts/state/update.ts
 [state-index]: https://github.com/BristolMyersSquibb/blockr.dock/blob/js-state/srcts/state/index.ts

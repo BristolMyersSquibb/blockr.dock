@@ -1,3 +1,6 @@
+// srcts/options/options.ts
+import { asLogical, asNumber } from "@blockr/core/util";
+
 // srcts/options/schemas.ts
 var optionSchemas = {
   compact: {
@@ -62,12 +65,6 @@ async function readOption(core, name, fallback, refused, read) {
   const value = read(sent);
   if (value !== void 0) return value;
   throw new TypeError(`The blockr option ${name} is ${JSON.stringify(sent)}, ${refused}.`);
-}
-function asLogical(text) {
-  const trimmed = text.trim();
-  if (["TRUE", "true", "True", "T"].includes(trimmed)) return true;
-  if (["FALSE", "false", "False", "F"].includes(trimmed)) return false;
-  return void 0;
 }
 
 // srcts/modules/view-tabs-option/index.ts

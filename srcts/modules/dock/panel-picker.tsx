@@ -28,7 +28,7 @@
 import type { Board, CoreApi, Json, PluginClassId } from "@blockr/core";
 import { BlockIcon } from "@blockr/core/components";
 import { idText } from "@blockr/core/ids";
-import { useBoard } from "@blockr/core/react";
+import { runCommand, useBoard } from "@blockr/core/react";
 import type { ButtonProps } from "@blockr/ui";
 import { createContext, useContext, useId, useMemo, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
@@ -165,9 +165,7 @@ function PanelMenu({ picking, onClose }: { readonly picking: Picking; readonly o
       const view = dockState(core.store.board())?.active ?? null;
       if (view === null) return;
       const args: Json = near === undefined ? { view, panel } : { view, panel, near, side: "within" };
-      core.commands.run(core.id("blockr.dock", "add_panel"), args).catch(() => {
-        // Core tells the user why the board refused the command.
-      });
+      void runCommand(core, core.id("blockr.dock", "add_panel"), args);
     };
     return pickerGroups(board, core, drawn, pick);
   }, [board, core, drawn, near]);

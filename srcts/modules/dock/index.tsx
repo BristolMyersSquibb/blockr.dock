@@ -48,10 +48,13 @@
 //    views menu (./open-folders.ts).
 //    It makes the sidebar the place in which the frontend shows advanced
 //    actions (./advanced.ts).
-// 6. It starts the toasts of the opening, which follow the notifications of
-//    CoreApi and the active view (./toasts.tsx).
-// 7. It binds the shortcuts of the bar on the page's document
-//    (./shortcuts.ts).
+// 6. It starts the toasts of the opening with createToasts() of
+//    `@blockr/core/components`.
+//    The toasts follow the notifications of CoreApi and the active view
+//    (./toasts.tsx).
+// 7. It binds the shortcuts of the bar on the page's document, with
+//    bindShortcuts() of core's React SDK: undo, redo and the buttons among the
+//    storage controls that the bar's items place (./storage.ts).
 // 8. It draws the page: the bar across the top, with the navbar items
 //    (./navbar.tsx), below it the active view, with dockview (./dock.tsx,
 //    ./drawing.ts), and beside them the options sidebar
@@ -84,6 +87,8 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { FrontendModule, JsonSchema, PluginClass } from "@blockr/core";
+import { bindShortcuts } from "@blockr/core/react";
+import { onMac } from "@blockr/core/util";
 // The schema of the class's state is the file that the build writes for R,
 // beside the bundle.
 // eslint-disable-next-line no-restricted-imports
@@ -103,11 +108,10 @@ import { trackNarrow } from "./narrow.ts";
 import { createOpenFolders } from "./open-folders.ts";
 import { OptionsSidebar } from "./options-sidebar.tsx";
 import { readSettings } from "./settings.ts";
-import { bindShortcuts, onMac } from "./shortcuts.ts";
 import { createSidebar } from "./sidebar.ts";
 import { barButtons } from "./storage.ts";
 import { drawnPlugins, startOnBoard, urlView } from "./start.ts";
-import { createToasts, ToastList } from "./toasts.tsx";
+import { startToasts, ToastList } from "./toasts.tsx";
 
 /**
  * The major of core's JS API that the module was built against, which core
@@ -135,7 +139,7 @@ const frontend = {
     const sidebar = createSidebar();
     const place = createPlace(sidebar);
     const openFolders = createOpenFolders();
-    const toasts = createToasts(core, drawn);
+    const toasts = startToasts(core, drawn);
     const unbind = bindShortcuts(el.ownerDocument, core, () => barButtons(core, items));
 
     const root = createRoot(el);
