@@ -6,8 +6,11 @@ description: >-
   the grid of splits, tab groups and rails that places the panels of a view,
   and the dock's commands that change them,
   from `blockr.dock::add_view` to `blockr.dock::set_grid`.
+  A block that `blockr.core::add_block` adds gets a panel in the active view
+  at once, so adding a block needs nothing more; to add it to another view,
+  run `blockr.dock::activate_view` first in the same edit.
   Read it before you add, rename, move or remove a view or a folder,
-  add, move, resize or show a panel, or set the sections of a card.
+  set a view's grid, move or resize a panel, or set the sections of a card.
 ---
 
 # Layout
