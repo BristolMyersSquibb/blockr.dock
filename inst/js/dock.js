@@ -3019,6 +3019,45 @@ function nothingLeft(board, drawn) {
   return Object.keys(board.blocks).length === 0 && drawn.size === 0 ? "The board has no blocks yet. Add a new block to get started." : "All blocks and plugins are already in this view. Add a new block to the board first.";
 }
 
+// srcts/modules/dock/sash.ts
+function shieldSashDrags(el) {
+  const doc = el.ownerDocument;
+  const win = doc.defaultView;
+  const root = doc.documentElement;
+  const properties = ["user-select", "-webkit-user-select"];
+  let release;
+  const onSelectStart = (event) => {
+    event.preventDefault();
+  };
+  const end = () => {
+    release?.();
+    release = void 0;
+  };
+  const onPointerDown = (event) => {
+    if (!(event.target instanceof Element) || event.target.closest(".dv-sash") === null) return;
+    end();
+    const previous = properties.map((name2) => [name2, root.style.getPropertyValue(name2)]);
+    for (const name2 of properties) root.style.setProperty(name2, "none");
+    doc.addEventListener("selectstart", onSelectStart);
+    release = () => {
+      doc.removeEventListener("selectstart", onSelectStart);
+      for (const [name2, value] of previous) {
+        if (value === "") root.style.removeProperty(name2);
+        else root.style.setProperty(name2, value);
+      }
+    };
+  };
+  el.addEventListener("pointerdown", onPointerDown, true);
+  win?.addEventListener("pointerup", end, true);
+  win?.addEventListener("pointercancel", end, true);
+  return () => {
+    end();
+    el.removeEventListener("pointerdown", onPointerDown, true);
+    win?.removeEventListener("pointerup", end, true);
+    win?.removeEventListener("pointercancel", end, true);
+  };
+}
+
 // srcts/modules/dock/views-menu.tsx
 import { useBoard as useBoard3 } from "@blockr/core/react";
 import {
@@ -3722,7 +3761,12 @@ function Dock({ core, plugin, settings, narrow, drawn, viewsMenu }) {
       const el = root.current;
       if (el === null) return;
       stop.current?.();
-      stop.current = drawDock({ core, plugin, api: event.api, el, settings, narrow, drawn });
+      const stopDrawing = drawDock({ core, plugin, api: event.api, el, settings, narrow, drawn });
+      const stopShield = shieldSashDrags(el);
+      stop.current = () => {
+        stopDrawing();
+        stopShield();
+      };
     },
     [core, plugin, settings, narrow, drawn]
   );

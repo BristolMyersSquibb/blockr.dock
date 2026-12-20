@@ -74,6 +74,7 @@ import { Mounted } from "./mounted.tsx";
 import { tabNotifications } from "./notifications.ts";
 import type { Narrow } from "./narrow.ts";
 import { PanelPicker, usePickerButton } from "./panel-picker.tsx";
+import { shieldSashDrags } from "./sash.ts";
 import type { Settings } from "./settings.ts";
 import { ElementTooltip } from "./tip.tsx";
 import { useViewTabs } from "./views-menu.tsx";
@@ -235,7 +236,12 @@ export function Dock({ core, plugin, settings, narrow, drawn, viewsMenu }: DockP
       const el = root.current;
       if (el === null) return;
       stop.current?.();
-      stop.current = drawDock({ core, plugin, api: event.api, el, settings, narrow, drawn });
+      const stopDrawing = drawDock({ core, plugin, api: event.api, el, settings, narrow, drawn });
+      const stopShield = shieldSashDrags(el);
+      stop.current = () => {
+        stopDrawing();
+        stopShield();
+      };
     },
     [core, plugin, settings, narrow, drawn],
   );
