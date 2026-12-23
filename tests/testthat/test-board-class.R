@@ -95,3 +95,32 @@ test_that("str() on a dock_board displays via the inherited str.board", {
   # str_value() to str_value.dock_board, so the dock sections still display.
   expect_snapshot(str(board))
 })
+
+test_that("as_dock_board() preserves plain board options", {
+
+  brd <- new_board(
+    blocks = c(a = new_dataset_block("iris")),
+    options = new_board_options(
+      new_n_rows_option(10L),
+      new_page_size_option(7L),
+      new_board_name_option("Plain board")
+    )
+  )
+
+  dock <- as_dock_board(brd)
+  opts <- board_options(dock)
+
+  expect_s3_class(dock, "dock_board")
+  expect_true(
+    all(c("n_rows", "page_size", names(dock_board_options())) %in% names(opts))
+  )
+  expect_identical(board_option_value(opts[["n_rows"]]), 10L)
+  expect_identical(board_option_value(opts[["page_size"]]), 7L)
+  expect_identical(board_option_value(opts[["board_name"]]), "Plain board")
+
+  explicit <- new_board_options(new_n_rows_option(25L))
+  override <- as_dock_board(brd, options = explicit)
+
+  expect_identical(names(board_options(override)), "n_rows")
+  expect_identical(board_option_value(board_options(override)[["n_rows"]]), 25L)
+})

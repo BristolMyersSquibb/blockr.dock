@@ -173,12 +173,16 @@ as_dock_board.dock_board <- function(x, ...) {
 }
 
 #' @export
-as_dock_board.board <- function(x, ...) {
+as_dock_board.board <- function(x, ..., options = NULL) {
   new_dock_board(
     board_blocks(x),
     board_links(x),
     board_stacks(x),
-    ...
+    ...,
+    options = coal(
+      options,
+      combine_board_options(board_options(x), dock_board_options())
+    )
   )
 }
 
